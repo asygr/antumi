@@ -14,7 +14,7 @@ describe('workListed', () => {
   const chat = (n: number, fields: Partial<Conversation> = {}) => Conversation.parse({
     id: id(n), title: 't', titleLocked: false, agent: 'claude', workspacePath: '/p', projectPaths: [], managedWorkspace: true, sessionId: 's', chat: { turn: 'running' }, createdAt: 0, updatedAt: 0, ...fields
   })
-  const waits = (key: string, kind: AgentWaiting['kind']): AgentWaiting => ({ key, kind, count: 1, label: '', title: null, target: { kind: 'conversation', id: key }, updatedAt: 1 })
+  const waits = (key: string, kind: AgentWaiting['kind']): AgentWaiting => ({ key, kind, asks: 'confirm', count: 1, label: '', title: null, target: { kind: 'conversation', id: key }, updatedAt: 1 })
   const listed = (fields: object, waiting: AgentWaiting[] = [], working: Conversation[] = []) => workListed(AgentWork.parse({ tasks: [], calls: [], runs: [], ...fields }), waiting, working)
 
   it('lists what waits on the user there, and nowhere else', () => {
