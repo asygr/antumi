@@ -1,4 +1,6 @@
-import { mayBecomeQuietReply, mayEndQuietly, type ChatItem } from '@antumi/protocol'
+import type { ChatItem } from './chat'
+import { mayBecomeQuietReply } from './quiet-reply'
+import { mayEndQuietly } from './scheduled-run-note'
 
 // Of the turn under way, where it may end with nothing to say (a routine's run, one its agent's own
 // wake-up began): the replies that so far may be no more than the agent's mark for that. Held back

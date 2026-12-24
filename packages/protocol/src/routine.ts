@@ -149,7 +149,9 @@ export const RoutineSummary = Routine.pick({
   lastRun: ScheduledRun.omit({ result: true }).nullable(),
   // The saved agent it runs as, null for a bare agent's: a phone lists it on that agent's page
   // without being sent what it is told to do. Older cores leave it out.
-  profileId: z.string().uuid().nullable().optional()
+  profileId: z.string().uuid().nullable().optional(),
+  // Its agent's patrol, which a phone names so; left out of any other, and by older cores.
+  patrol: Routine.shape.patrol
 })
 export type RoutineSummary = z.infer<typeof RoutineSummary>
 

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
-import { QUIET_REPLY, scheduledRunMessage, UNATTENDED_NOTE, WAKE_NOTE, type ChatItem } from '@antumi/protocol'
+import type { ChatItem } from './chat'
+import { QUIET_REPLY } from './quiet-reply'
 import { heldReplies } from './quiet-turn'
+import { scheduledRunMessage, UNATTENDED_NOTE, WAKE_NOTE } from './scheduled-run-note'
 
 const user = (text: string, fields: { steer?: boolean } = {}): ChatItem => ({ kind: 'user', id: `u:${text.length}`, stageId: 's', revision: 0, at: 1, text, images: [], ...fields })
 const reply = (text: string, id = 'a'): ChatItem => ({ kind: 'assistant', id, stageId: 's', revision: 1, at: 2, text, streaming: true })

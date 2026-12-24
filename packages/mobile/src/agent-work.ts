@@ -1,4 +1,4 @@
-import { openRequestOf, type AgentWork, type Conversation } from '@antumi/protocol'
+import { openRequestOf, PRECHECK_NOT_PASSED, PRECHECK_UNAVAILABLE, type AgentWork, type Conversation } from '@antumi/protocol'
 import { strings } from './i18n'
 
 type WorkTask = AgentWork['tasks'][number]
@@ -67,7 +67,7 @@ export function workEmpty(work: AgentWork): boolean {
 }
 
 // How a routine's run of it went, in a word, as the computer says it.
-export function workRunText(run: Pick<WorkRun, 'status' | 'outcome'>): string {
+export function workRunText(run: Pick<WorkRun, 'status' | 'outcome' | 'error' | 'quiet'>): string {
   const words = strings.workRun
   switch (run.status) {
     case 'waiting':
@@ -76,9 +76,9 @@ export function workRunText(run: Pick<WorkRun, 'status' | 'outcome'>): string {
     case 'failed':
       return words.notStarted
     case 'cancelled':
-      return words.skipped
+      return run.error === PRECHECK_NOT_PASSED ? words.precheckNotPassed : run.error === PRECHECK_UNAVAILABLE ? words.precheckUnavailable : words.skipped
     case 'started':
-      return run.outcome === 'completed' ? words.completed : run.outcome === 'failed' ? words.failed
+      return run.outcome === 'completed' ? run.quiet ? words.quiet : words.completed : run.outcome === 'failed' ? words.failed
         : run.outcome === 'interrupted' ? words.interrupted : run.outcome === 'awaiting' ? words.awaiting : words.running
   }
 }

@@ -266,6 +266,8 @@ describe('RoutineService', () => {
     expect(routineSummary(routine)).toMatchObject({ profileId: null })
     expect(routineSummary({ ...routine, target: { kind: 'profile', profileId: '6f1f8a3e-58a2-4d0c-9a57-1f0a3a4f6b11', into: 'new', projectPaths: [], text: '看一圈' } })).toMatchObject({ profileId: '6f1f8a3e-58a2-4d0c-9a57-1f0a3a4f6b11' })
     expect(routineSummary(routine)).not.toHaveProperty('target')
+    expect(routineSummary(routine)).not.toHaveProperty('patrol')
+    expect(routineSummary({ ...routine, patrol: true })).toMatchObject({ patrol: true })
     clock = dueAt
     await tick()
     expect(runs(routine.id)).toMatchObject([{ dueAt }])
