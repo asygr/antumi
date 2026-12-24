@@ -78,6 +78,18 @@ export class UserQuestions {
     return [...this.asking.values()].some((row) => row.runId === runId)
   }
 
+  // The last answer the user gave a routine's run, by the message it goes as; delivered: it reached the agent.
+  runAnswer(runId: string): { ref: string; delivered: boolean } | null {
+    const row = this.rows("WHERE run_id = ? AND state = 'answered' ORDER BY rowid DESC LIMIT 1", runId)[0]
+    return row ? { ref: QUESTION_REPLY_PREFIX + row.id, delivered: row.told === 1 } : null
+  }
+
+  // The run a turn is for: one an answer started is still for the run that asked.
+  private runOf(conversationId: string, ref: string | null): string | null {
+    const answered = ref?.startsWith(QUESTION_REPLY_PREFIX) ? this.rows('WHERE id = ?', ref.slice(QUESTION_REPLY_PREFIX.length))[0] : null
+    return answered?.runId ?? this.deps.runOf?.(conversationId, ref) ?? null
+  }
+
   // Whether an answer is on its way to the conversation, its agent about to go on with it.
   delivering(conversationId: string): boolean {
     return [...this.undelivered.values()].some((row) => row.conversationId === conversationId && this.retries.get(row.id)?.at !== Infinity)
@@ -89,7 +101,7 @@ export class UserQuestions {
     if (!at) throw new Rejection('chat-not-running', '会话没有在运行')
     const previous = this.asking.get(conversationId)
     const row: Row = {
-      id: randomUUID(), conversationId, stageId: at.stageId, runId: this.deps.runOf?.(conversationId, at.ref) ?? null,
+      id: randomUUID(), conversationId, stageId: at.stageId, runId: this.runOf(conversationId, at.ref),
       asked: UserQuestionsInput.parse(input), state: 'open', answers: null, askedAt: this.now(), told: 0
     }
     if (previous) this.settle(previous, 'superseded', null, false)

@@ -34,9 +34,11 @@ import {
   type Task,
   type UnattendedMode,
   isUserQuestion,
+  isScheduleOpen,
   isWake
 } from '@antumi/protocol'
 import { adapterOf, checkUnattended } from './agents'
+import { QUESTION_REPLY_PREFIX } from './chat-driver'
 import { turnReply } from './chat-items'
 import type { ConversationService } from './conversation-service'
 import { Rejection } from './rejection'
@@ -62,7 +64,7 @@ const PROFILE_BLOCKED: Record<RoutineProfileBlocker, string> = {
 export type RoutineDeps = {
   schedules: Pick<ScheduleService,
     'insertRoutineRun' | 'recordSkippedRun' | 'hasBlockingRun' | 'unfinishedRoutineRuns' | 'runsFor' | 'lastRunFor' | 'unreadCount'
-    | 'markFinished' | 'markSeen' | 'markConversationSeen' | 'markAllSeen' | 'cancelRoutineRuns' | 'deleteRoutineRuns' | 'runNow' | 'openFor' | 'find' | 'routineRunForTurn' | 'routineRunsIn' | 'reopenAwaiting' | 'registerHandoff' | 'unregisterHandoff' | 'handoffLink' | 'pendingHandoffs'>
+    | 'markFinished' | 'markSeen' | 'markConversationSeen' | 'markAllSeen' | 'cancelRoutineRuns' | 'deleteRoutineRuns' | 'runNow' | 'openFor' | 'find' | 'routineRunForTurn' | 'routineRunsIn' | 'reopenAwaiting' | 'registerHandoff' | 'unregisterHandoff' | 'handoffLink' | 'pendingHandoffs' | 'runForLimit'>
   conversations: Pick<ConversationService, 'get' | 'chatPage' | 'clearRoutine' | 'listAll' | 'agentIdle' | 'turnReply' | 'activeTurnRef'>
   usage: { list(): AgentUsage[] }
   // The saved agents a routine may run, each as it is now; without them no routine runs one.
@@ -82,6 +84,8 @@ export type RoutineDeps = {
   handedOut?: { by(conversation: Conversation): string | null; ownerWaits(callerId: string): boolean }
   // Whether a run's agent left the user a question nobody has answered (ask_user).
   asks?: (runId: string) => boolean
+  // The last such question the user answered, by the message the answer goes as.
+  answer?: (runId: string) => { ref: string; delivered: boolean } | null
   emit: (routines: Routine[]) => void
 }
 
@@ -329,6 +333,7 @@ export class RoutineService {
   // other turns besides.
   observe(conversationId: string, items: readonly ChatItem[]): void {
     for (const item of items) {
+      if (item.kind === 'turn' && item.id.startsWith(`turn:${QUESTION_REPLY_PREFIX}`)) this.retryHandoffs()
       if (item.kind !== 'turn' || !item.id.startsWith('turn:schedule:')) continue
       const limited = items.some((each) => each.kind === 'usageLimit' && !each.rateLimited && each.id === item.id.replace(/^turn:/, 'limit:'))
       if (limited) continue
@@ -490,6 +495,8 @@ export class RoutineService {
       this.deps.schedules.unregisterHandoff(run.id)
       return
     }
+    const result = this.handoffResult(run)
+    if (result === null) return
     const repos = this.handoffRepos(run, routine)
     if (repos.length === 0) {
       this.warnHandoff(run.id, `[antumi-core] routine ${routine.id} cannot hand its run on: no projects to work in`)
@@ -502,7 +509,7 @@ export class RoutineService {
       const name = routine.title.length > 200 - suffix.length ? routine.title.slice(0, 200 - suffix.length) : routine.title
       const task = tasks.create({
         title: `${name}${suffix}`,
-        details: [handedOnResult(handoff.instruction, run.result ?? ''), `—— 来自定时任务「${routine.title}」的运行结果`].filter(Boolean).join('\n\n'),
+        details: [handedOnResult(handoff.instruction, result), `—— 来自定时任务「${routine.title}」的运行结果`].filter(Boolean).join('\n\n'),
         repos,
         ...(handoff.kind === 'agent' ? { agent: handoff.agent } : handoff.kind === 'profile' ? { profileId: handoff.profileId } : { squadId: handoff.squadId })
       }, this.deps.schedules.handoffLink(run.id))
@@ -516,6 +523,30 @@ export class RoutineService {
       // whatever broke the create is fixed. The mark to 2 lives in the create's transaction, so a
       // failure here rolls it back with the task rather than losing the run's result for good.
       this.warnHandoff(run.id, `[antumi-core] routine ${routine.id} could not hand its run on:`, error)
+    }
+  }
+
+  // What a run hands on: its result, or, where the user answered a question it left them (ask_user),
+  // what the turn the answer started came to. Null while the question is open or that turn is not
+  // over. Read each time from the questions and the chat's log, so a restart of core loses nothing.
+  private handoffResult(run: ScheduledRun): string | null {
+    if (this.deps.asks?.(run.id)) return null
+    const own = run.result ?? ''
+    const answer = this.deps.answer?.(run.id)
+    const conversation = answer && run.conversationId ? this.conversation(run.conversationId) : null
+    if (!answer || !conversation) return own
+    if (!answer.delivered) return null
+    const { items } = this.deps.conversations.chatPage(conversation.id)
+    // A turn the usage limit stopped is carried on by a run of its own.
+    for (let ref = answer.ref; ;) {
+      const limit = items.findLast((item) => item.kind === 'usageLimit' && item.id === `limit:${ref}`)
+      const resumed = limit ? this.deps.schedules.runForLimit({ stageId: limit.stageId, itemId: limit.id }) : null
+      if (resumed && isScheduleOpen(resumed)) return null
+      if (resumed?.status === 'started') { ref = `schedule:${resumed.id}`; continue }
+      const turn = items.findLast((item) => item.kind === 'turn' && item.id === `turn:${ref}`)
+      if (turn?.kind === 'turn') return (turn.state === 'completed' && turnReply(items, turn).slice(0, RESULT_CHARS)) || own
+      // No end to be found: still at it, or lost with its agent.
+      return conversation.starting || (conversation.sessionId && conversation.chat?.turn !== 'idle') ? null : own
     }
   }
 
@@ -539,7 +570,8 @@ export class RoutineService {
 
   // Handoffs that did not go through are tried again every pass: a run registered at settle time
   // whose task could not be made — the target was archived, or core stopped in between — is handed
-  // on once the way is clear, instead of its result being lost for good.
+  // on once the way is clear, instead of its result being lost for good. So is one that waited on
+  // the user's answer to a question the run left them.
   private retryHandoffs(): void {
     for (const run of this.deps.schedules.pendingHandoffs()) this.handoff(run.id)
   }
@@ -617,7 +649,7 @@ export class RoutineService {
   }
 
   // A run that ended well with a question left for the user reads as waiting on them. Only shown so:
-  // kept as completed, it holds up neither the routine's next run nor what the run hands on.
+  // kept as completed, it does not hold up the routine's next run.
   private shown(run: ScheduledRun): ScheduledRun {
     return run.status === 'started' && run.outcome === 'completed' && this.deps.asks?.(run.id) ? { ...run, outcome: 'awaiting' } : run
   }
@@ -631,7 +663,11 @@ export class RoutineService {
     return conversation?.routineId ? this.runIn(conversation)?.id ?? null : null
   }
 
-  questionChanged(): void { this.announce() }
+  // One closed without an answer leaves the run's result to hand on as it is.
+  questionChanged(): void {
+    this.retryHandoffs()
+    this.announce()
+  }
 
   private found(id: string): Routine {
     const routine = this.get(id)

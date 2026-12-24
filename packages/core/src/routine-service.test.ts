@@ -107,6 +107,7 @@ describe('RoutineService', () => {
       unattendedMode: () => mode,
       squads: { get: (id) => teams.get(id) ?? null },
       asks: (runId) => questions.runAsks(runId),
+      answer: (runId) => questions.runAnswer(runId),
       emit: (list) => { emitted.push(list) } }, () => clock)
     conversations.setProfiles((id) => saved.get(id) ?? null)
     questions = new UserQuestions(database, {
@@ -1041,6 +1042,122 @@ describe('RoutineService', () => {
       expect(handedTasks[0]).toMatchObject({ title: '日报 · 移交处理', agent: 'codex' })
       const handedOff = withTestDatabase(database, (raw) => raw.prepare('SELECT handed_off FROM scheduled_runs WHERE routine_id = ?').get(routine.id)?.handed_off)
       expect(Number(handedOff)).toBe(2)
+    })
+
+    // The run, its turn over with a question left for the user.
+    async function askingRun(): Promise<{ runId: string; requestId: string }> {
+      const reply = daemon.reply
+      let asked = false
+      daemon.reply = (sessionId, text) => {
+        if (!asked) {
+          asked = true
+          const chat = conversations.listAll().find((each) => each.sessionId === sessionId)!
+          conversations.askUser(chat.id, { questions: [{ question: '修哪几个？' }] })
+        }
+        reply(sessionId, text)
+      }
+      const { routine, dueAt } = dailySoon({ projectPaths: [project] }, { kind: 'agent', agent: 'codex' })
+      clock = dueAt
+      await tick()
+      await tick()
+      const [run] = runs(routine.id)
+      expect(run).toMatchObject({ outcome: 'completed' })
+      expect(handedTasks).toEqual([])
+      return { runId: run!.id, requestId: conversations.get(run!.id).userQuestion!.requestId }
+    }
+    async function restart(): Promise<void> {
+      await schedules.stop()
+      routines.stop()
+      await questions.stop()
+      serve()
+      await conversations.reconcile((await daemon.request('list', {})).sessions)
+      questions.tick()
+    }
+    const answered = { decision: 'allow' as const, answers: { q1: ['只修第一个'] } }
+
+    it('waits for the answer to a question the run left, and hands on what the turn after it came to', async () => {
+      const { runId, requestId } = await askingRun()
+      const reply = daemon.reply
+      daemon.reply = () => {}
+      await conversations.respond(runId, requestId, answered)
+      await expect.poll(() => userTexts(runId).at(-1)).toContain('只修第一个')
+      await tick()
+      expect(handedTasks).toEqual([])
+      reply(conversations.get(runId).sessionId!, '修好了第一个')
+      await settle()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('echo: 修好了第一个')
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+    })
+
+    it('waits on for another question the answer led to', async () => {
+      const { runId, requestId } = await askingRun()
+      const reply = daemon.reply
+      daemon.reply = (sessionId, text) => {
+        conversations.askUser(runId, { questions: [{ question: '要发布吗？' }] })
+        reply(sessionId, text)
+      }
+      await conversations.respond(runId, requestId, answered)
+      await expect.poll(() => conversations.get(runId).userQuestion?.title).toBe('要发布吗？')
+      await tick()
+      expect(handedTasks).toEqual([])
+      await conversations.respond(runId, conversations.get(runId).userQuestion!.requestId, { decision: 'deny' })
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('只修第一个')
+    })
+
+    it('hands on the result there is once the question is put aside', async () => {
+      const { runId, requestId } = await askingRun()
+      await conversations.respond(runId, requestId, { decision: 'deny' })
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('写今天的日报')
+    })
+
+    it('goes on waiting over a restart of core, before the answer and after it', async () => {
+      const { runId, requestId } = await askingRun()
+      await restart()
+      await tick()
+      expect(handedTasks).toEqual([])
+      const reply = daemon.reply
+      daemon.reply = () => {}
+      await conversations.respond(runId, requestId, answered)
+      await expect.poll(() => questions.delivering(runId)).toBe(false)
+      const { sessionId } = conversations.get(runId)
+      await restart()
+      await tick()
+      expect(handedTasks).toEqual([])
+      reply(sessionId!, '修好了第一个')
+      await settle()
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('echo: 修好了第一个')
+    })
+
+    it('waits for what carries on a turn the usage limit stopped', async () => {
+      const first = await askingRun()
+      limitTurns(1, clock + HOUR)
+      await conversations.respond(first.runId, first.requestId, answered)
+      await expect.poll(() => schedules.openFor(first.runId).length).toBe(1)
+      await tick()
+      expect(handedTasks).toEqual([])
+      clock += HOUR + 10_000
+      await tick()
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).not.toContain('写今天的日报')
+    })
+
+    it('hands on the result there is where the agent was lost with the answer', async () => {
+      const second = await askingRun()
+      daemon.reply = () => {}
+      await conversations.respond(second.runId, second.requestId, answered)
+      await expect.poll(() => questions.delivering(second.runId)).toBe(false)
+      daemon.exit(conversations.get(second.runId).sessionId!, 1)
+      await settle()
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('写今天的日报')
     })
 
     it('lets a waiting run go when its handoff is turned off, so turning it on again does not hand it on', async () => {

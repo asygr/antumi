@@ -836,6 +836,7 @@ const routines = new RoutineService(paths.database, {
     ownerWaits: (id) => (taskCalls?.ownerWaits(id) ?? false) || (squadCalls?.ownerWaits(id) ?? false)
   },
   asks: (runId) => userQuestions?.runAsks(runId) ?? false,
+  answer: (runId) => userQuestions?.runAnswer(runId) ?? null,
   emit: (list) => {
     server?.broadcast('routines.changed', { routines: list })
     server?.broadcast('mobile.routinesChanged', { routines: list.map(routineSummary) })
