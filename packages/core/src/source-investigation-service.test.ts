@@ -748,6 +748,22 @@ describe('automatic source investigations', () => {
     expect(service.owns(first.id)).toBe(false)
   })
 
+  it('waits on a question left for the user with its agent let go, and goes on while the answer is on its way', async () => {
+    await service.save('demo', 'default', enabled)
+    await discover('D-1', 'D-2')
+    const id = launched[0]!.id
+    await begin(id)
+    const userQuestion = { requestId: 'ask-user:1', kind: 'question' as const, tool: null, title: '?', decisions: [], open: 1, async: true }
+    edit(id, { sessionId: null, chat: null, userQuestion })
+    await service.tick()
+    expect(store.run(id)).toMatchObject({ status: 'waiting-user', reason: 'user-input' })
+    pendingDelivery.add(id)
+    edit(id, { sessionId: null, chat: null, userQuestion: null })
+    service.answered(id)
+    await service.tick()
+    expect(store.run(id)?.status).toBe('running')
+  })
+
   it('goes on after an approval, so the coordinator can still propose a task', async () => {
     const autoFix = { enabled: true }
     await service.save('demo', 'default', { ...enabled, autoFix })

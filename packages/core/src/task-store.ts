@@ -718,7 +718,15 @@ export const MIGRATIONS = [
      undoes INTEGER, undone_at INTEGER, cleared INTEGER NOT NULL DEFAULT 0
    );
    CREATE INDEX agent_memory_history_profile ON agent_memory_history (profile_id, id);
-   ALTER TABLE agent_memories ADD COLUMN restored INTEGER NOT NULL DEFAULT 0;`
+   ALTER TABLE agent_memories ADD COLUMN restored INTEGER NOT NULL DEFAULT 0;`,
+  // Questions an agent left for the user with ask_user (UserQuestions). run_id: the routine's run it
+  // asked in. told: what follows its end reached the agent, an answer's message or a dismissal's note.
+  `CREATE TABLE user_questions (
+     id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+     stage_id TEXT NOT NULL, run_id TEXT, asked TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', answers TEXT,
+     asked_at INTEGER NOT NULL, settled_at INTEGER, told INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX user_questions_conversation ON user_questions (conversation_id, state);`
 ]
 
 

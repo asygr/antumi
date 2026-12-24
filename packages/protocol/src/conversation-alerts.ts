@@ -5,8 +5,12 @@ import { isHelper, type Conversation } from './conversation'
 // notifications and the phone gateway's pushes both ask this, and word it themselves.
 
 export const conversationWaiting = (conversation: Conversation) => conversation.sessionId !== null && conversation.chat?.turn === 'awaiting'
-// The turn is over with a question the agent asked in passing still open.
-export const conversationAsking = (conversation: Conversation) => conversation.sessionId !== null && conversation.chat?.turn === 'idle' && conversation.chat.request?.async === true
+// The turn is over with a question the agent asked in passing still open. One left with ask_user is
+// open whether or not the agent still runs.
+export const conversationAsking = (conversation: Conversation) => (conversation.sessionId !== null && conversation.chat?.turn === 'idle' && conversation.chat.request?.async === true)
+  || (conversation.userQuestion != null && (conversation.chat?.turn ?? 'idle') === 'idle')
+// What a list shows it asks the user: what its chat holds open, else the question left with ask_user.
+export const openRequestOf = (conversation: Conversation) => conversation.chat?.request ?? conversation.userQuestion ?? null
 export const conversationWorking = (conversation: Conversation) => Boolean(conversation.delegation?.open) || conversation.chat?.turn === 'running' || conversation.chat?.turn === 'awaiting'
 export const conversationCrashed = (conversation: Conversation) => conversation.sessionId === null && (conversation.lastExit?.code ?? 0) !== 0
 

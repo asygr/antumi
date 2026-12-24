@@ -32,7 +32,8 @@ import {
   type ScheduledRun,
   type Squad,
   type Task,
-  type UnattendedMode
+  type UnattendedMode,
+  isUserQuestion
 } from '@antumi/protocol'
 import { adapterOf, checkUnattended } from './agents'
 import { turnReply } from './chat-items'
@@ -78,6 +79,8 @@ export type RoutineDeps = {
   // The tasks and teams a conversation handed out: which one a task's or a team's conversation
   // works for, and whether any of a conversation's waits on the user. A run waits on them as on its members.
   handedOut?: { by(conversation: Conversation): string | null; ownerWaits(callerId: string): boolean }
+  // Whether a run's agent left the user a question nobody has answered (ask_user).
+  asks?: (runId: string) => boolean
   emit: (routines: Routine[]) => void
 }
 
@@ -253,7 +256,7 @@ export class RoutineService {
 
   runs(id: string, before: number | null, limit: number): ScheduledRun[] {
     this.found(id)
-    return this.deps.schedules.runsFor(id, before, limit)
+    return this.deps.schedules.runsFor(id, before, limit).map((run) => this.shown(run))
   }
 
   markSeen(runId: string): void {
@@ -531,7 +534,7 @@ export class RoutineService {
   private previousRunning(routine: Routine): boolean {
     if (this.deps.schedules.hasBlockingRun(routine.id)) return true
     const conversation = routine.conversationId ? this.conversation(routine.conversationId) : null
-    return Boolean(conversation && (conversation.starting || conversation.chat?.request || (conversation.sessionId && !this.deps.conversations.agentIdle(conversation.id))))
+    return Boolean(conversation && (conversation.starting || (conversation.chat?.request && !isUserQuestion(conversation.chat.request.requestId)) || (conversation.sessionId && !this.deps.conversations.agentIdle(conversation.id))))
   }
 
   private agentFor(routine: Routine): AgentKind {
@@ -596,8 +599,26 @@ export class RoutineService {
   }
 
   private describe(row: Row): Routine {
-    return { ...row, unread: this.deps.schedules.unreadCount(row.id), lastRun: this.deps.schedules.lastRunFor(row.id) }
+    const lastRun = this.deps.schedules.lastRunFor(row.id)
+    return { ...row, unread: this.deps.schedules.unreadCount(row.id), lastRun: lastRun && this.shown(lastRun) }
   }
+
+  // A run that ended well with a question left for the user reads as waiting on them. Only shown so:
+  // kept as completed, it holds up neither the routine's next run nor what the run hands on.
+  private shown(run: ScheduledRun): ScheduledRun {
+    return run.status === 'started' && run.outcome === 'completed' && this.deps.asks?.(run.id) ? { ...run, outcome: 'awaiting' } : run
+  }
+
+  // The run a question asked in this turn belongs to: the turn's own, else the one the routine's
+  // conversation was last opened or reused for (a turn that took in what the run handed out).
+  runAsking(conversationId: string, ref: string | null): string | null {
+    const run = ref ? this.deps.schedules.routineRunForTurn(conversationId, `turn:${ref}`) : null
+    if (run) return run.id
+    const conversation = this.conversation(conversationId)
+    return conversation?.routineId ? this.runIn(conversation)?.id ?? null : null
+  }
+
+  questionChanged(): void { this.announce() }
 
   private found(id: string): Routine {
     const routine = this.get(id)

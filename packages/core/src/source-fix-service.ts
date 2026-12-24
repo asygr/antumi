@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { checkAcceptOnMerge, type Conversation, type PullRequestLink, type SourceFixInfo, type SourceReport, type SourceSnapshot, type SourceTaskProposal, type SourceTransitions, type SquadRun, type Task, type TaskSource } from '@antumi/protocol'
+import { checkAcceptOnMerge, type Conversation, type PullRequestLink, type SourceFixInfo, type SourceReport, type SourceSnapshot, type SourceTaskProposal, type SourceTransitions, type SquadRun, type Task, type TaskSource, openRequestOf } from '@antumi/protocol'
 import { Rejection } from './rejection'
 import type { InvestigationRun } from './source-investigation-store'
 import type { TaskCreationLink } from './task-store'
@@ -43,6 +43,8 @@ type Deps = {
   checks?: SourceRunChecks
   stopTurn?(task: Task): Promise<void>
   sent?(task: Task, ref: string): boolean
+  // The user's answer to what its agent left them is on its way there, its agent about to go on.
+  answering?(task: Task): boolean
   // Starts the task's agent again where core's stop ended its process, so going on is not the user's to do.
   resume?(task: Task): Promise<void>
   // Asking on the issue when the task's agent needs input, by the report it saved.
@@ -213,7 +215,7 @@ export class SourceFixService {
       const run = runs.find((each) => each.id === record.id)
       const task = record.taskId ? this.deps.task(record.taskId) : null
       const conversation = task ? this.deps.conversation(task) : null
-      if (!run || this.deps.allowed(run) !== true || !conversation || conversation.chat?.turn === 'awaiting' || conversation.chat?.request) continue
+      if (!run || this.deps.allowed(run) !== true || !conversation || conversation.chat?.turn === 'awaiting' || openRequestOf(conversation)) continue
       if (task?.squadId && this.deps.squadState?.(task) === 'paused') continue
       this.update(record, { state: 'working', awaitsAnswer: false, message: null })
     }
@@ -294,6 +296,9 @@ export class SourceFixService {
       if (squad === 'running' && chat?.sessionId === null) return
       if (squad === 'paused') { this.update(record, { state: 'waiting-user', awaitsAnswer: true, message: '团队已暂停，请打开任务继续' }); return }
       if (squad === 'cancelled') { this.update(record, { state: 'handed-over', message: '团队运行已取消' }); return }
+      if (this.deps.answering?.(task)) return
+      // Left for the user with ask_user, its agent perhaps let go meanwhile: what it delivers waits on them.
+      if (chat?.userQuestion && chat.chat?.turn !== 'running' && !chat.starting && task.status === 'running') { this.update(record, { state: 'waiting-user', awaitsAnswer: true, message: '任务需要你回答或批准' }); return }
       if (!chat || (chat.sessionId === null && squad !== 'review')) { this.update(record, { state: 'waiting-user', message: '任务会话已退出，请打开任务继续' }); return }
       if (record.continueRef && this.deps.sent && !this.deps.sent(task, record.continueRef)) { await this.deps.repair(task, CONTINUE_INSTRUCTION, record.continueRef); return }
       if (chat.chat?.turn === 'running' || chat.starting) return

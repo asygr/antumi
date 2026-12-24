@@ -804,6 +804,8 @@ export function createRpcHandlers(
         ? taskCalls.reply(id, callId, answer, by ?? 'user', questionId)
         : profileService().reply(id, callId, answer, by ?? 'user', questionId)
     },
+    'conversations.askUser': ({ id, ...asked }) => conversations.askUser(id, asked),
+    'conversations.mayAskUser': ({ id }) => ({ allowed: conversations.mayAskUser(id) }),
     'conversations.askCaller': ({ id, text, options }) => !conversations.get(id).agentCallId && taskCalls?.ofConversation(id)
       ? taskCalls.ask(id, text, options)
       : profileService().ask(id, text, options),

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
+import { askUserToolOverCore } from './mcp-ask-user-tool'
 import { createMcpHandler } from './mcp-server'
 
 describe('agent delegation MCP', () => {
@@ -26,6 +27,24 @@ describe('agent delegation MCP', () => {
     const refused = await ask!.run({ question: 'Which branch?', options: ['main'] })
     expect(sent.at(-1)).toMatchObject({ method: 'conversations.askCaller', params: { id, text: 'Which branch?', options: ['main'] } })
     expect(refused).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('stop here') }] })
+  })
+  it('leaves the user questions whole or not at all, and says what to do meanwhile', async () => {
+    const id = '00000001-0000-4000-8000-000000000000'
+    const sent: unknown[] = []
+    const client = createRpcClient((data) => {
+      const frame = JSON.parse(data)
+      sent.push(frame)
+      queueMicrotask(() => client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result: { replaced: sent.length > 1 } })))
+    })
+    const rpc: RpcConnection = { ...client, features: ['ask-user'], close: () => {}, closed: new Promise(() => {}) }
+    const [ask] = askUserToolOverCore(async (action) => action(rpc), id)
+    expect(ask!.spec.name).toBe('ask_user')
+    expect(await ask!.run({ questions: [{ question: 'a'.repeat(4001) }] })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('questions.0.question') }] })
+    expect(sent).toEqual([])
+    const given = { questions: [{ question: 'Which branch?', options: [{ label: 'main' }], recommended: 'main' }], context: 'Releasing' }
+    expect(await ask!.run(given)).toMatchObject({ isError: false, content: [{ text: expect.stringContaining('结束这一轮') }] })
+    expect(sent.at(-1)).toMatchObject({ method: 'conversations.askUser', params: { id, ...given } })
+    expect((await ask!.run(given)).content[0]?.text).toContain('取代了之前没答的提问')
   })
   it('exposes scoped delegation in a read-only caller and rejects invalid arguments', async () => {
     const client = createRpcClient(() => {})

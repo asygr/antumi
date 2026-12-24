@@ -1,7 +1,7 @@
 import { stripAnsi } from './ansi-text'
 import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { agentDescriptor, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, CONTEXT_COMPACTED, isAntumiRequest, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
+import { agentDescriptor, isUserQuestion, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, CONTEXT_COMPACTED, isAntumiRequest, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
 import type { AttachmentStore } from './attachment-store'
 import { NO_FILES_TO_REWIND, QUESTION_REPLY_PREFIX, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage } from './chat-driver'
 import { ChatLog, type LoggedRecord } from './chat-log'
@@ -71,6 +71,9 @@ export type ChatSink = {
   // The owner may undo prompt-scoped state if the write fails.
   prompt?(stage: ChatStage, ref: string): void | (() => void)
   sessionLost?(stage: ChatStage, sessionId: string): void
+  // Whether a request of an ended stage is a question left for the user (ask_user) and still open:
+  // core holds those, so the agent's end does not close them.
+  leftOpen?(conversationId: string, requestId: string): boolean
   // What plugins say of a call the agent holds; null at once where none is asked.
   held?(stage: ChatStage, call: HeldCall): Promise<ToolVerdict> | null
 }
@@ -511,7 +514,7 @@ export class ChatHost {
   // Conversations whose agent sits idle with nothing asked of the user, even where it says it is
   // idle, the one idle longest first.
   idleOldestFirst(): string[] {
-    return [...this.lives.values()].filter((live) => this.isIdle(live) && openRequests(live.driver).length === 0)
+    return [...this.lives.values()].filter((live) => this.isIdle(live) && openRequests(live.driver).every((item) => isUserQuestion(item.requestId)))
       .sort((a, b) => a.lastActive - b.lastActive).map((live) => live.conversationId)
   }
 
@@ -528,14 +531,18 @@ export class ChatHost {
   items(stage: ChatStage): ChatItem[] {
     if (stage.ended && stage.cutAt == null) {
       const summary = this.summaryOf(stage)
-      if (summary) return settledItems(summary.items)
+      if (summary) return this.settledItems(stage, summary.items)
     }
     const all = this.driverOf(stage).items.list()
     const { cutAt } = stage
     // The cut decides what was said; the state (queue, model, mode) stays as the stage last reported it.
     const states = new Map(all.flatMap((item) => item.kind === 'state' ? [[item.id, item] as const] : []))
     const items = cutAt == null ? all : this.driverOf(stage, cutAt).items.list().map((item) => states.get(item.id) ?? item)
-    return stage.ended ? settledItems(items) : items
+    return stage.ended ? this.settledItems(stage, items) : items
+  }
+
+  private settledItems(stage: ChatStage, items: ChatItem[]): ChatItem[] {
+    return settledItems(items, (requestId) => isUserQuestion(requestId) && (this.sink.leftOpen?.(stage.conversationId, requestId) ?? false))
   }
 
   // If core and daemon died together there may be no exit record. Replaying the agent's
@@ -841,7 +848,7 @@ export class ChatHost {
     const records: LoggedRecord[] = [record]
     if (record.dir !== 'requests') this.appendTurnRequests(live, record.at, records)
     live.log.append(records)
-    live.lastActive = record.at
+    live.lastActive = Math.max(live.lastActive, record.at)
   }
 
   private appendTurnRequests(live: Live, at: number, records: LoggedRecord[]): void {
@@ -1639,12 +1646,12 @@ export class ChatHost {
 
 // What an ended stage left open when its agent went (one killed with core down leaves no exit to
 // close them): text it was still streaming is all it will say, and nothing can answer its requests now.
-function settledItems(items: ChatItem[]): ChatItem[] {
+function settledItems(items: ChatItem[], leftOpen: (requestId: string) => boolean): ChatItem[] {
   return items.filter(item => item.kind !== 'assistant' || !item.id.startsWith(BACKGROUND_ASSISTANT_PREFIX) || item.text.trim()).map((item) => {
     if (item.kind === 'tool' && item.status === 'running') return { ...item, status: 'interrupted' as const }
     if ((item.kind === 'reasoning' || item.kind === 'assistant') && item.streaming) return { ...item, streaming: false }
     if (item.kind === 'approval' && item.resolution === null) return { ...item, resolution: 'cancelled' as const }
-    if (item.kind === 'question' && item.resolution === null) return { ...item, resolution: 'cancelled' as const }
+    if (item.kind === 'question' && item.resolution === null && !leftOpen(item.requestId)) return { ...item, resolution: 'cancelled' as const }
     return item
   })
 }

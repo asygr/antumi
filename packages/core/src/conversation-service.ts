@@ -7,13 +7,14 @@ import { z } from 'zod'
 import { lstat, mkdir, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
+import { ASK_USER_TOOL, type UserQuestionsInput, mayAskUser, isUserQuestion, splitUserQuestionNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
 import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
 import type { RunMeasure } from './agent-run-store'
 import type { AttachmentStore } from './attachment-store'
-import { isLiteralSlashPrompt, NO_FILES_TO_REWIND, WHOLE_SESSION_FORK, type ChatAnswer, type ChatStageOptions, type StageMessage } from './chat-driver'
+import { isLiteralSlashPrompt, NO_FILES_TO_REWIND, QUESTION_REPLY_PREFIX, WHOLE_SESSION_FORK, type ChatAnswer, type ChatStageOptions, type StageMessage } from './chat-driver'
+import type { UserQuestions } from './user-questions'
 import { catalogOf, probeChatCatalog, probeChatCommands } from './chat-catalog'
 import { ChatHost, type ChatStage } from './chat-host'
 import { ChatLog, type LoggedRecord } from './chat-log'
@@ -38,7 +39,7 @@ import { foldersInUse, launchDir, launchLeftovers, launchRoot, removeLaunch, typ
 import { searchMessage, searchSnippet } from './conversation-search'
 import { buildHandoff } from './conversation-handoff'
 import { buildHelperContext, HELPER_CONTEXT_MESSAGES } from './helper-context'
-import { agentCallsNote, askCallerNote, callerQuestionsNote, coordinatorNote, handedOutNote, LOOK_ONLY_NOTE, NOT_COORDINATING, PROJECT_RULES_NOTE, READ_ONLY_NOTE, SCHEDULED_GO_TEXT, teamCallsNote, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
+import { agentCallsNote, askCallerNote, askUserNote, unattendedAskUserNote, callerQuestionsNote, coordinatorNote, handedOutNote, LOOK_ONLY_NOTE, NOT_COORDINATING, PROJECT_RULES_NOTE, READ_ONLY_NOTE, SCHEDULED_GO_TEXT, teamCallsNote, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
 import { UNATTENDED_QUESTION_WAIT_MS, channelAnswer, openChannelAnswer, refusal, unattendedAnswer } from './unattended-answer'
 import { antumiAllowsTool, antumiToolAnswer } from './antumi-tool-answer'
 import { branchHolders, createProjectBranch, projectBranches, switchProjectBranch } from './project-branches'
@@ -501,6 +502,7 @@ export class ConversationService {
         if (!grace) return
         void this.stopAfterCancel(sessionId, grace).catch(() => {})
       },
+      leftOpen: (conversationId, requestId) => this.userQuestions?.request(conversationId)?.requestId === requestId,
       maySendQueued: (sessionId) => !this.stopping.has(sessionId),
       sessionLost: (stage, sessionId) => {
         this.store.endStage(stage.stageId, null)
@@ -510,6 +512,45 @@ export class ConversationService {
       const seconds = this.agentStartTimeoutSeconds[agent]
       return seconds === undefined ? undefined : seconds * 1000
     })
+  }
+
+  // The questions agents leave for the user (ask_user).
+  private userQuestions: Pick<UserQuestions, 'ask' | 'request' | 'card' | 'respond' | 'passOver' | 'dismissed'> | null = null
+  setUserQuestions(questions: NonNullable<ConversationService['userQuestions']>): void { this.userQuestions = questions }
+
+  askUser(id: string, asked: UserQuestionsInput): { replaced: boolean } {
+    if (!this.userQuestions) throw new Rejection('ask-user-unavailable')
+    return this.userQuestions.ask(id, asked)
+  }
+
+  mayAskUser(id: string): boolean {
+    const conversation = this.store.get(id)
+    return Boolean(conversation && this.asksUser(conversation))
+  }
+
+  private asksUser(conversation: Conversation): boolean {
+    return this.userQuestions !== null && mayAskUser(conversation, {
+      handedOut: Boolean(conversation.taskId && this.handedOutTask?.(conversation)), squad: this.squadLeader?.(conversation) ?? false
+    })
+  }
+
+  // The stage a question is asked in now, and the turn; null with no agent running.
+  askingIn(id: string): { stageId: string; ref: string | null } | null {
+    const stage = this.store.get(id)?.sessionId ? this.store.activeStage(id) : null
+    return stage ? { stageId: stage.id, ref: this.chats.activeTurnRef(id) } : null
+  }
+
+  // A question's card as it stands now, in the stage that asked it; not where an edit took it back.
+  placeQuestion(id: string, item: Extract<ChatItem, { kind: 'question' }>): void {
+    const conversation = this.store.get(id)
+    const stage = this.store.stage(item.stageId)
+    if (!conversation || !stage || (stage.rewoundAt != null && item.at >= stage.rewoundAt)) return
+    this.chats.addItem(this.chatStage(conversation, stage), item)
+  }
+
+  questionChanged(id: string): void {
+    const conversation = this.store.get(id)
+    if (conversation) this.changed(conversation)
   }
 
   // Takes effect in running chats at once: off pauses their suggestions and takes away the one
@@ -2190,7 +2231,8 @@ export class ConversationService {
       })
       takeBack()
       if (restoring) this.chats.note(id, 'info', '已撤回这一轮的文件改动')
-      if (!sent) await this.send(id, text, imageIds, false, false, undefined, references, true)
+      if (sent) this.userQuestions?.passOver(id)
+      else await this.send(id, text, imageIds, false, false, undefined, references, true)
       return { files: null }
     }
     takeBack()
@@ -3078,6 +3120,7 @@ export class ConversationService {
       notes.push(handedOutNote(tool, this.handsOutTasks))
     }
     if (agentDescriptor(agent).capabilities.antumiMcp !== false && (conversation.agentCallId || (conversation.taskId && this.handedOutTask?.(conversation)))) notes.push(askCallerNote(tool))
+    if (this.asksUser(conversation)) notes.push(askUserNote(tool))
     if (memory) notes.push(memory)
     return notes.filter(Boolean).join('\n\n')
   }
@@ -3890,11 +3933,15 @@ export class ConversationService {
 
   // strict: into the running turn or not at all. writing: the members editing the directories it
   // shares, which the message tells its agent of.
-  private async sendNow(id: string, text: string, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; strict?: boolean; writing?: string[] | null; beforeSend?: () => void; deliveryAttempt?: string; retry?: { literalSlashPrompt: boolean } }, ref?: string, references?: ChatReference[]): Promise<void> {
+  private async sendNow(id: string, given: string, imageIds: readonly string[], how: { queue?: boolean; steer?: boolean; byUser?: boolean; strict?: boolean; writing?: string[] | null; beforeSend?: () => void; deliveryAttempt?: string; retry?: { literalSlashPrompt: boolean } }, ref?: string, references?: ChatReference[]): Promise<void> {
     this.gitSending.set(id, (this.gitSending.get(id) ?? 0) + 1)
     try {
       await this.gitGuard?.(this.get(id).projectPaths)
       if (ref && this.checkSentRef(id, ref, 0, true)) return
+      // The questions the user put aside, said once, ahead of everything else. A retry holds its own.
+      const again = how.retry ? splitUserQuestionNote(given) : { note: '', text: given }
+      const text = again.text
+      const dismissed = how.strict || again.note ? null : this.userQuestions?.dismissed(id) ?? null
       const note = this.switchNote(id)
       const context = how.strict || parseHandoffMessage(text) ? null : await this.pendingHelperContext(id)
       const opened = context ? handoffMessage(context, text) : text
@@ -3916,16 +3963,16 @@ export class ConversationService {
       const memory = how.strict || (how.retry && hasMemoryUpdateNote(withoutWorkNote(text))) ? null
         : await this.agentMemory?.changes?.(id).catch((error: unknown) => { console.error('[antumi-core] reading memory changes failed', error); return null }) ?? null
       const literal = how.retry?.literalSlashPrompt
-        ?? (note || update || renewal || work || memory || how.writing?.length ? isLiteralSlashPrompt(text, references) : undefined)
+        ?? (dismissed || note || update || renewal || work || memory || how.writing?.length ? isLiteralSlashPrompt(text, references) : undefined)
       const prefix = note && branchSwitchMessage(note, '')
       const switched = prefix && (!how.retry || !withoutAgentUpdateNote(withoutDelegationWritingNote(text)).startsWith(prefix)) ? prefix + opened : opened
       const renewing = renewal ? renewal(switched) : switched
       const updated = update && !said && !outdated ? agentUpdateMessage(update.agent, renewing) : renewing
       const written = how.writing?.length ? delegationWritingMessage(how.writing, updated) : updated
       const remembered = memory ? memoryUpdateMessage(memory.changes, written) : written
-      const message = work ? workNoteMessage(work.text, remembered) : remembered
+      const message = (dismissed?.note ?? again.note) + (work ? workNoteMessage(work.text, remembered) : remembered)
       const images = await this.chatImages(imageIds)
-      const placed = how.retry && message === text ? references : chatReferencesFor(text, message, references)
+      const placed = how.retry && message === given ? references : chatReferencesFor(given, message, references)
       // A message written to an agent being stopped would fail its turn when the process goes.
       const sessionId = this.store.get(id)?.sessionId
       how.beforeSend?.()
@@ -3938,6 +3985,8 @@ export class ConversationService {
         const queue = how.queue || (how.byUser && !how.steer)
         await this.chats.send(id, message, images, queue, how.steer, ref, placed, how.deliveryAttempt, literal)
       }
+      if (how.byUser && !ref?.startsWith(QUESTION_REPLY_PREFIX)) this.userQuestions?.passOver(id)
+      dismissed?.told()
       if (note) this.store.setSwitchedBranches(id, {})
       if (update && !outdated) update.told()
       if (handoff && message.includes(handoff.path)) this.homeHandedOver(id, handoff.path)
@@ -4357,6 +4406,9 @@ export class ConversationService {
       if (!answer || this.autoAnswered.has(key)) continue
       this.autoAnswered.add(key)
       if (item.kind === 'question') {
+        // A run that may leave the user its questions is told so, rather than only to assume.
+        const agent = this.store.stage(item.stageId)?.agent
+        if (agent && this.mayAskUser(conversationId)) answer.message = `${answer.message}${unattendedAskUserNote(adapterOf(agent).mcpToolName?.(ASK_USER_TOOL) ?? ASK_USER_TOOL)}`
         const timer = setTimeout(() => {
           this.heldQuestions.delete(key)
           void this.answerFor(conversationId, item.stageId, item.requestId, answer)
@@ -4563,6 +4615,10 @@ export class ConversationService {
 
   pendingRemoteRequest(id: string, stageId: string, requestId: string): Extract<ChatItem, { kind: 'approval' | 'question' }> | null {
     const conversation = this.get(id)
+    if (isUserQuestion(requestId)) {
+      const card = this.userQuestions?.card(id)
+      return card?.requestId === requestId && card.stageId === stageId ? card : null
+    }
     const stage = this.store.activeStage(id)
     if (!conversation.sessionId || stage?.id !== stageId) return null
     const item = this.chats.items(this.chatStage(conversation, stage)).find((item) =>
@@ -4571,6 +4627,8 @@ export class ConversationService {
   }
 
   async respond(id: string, requestId: string, answer: ChatAnswer, expectedStageId?: string): Promise<void> {
+    // Core's own, which takes no running agent.
+    if (isUserQuestion(requestId)) return this.userQuestions?.respond(id, requestId, answer)
     const active = this.store.activeStage(id)
     if (expectedStageId !== undefined && active?.id !== expectedStageId) throw new Rejection('chat-request-gone', 'the question belongs to an earlier stage')
     const key = `${id}:${active?.id}:${requestId}`
@@ -4793,10 +4851,13 @@ export class ConversationService {
       pages.unshift(items)
       count += items.length
     }
-    if (limit === undefined || count <= limit) return { items: pages.flat(), before: index > 0 ? stages[index]!.id : null }
-    const cut = limitChatPage(pages, index, limit, (item) => item.kind === 'state')
+    // The question left for the user stays on the newest page, however far back it was asked.
+    const card = before === undefined ? this.userQuestions?.card(id) ?? null : null
+    const withCard = (items: ChatItem[]) => !card || items.some((item) => item.id === card.id && item.stageId === card.stageId) ? items : [card, ...items]
+    if (limit === undefined || count <= limit) return { items: withCard(pages.flat()), before: index > 0 ? stages[index]!.id : null }
+    const cut = limitChatPage(pages, index, limit, (item) => item.kind === 'state' || (item.id === card?.id && item.stageId === card.stageId))
     return {
-      items: cut.items, before: cut.first > 0 ? stages[cut.first]!.id : null,
+      items: withCard(cut.items), before: cut.first > 0 ? stages[cut.first]!.id : null,
       ...(cut.resume ? { truncated: true, resume: { stage: stages[cut.first]!.id, item: cut.resume.id } } : {})
     }
   }
@@ -5236,7 +5297,8 @@ export class ConversationService {
     }
     // A suggestion is for the idle composer; one the settings turned off since is not shown.
     const suggestion = turn === 'idle' && this.promptSuggestions[conversation.agent] ? this.chats.suggestion(conversation.id) : null
-    const request = turn && !held ? this.chats.request(conversation.id) : null
+    const userQuestion = this.userQuestions?.request(conversation.id) ?? null
+    const request = turn && !held ? this.chats.request(conversation.id) ?? userQuestion : null
     const doing = turn === 'running' ? this.chats.doing(conversation.id) : null
     const silentSince = turn === 'running' ? this.chats.silentSince(conversation.id) : null
     // Also while it awaits: a background subagent may ask after the turn that sent it has ended.
@@ -5265,6 +5327,7 @@ export class ConversationService {
         ...(suggestion ? { suggestion } : {}),
         ...(request ? { request } : {}), ...(doing ? { doing } : {}), ...(betweenTurns ? { betweenTurns } : {})
       } : null,
+      ...(userQuestion ? { userQuestion } : {}),
       chatOptions, agentChoices, route
     }
   }

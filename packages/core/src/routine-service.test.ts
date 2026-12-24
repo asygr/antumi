@@ -15,6 +15,7 @@ import { Rejection } from './rejection'
 import { RoutineService, routineSummary } from './routine-service'
 import { ScheduleService } from './schedule-service'
 import { UsageLimitResumes } from './usage-limit-resume'
+import { UserQuestions } from './user-questions'
 import { TaskStore } from './task-store'
 import { withTestDatabase } from './test-database'
 
@@ -32,6 +33,7 @@ describe('RoutineService', () => {
   let projects: ProjectRegistry
   let daemon: ReturnType<typeof fakeChatDaemon>
   let conversations: ConversationService
+  let questions: UserQuestions
   let schedules: ScheduleService
   let routines: RoutineService
   let limits: UsageLimitResumes
@@ -104,8 +106,14 @@ describe('RoutineService', () => {
       },
       unattendedMode: () => mode,
       squads: { get: (id) => teams.get(id) ?? null },
+      asks: (runId) => questions.runAsks(runId),
       emit: (list) => { emitted.push(list) } }, () => clock)
     conversations.setProfiles((id) => saved.get(id) ?? null)
+    questions = new UserQuestions(database, {
+      chats: conversations, ready: async () => {},
+      runOf: (id, ref) => routines.runAsking(id, ref), runChanged: () => routines.questionChanged()
+    })
+    conversations.setUserQuestions(questions)
   }
 
   // An agent's home conversation as AgentProfileService opens it: once, and not started.
@@ -218,6 +226,7 @@ describe('RoutineService', () => {
   afterEach(async () => {
     await schedules.stop()
     routines.stop()
+    await questions.stop()
     projects.close()
     store.close()
     tasks.close()
@@ -707,6 +716,32 @@ describe('RoutineService', () => {
     daemon.reply = echo
     await conversations.respond(member.id, 'ask-m', { decision: 'allow' })
     await vi.waitFor(() => expect(runs(routine.id)[0]).toMatchObject({ outcome: 'completed' }))
+  })
+
+  it.each(['new', 'reuse'] as const)('reads a run that left the user a question as waiting, and holds no later one up (%s conversation)', async (conversationMode) => {
+    const { routine, dueAt } = dailySoon({ agent: 'claude' })
+    routines.update(routine.id, { conversationMode })
+    const echo = daemon.reply
+    daemon.reply = (id, text) => {
+      const asking = conversations.listAll().find((each) => each.sessionId === id)!
+      conversations.askUser(asking.id, { questions: [{ question: '要发布吗？' }] })
+      echo(id, text)
+    }
+    clock = dueAt
+    await tick()
+    const shown = () => routines.runs(routine.id, null, 50)
+    const [run] = shown()
+    expect(run).toMatchObject({ outcome: 'awaiting', seenAt: null })
+    expect(routines.get(routine.id)?.lastRun).toMatchObject({ outcome: 'awaiting' })
+    expect(schedules.hasBlockingRun(routine.id, true)).toBe(false)
+
+    daemon.reply = echo
+    clock = dueAt + DAY
+    await tick()
+    expect(runs(routine.id).filter((each) => each.status === 'started')).toHaveLength(2)
+    const asked = conversations.listAll().find((each) => each.userQuestion)!
+    await conversations.respond(asked.id, asked.userQuestion!.requestId, { decision: 'deny' })
+    expect(shown().map((each) => each.outcome)).toEqual(['completed', 'completed'])
   })
 
   it('reads a run as waiting while a task it handed out waits on the user', async () => {

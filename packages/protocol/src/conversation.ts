@@ -98,6 +98,9 @@ export const Conversation = z.object({
     // change and a message starts a turn, as when idle. Older cores leave it out.
     betweenTurns: z.boolean().optional()
   }).nullable().optional(),
+  // The question its agent left for the user and nobody has answered (feature ask-user), whether or
+  // not the agent still runs: while it does, chat.request has it too when nothing else is asked.
+  userQuestion: ConversationRequest.nullable().optional(),
   // What the next chat stage starts with, as chosen or as the last stage left it: the permission
   // mode, and the model and effort of the conversation's agent. Older cores leave it out.
   chatOptions: z.object({

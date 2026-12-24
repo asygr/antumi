@@ -3,6 +3,7 @@ import { isMemoryNoteParagraph } from './agent-memory-note'
 import { PLAN_NOTE } from './plan-replies'
 import {
   AGENT_CALL_TOOLS,
+  ASK_USER_TOOL,
   SQUAD_CALL_TOOLS,
   TASK_CALL_TOOLS,
   WORK_LIST_TOOL,
@@ -273,6 +274,13 @@ export function askCallerNote(tool: (name: string) => string): string {
   return `你是被委派的成员。任务说明里没有答案、又无法合理假设、不弄清就做不下去时，用 ${tool(AGENT_CALL_TOOLS.askCaller)} 向主会话提问，问完结束这一轮，回答会作为新消息发给你；能合理假设的就按假设做，并在结果里写明。要用户批准的操作照常走审批。`
 }
 
+// What a conversation that may leave the user questions is told of it.
+export function askUserNote(tool: (name: string) => string): string {
+  return `有必须由用户拿主意的事、而用户可能不在时，用 ${tool(ASK_USER_TOOL)} 把问题留给他：它不等回答，回答会作为新消息发给你。能从任务里推出来的、能合理假设的不要问。选项用 options 给，不要写在问题文字里；问完把不依赖答案的事做完，就结束这一轮。要用户批准的操作照常走审批。`
+}
+// Added to the word an unattended run gets when nobody answered its agent's own question.
+export const unattendedAskUserNote = (tool: string) => `真要用户决定的事，用 ${tool} 留给他，不要替他定。`
+
 // Likewise for calling a team.
 export function teamCallsNote(tool: (name: string) => string): string {
   return `用户 @团队（含 antumi://squad/<id> 引用）时，用 ${tool(SQUAD_CALL_TOOLS.list)} 查找准确团队，再用 ${tool(SQUAD_CALL_TOOLS.dispatch)} 交给该团队，不代替团队完成。指令须带必要背景、项目范围和验收标准。团队在独立任务工作区开发，按当前授权直接执行。派出后结束回合，结果会自动交回；收到有效提交后检查主工作区并在当前授权内合并、解决冲突和重新验证，不自动 push 或接受任务。`
@@ -343,7 +351,7 @@ export function withoutStartNote(text: string): string {
 function isCallsNote(paragraph: string): boolean {
   const named = (note: string) => new RegExp(`^${note.split(TOOL_SLOT).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\w.:-]+')}$`).test(paragraph)
   const slot = () => TOOL_SLOT
-  return named(agentCallsNote(slot, null)) || named(agentCallsNote(slot, MEMORY_NOTE_TOOL)) || named(callerQuestionsNote(slot)) || named(askCallerNote(slot)) || named(teamCallsNote(slot))
+  return named(agentCallsNote(slot, null)) || named(agentCallsNote(slot, MEMORY_NOTE_TOOL)) || named(callerQuestionsNote(slot)) || named(askCallerNote(slot)) || named(askUserNote(slot)) || named(teamCallsNote(slot))
     || named(handedOutNote(slot, true)) || named(handedOutNote(slot, false))
 }
 const TOOL_SLOT = '\u0000tool\u0000'

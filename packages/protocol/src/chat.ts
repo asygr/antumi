@@ -486,7 +486,12 @@ export const ChatItem = z.discriminatedUnion('kind', [
     // Asked in passing (Codex's async questions): the agent works on, and the answer reaches it as
     // a message. Answered with null answers when the user wrote something else instead. Older cores
     // leave it out.
-    async: z.boolean().optional()
+    async: z.boolean().optional(),
+    // Of a question left with ask_user (user-question.ts), which older cores never have: what the
+    // agent was doing and why it asked; and how one with no answer ended, other than by the user
+    // writing something else.
+    context: z.string().optional(),
+    closed: z.enum(['dismissed', 'superseded', 'closed']).optional().catch(undefined)
   }),
   Base.extend({
     kind: z.literal('turn'),
