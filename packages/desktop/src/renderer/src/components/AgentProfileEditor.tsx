@@ -17,11 +17,11 @@ import { agentLabel, channelBlockerText } from '../labels'
 import { t } from '../i18n'
 import { useHostPreferences } from '../host-preferences'
 import { useAgentProfileDraft } from '../agent-profile-drafts'
-import { downloadAgentProfileMarkdown, type AgentProfileMarkdownWarning } from '../agent-profile-markdown'
+import type { AgentProfileMarkdownWarning } from '../agent-profile-markdown'
 import { askConfirm } from '../confirm-dialog'
 import { channelAgentChoices, channelBlocker, newlyAllowed, openChannelRun, withMemory, withMode, withUnattendedDelegation } from '../agent-permission-fields'
 import { MascotAvatar } from './AgentAvatar'
-import { AgentIcon, BoardIcon, BookmarkIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, DownloadIcon, GroupChatIcon, PencilIcon, PersonIcon, RefreshIcon, ShieldCheckIcon, SlidersIcon, WarningIcon } from './icons'
+import { AgentIcon, BoardIcon, BookmarkIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, GroupChatIcon, PencilIcon, PersonIcon, RefreshIcon, ShieldCheckIcon, SlidersIcon, WarningIcon } from './icons'
 import { Spinner } from './Spinner'
 import { agentStatus, agentWaiting, agentWorking, useAgentFacts } from '../agent-status'
 import { hasWork, useAgentWork, useAgentWorkSupported } from '../agent-work'
@@ -404,12 +404,6 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     : permissionsSupported ? 'AgentPermissions.developHint' : !modeSupported || !fields.delegationMode ? 'AgentTemplates.developHint' : fields.delegationMode === 'bypass' ? 'AgentTemplates.developBypassHint' : 'AgentTemplates.developModeHint')
   const modeTip = !mode ? t(develops ? 'AgentPermissions.modeUnsetHint' : 'AgentPermissions.modeUnsetReadOnly')
     : t(mode !== 'bypass' ? 'AgentPermissions.modeHeldHint' : ownBypass ? 'AgentPermissions.modeBypassHint' : 'AgentPermissions.modeBypassAnsweredHint', { agent: agentLabel(fields.agent), mode: widest ? modeLabel(fields.agent, widest) : '' })
-  // Saving to memory is one of the agent's fields, saved with the form, set among its memory's switches.
-  // A choice of two, on or off, is a switch, as the memory's other settings are.
-  const memoryWrite = memoryWriteShown && <div className="agent-memories-review">
-    <div><h4 id={`${formId}-memory-direct`}>{t('AgentPermissions.memoryDirectSwitch')}<InfoTip text={t(direct ? 'AgentPermissions.memoryDirectHint' : 'AgentPermissions.memoryConfirmHint')} /></h4></div>
-    <Toggle labelId={`${formId}-memory-direct`} checked={direct} onChange={(on) => setFields(withMemory(fields, on))} />
-  </div>
   const discard = async () => {
     if (!draft.dirty || !await askConfirm({ message: t('ProfileEditor.discardQuestion'), confirm: t('ProfileEditor.discard'), danger: true })) return
     draft.reset()
@@ -672,25 +666,24 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
       </section>}
       <AgentChannelThreads work={work} />
   </div>}
-  {!creating && memoryOn && <div hidden={section !== 'memory'}>{remembering ? <AgentMemories profile={remembering} settings={memoryWrite} />
-    : <section className="profile-editor-section"><div className="profile-editor-section-heading"><h3>{t('ProfileEditor.memory')}<InfoTip text={t('AgentMemories.hint')} /></h3></div>{memoryWrite}<p className="profile-editor-note">{t('ProfileEditor.afterSaving')}</p></section>}</div>}
+  {!creating && remembering && <div hidden={section !== 'memory'}><AgentMemories profile={remembering} direct={memoryWriteShown ? { on: direct, onChange: (on) => setFields(withMemory(fields, on)) } : undefined} /></div>}
       </div>
     </div>
-    <footer className="profile-editor-save">
+    {/* Said where nothing shows it: the bar with the save goes as the form is saved. */}
+    <p className="visually-hidden" role="status">{saved && !draft.dirty ? t('ProfileEditor.saved') : ''}</p>
+    {(creating || draft.dirty || error) && <footer className="profile-editor-save">
       <div role="status">{problem ? <p className="modal-error" role="alert">{problem}<SupportActions error={problem} /></p>
-        : creating ? <><strong>{draft.dirty ? t('ProfileEditor.unsaved') : t('ProfileEditor.newDraft')}</strong><p>{t(createNote)}</p></>
-        : <><strong>{draft.dirty ? t('ProfileEditor.unsaved') : saved ? t('ProfileEditor.saved') : t('ProfileEditor.savedConfiguration')}</strong>{(draft.dirty || section !== 'work') && <p>{draft.dirty ? t(draft.persisted ? 'ProfileEditor.draftRetained' : 'ProfileEditor.draftMemory') : t(section === 'memory' ? 'ProfileEditor.memorySaveHint' : section === 'home' ? 'ProfileEditor.homeSaveHint' : section === 'routines' ? 'ProfileEditor.routinesSaveHint' : section === 'channels' ? 'ProfileEditor.channelsSaveHint' : 'ProfileEditor.saveHint')}</p>}</>}</div>
+        : <><strong>{t(draft.dirty ? 'ProfileEditor.unsaved' : 'ProfileEditor.newDraft')}</strong><p>{t(creating ? createNote : draft.persisted ? 'ProfileEditor.draftRetained' : 'ProfileEditor.draftMemory')}</p></>}</div>
       {creating ? <>
         <button type="button" className="button ghost" disabled={busy} onClick={onCancel}>{t('ChatCommandSettings.cancel')}</button>
         {/* First in the form's order, so Enter in a field saves without starting a conversation. */}
         <button type="submit" form={formId} className={tries ? 'button ghost' : 'button primary'} disabled={saveBlocked}>{t(busy && !trying ? 'ProfileEditor.saving' : tries ? 'ProfileEditor.saveOnly' : 'FileEditor.save')}</button>
         {tries && <button type="submit" form={formId} data-try-it="" className="button primary" disabled={saveBlocked}>{t(busy && trying ? 'ProfileEditor.saving' : 'ProfileEditor.saveAndTry')}</button>}
       </> : <>
-        <button type="button" className="button ghost" disabled={busy || (!fields.name.trim() && !(fields.instructions ?? '').trim())} onClick={() => downloadAgentProfileMarkdown(fields)}><DownloadIcon />{t('AgentMarkdown.exportShort')}</button>
-        {draft.dirty && <button type="button" className="button ghost" disabled={busy} onClick={() => void discard()}>{t('ProfileEditor.discard')}</button>}
+        <button type="button" className="button ghost" disabled={busy || !draft.dirty} onClick={() => void discard()}>{t('ProfileEditor.discard')}</button>
         <button type="submit" form={formId} className="button primary" disabled={saveBlocked || !draft.dirty}>{t(busy ? 'ProfileEditor.saving' : 'FileEditor.save')}</button>
       </>}
-    </footer>
+    </footer>}
   </div>
   </>
 }

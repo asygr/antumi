@@ -911,9 +911,6 @@
     "config": "Configuration",
     "routines": "Routines",
     "routineCount": "{count} {count, plural, one {routine} other {routines}}",
-    "routinesSaveHint": "The patrol switch takes effect at once, without saving.",
-    "homeSaveHint": "Projects are saved with the form; opening or reopening takes effect at once.",
-    "channelsSaveHint": "Connection changes take effect at once, without saving.",
     "workWaiting": "{count} waiting on you",
     "agentUnfitForConnections": "This agent’s connections cannot use it.",
     "platformNoLockdown": "This external agent cannot be locked down, so a locked connection cannot use it. Choose another agent, or set this agent’s connections to open.",
@@ -927,7 +924,6 @@
     "rerollFace": "Shuffle avatar",
     "rerollAvatarHint": "Pick another face at random; saving keeps it",
     "saved": "Configuration saved",
-    "savedConfiguration": "Saved configuration",
     "newDraft": "New agent draft",
     "draftRetained": "The draft is kept on this device; you can come back to it.",
     "draftMemory": "Draft kept in this window. Local storage is unavailable; save before closing.",
@@ -1000,7 +996,6 @@
     "memory": "Memory",
     "memoryOff": "Off",
     "memoryCount": "{count} {count, plural, one {entry} other {entries}}",
-    "memorySaveHint": "Changes to entries take effect at once; “Saved memories apply at once” is saved with the agent.",
     "selectAllTargets": "Select all",
     "selectNoTargets": "Clear",
     "selectGroup": "Select group",
@@ -2765,8 +2760,7 @@
     "batchFailed": "{count} could not be imported. They stay selected so you can try again:",
     "batchDone": "Done",
     "batchImported": "Imported {count} agents",
-    "exportButton": "Export Markdown",
-    "exportShort": "Export .md"
+    "exportButton": "Export Markdown"
   },
   "AgentDraft": {
     "label": "Describe the agent you want",
@@ -7859,7 +7853,12 @@
     "undoPendingFull": "{count} entries already await review, so this one cannot go back and nothing changed. Handle some first.",
     "undoReviewFull": "{count} auto-review proposals already wait, so this one cannot go back and nothing changed. Handle some first.",
     "clearHistory": "Clear history",
-    "clearHistoryConfirm": "Clear {name}’s memory history? These changes can no longer be undone. The memory itself stays as it is."
+    "clearHistoryConfirm": "Clear {name}’s memory history? These changes can no longer be undone. The memory itself stays as it is.",
+    "settings": "Memory settings",
+    "reviewOn": "Tidies up by itself",
+    "reviewOff": "No tidying up",
+    "takesEffect": "takes effect at once",
+    "asksFirst": "asks you first"
   },
   "memoryTools": {
     "save": "Save to memory",

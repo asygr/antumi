@@ -911,9 +911,6 @@
     "config": "Configuração",
     "routines": "Rotinas",
     "routineCount": "{count} {count, plural, one {rotina} other {rotinas}}",
-    "routinesSaveHint": "A opção de patrulha entra em vigor imediatamente, sem salvar.",
-    "homeSaveHint": "Os projetos são salvos com o formulário; a abertura ou reabertura entra em vigor imediatamente.",
-    "channelsSaveHint": "As alterações de conexão entram em vigor imediatamente, sem serem salvas.",
     "workWaiting": "{count} esperando por você",
     "agentUnfitForConnections": "As conexões deste agente não podem utilizá-lo.",
     "platformNoLockdown": "Este agente externo não pode ser bloqueado, portanto, uma conexão bloqueada não pode utilizá-lo. Escolha outro agente ou defina as conexões deste agente como abertas.",
@@ -927,7 +924,6 @@
     "rerollFace": "Sortear avatar",
     "rerollAvatarHint": "Escolha outro rosto aleatoriamente; salvar mantém",
     "saved": "Configuração salva",
-    "savedConfiguration": "Configuração salva",
     "newDraft": "Rascunho de novo agente",
     "draftRetained": "O rascunho é mantido neste dispositivo; você pode voltar a isso.",
     "draftMemory": "Rascunho mantido nesta janela. O armazenamento local não está disponível; salve antes de fechar.",
@@ -1000,7 +996,6 @@
     "memory": "Memória",
     "memoryOff": "Desligado",
     "memoryCount": "{count} {count, plural, one {entrada} other {entradas}}",
-    "memorySaveHint": "As alterações nas entradas entram em vigor imediatamente; “Memórias salvas aplicam-se imediatamente” é salva com o agente.",
     "selectAllTargets": "Selecionar tudo",
     "selectNoTargets": "Limpar",
     "selectGroup": "Selecionar grupo",
@@ -2765,8 +2760,7 @@
     "batchFailed": "{count} não pôde ser importado. Eles permanecem selecionados para que você possa tentar novamente:",
     "batchDone": "Feito",
     "batchImported": "Agentes {count} importados",
-    "exportButton": "Exportar Markdown",
-    "exportShort": "Exportar .md"
+    "exportButton": "Exportar Markdown"
   },
   "AgentDraft": {
     "label": "Descreva o agente que você deseja",
@@ -7859,7 +7853,12 @@
     "undoPendingFull": "Já há {count} entradas aguardando revisão; esta não pode voltar e nada mudou. Trate algumas primeiro.",
     "undoReviewFull": "Já há {count} propostas da revisão automática aguardando; esta não pode voltar e nada mudou. Trate algumas primeiro.",
     "clearHistory": "Limpar histórico",
-    "clearHistoryConfirm": "Limpar o histórico da memória de {name}? Essas alterações não poderão mais ser desfeitas. A memória em si não muda."
+    "clearHistoryConfirm": "Limpar o histórico da memória de {name}? Essas alterações não poderão mais ser desfeitas. A memória em si não muda.",
+    "settings": "Configurações da memória",
+    "reviewOn": "Organiza sozinho",
+    "reviewOff": "Não organiza sozinho",
+    "takesEffect": "vale na hora",
+    "asksFirst": "pede confirmação"
   },
   "memoryTools": {
     "save": "Salvar na memória",

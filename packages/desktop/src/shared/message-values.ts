@@ -888,9 +888,6 @@ export interface MessageValues {
   "ProfileEditor.config": NoValues
   "ProfileEditor.routines": NoValues
   "ProfileEditor.routineCount": { count: number | string }
-  "ProfileEditor.routinesSaveHint": NoValues
-  "ProfileEditor.homeSaveHint": NoValues
-  "ProfileEditor.channelsSaveHint": NoValues
   "ProfileEditor.workWaiting": { count: unknown }
   "ProfileEditor.agentUnfitForConnections": NoValues
   "ProfileEditor.platformNoLockdown": NoValues
@@ -904,7 +901,6 @@ export interface MessageValues {
   "ProfileEditor.rerollFace": NoValues
   "ProfileEditor.rerollAvatarHint": NoValues
   "ProfileEditor.saved": NoValues
-  "ProfileEditor.savedConfiguration": NoValues
   "ProfileEditor.newDraft": NoValues
   "ProfileEditor.draftRetained": NoValues
   "ProfileEditor.draftMemory": NoValues
@@ -977,7 +973,6 @@ export interface MessageValues {
   "ProfileEditor.memory": NoValues
   "ProfileEditor.memoryOff": NoValues
   "ProfileEditor.memoryCount": { count: number | string }
-  "ProfileEditor.memorySaveHint": NoValues
   "ProfileEditor.selectAllTargets": NoValues
   "ProfileEditor.selectNoTargets": NoValues
   "ProfileEditor.selectGroup": NoValues
@@ -2639,7 +2634,6 @@ export interface MessageValues {
   "AgentMarkdown.batchDone": NoValues
   "AgentMarkdown.batchImported": { count: unknown }
   "AgentMarkdown.exportButton": NoValues
-  "AgentMarkdown.exportShort": NoValues
   "AgentDraft.label": NoValues
   "AgentDraft.placeholder": NoValues
   "AgentDraft.generate": NoValues
@@ -7199,6 +7193,11 @@ export interface MessageValues {
   "AgentMemories.undoReviewFull": { count: unknown }
   "AgentMemories.clearHistory": NoValues
   "AgentMemories.clearHistoryConfirm": { name: unknown }
+  "AgentMemories.settings": NoValues
+  "AgentMemories.reviewOn": NoValues
+  "AgentMemories.reviewOff": NoValues
+  "AgentMemories.takesEffect": NoValues
+  "AgentMemories.asksFirst": NoValues
   "memoryTools.save": NoValues
   "memoryTools.saved": NoValues
   "memoryTools.notSaved": NoValues

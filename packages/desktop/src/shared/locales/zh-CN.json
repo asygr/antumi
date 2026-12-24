@@ -911,9 +911,6 @@
     "config": "配置",
     "routines": "定时任务",
     "routineCount": "{count} 条",
-    "routinesSaveHint": "巡视开关立即生效，不用保存。",
-    "homeSaveHint": "常驻项目要保存；打开、重开常驻会话立即生效。",
-    "channelsSaveHint": "接入的改动立即生效，不用保存。",
     "workWaiting": "{count} 项待你处理",
     "agentUnfitForConnections": "这个智能体现有的接入用不了它。",
     "platformNoLockdown": "这个外部智能体不能锁死，锁死的接入用不了它。请更换外部智能体，或把这个智能体的接入都设成放开。",
@@ -927,7 +924,6 @@
     "rerollFace": "换个头像",
     "rerollAvatarHint": "随机换一个头像，保存后生效",
     "saved": "配置已保存",
-    "savedConfiguration": "已保存的配置",
     "newDraft": "新建智能体草稿",
     "draftRetained": "草稿已存在本机，离开后可以接着改。",
     "draftMemory": "草稿暂存于当前窗口；本机存储不可用，请在关闭窗口前保存。",
@@ -1000,7 +996,6 @@
     "memory": "记忆",
     "memoryOff": "已关闭",
     "memoryCount": "{count} 条",
-    "memorySaveHint": "记忆条目的改动立即生效；「记下的直接生效」随配置保存。",
     "selectAllTargets": "全选",
     "selectNoTargets": "全不选",
     "selectGroup": "全选本组",
@@ -2765,8 +2760,7 @@
     "batchFailed": "{count} 个没有导入成功，已选中，可以重试：",
     "batchDone": "完成",
     "batchImported": "导入了 {count} 个智能体",
-    "exportButton": "导出 Markdown",
-    "exportShort": "导出 .md"
+    "exportButton": "导出 Markdown"
   },
   "AgentDraft": {
     "label": "描述你想要的智能体",
@@ -7859,7 +7853,12 @@
     "undoPendingFull": "待确认已满 {count} 条，这条退不回去，什么都没有改。先处理几条，再撤回。",
     "undoReviewFull": "自动整理的提议已满 {count} 条，这条退不回去，什么都没有改。先处理几条，再撤回。",
     "clearHistory": "清除历史",
-    "clearHistoryConfirm": "清除「{name}」的记忆历史？清掉后这些改动不能再撤回，记忆本身不受影响。"
+    "clearHistoryConfirm": "清除「{name}」的记忆历史？清掉后这些改动不能再撤回，记忆本身不受影响。",
+    "settings": "记忆设置",
+    "reviewOn": "自动整理",
+    "reviewOff": "不自动整理",
+    "takesEffect": "直接生效",
+    "asksFirst": "先等你确认"
   },
   "memoryTools": {
     "save": "存入记忆",

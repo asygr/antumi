@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
+import { saveProfileDraft } from '../agent-profile-drafts'
 import { useWindow } from '../window-store'
 import { AgentsView, editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
@@ -109,6 +110,19 @@ it('keeps each permission with what it governs: the mode by the agent and model,
   const made = page()
   expect(made).toContain('我不在时也可以找')
   expect(made).not.toContain('记下的直接生效')
+})
+
+it('keeps the bar with the save for changes not yet saved, whichever section is open, and the rest in the header\'s menu', () => {
+  const bar = () => /<footer class="profile-editor-save">[\s\S]*?<\/footer>/.exec(page())?.[0]
+  openAgentProfile(TEST_HOST, profile.id)
+  expect(bar()).toBeUndefined()
+  expect(page()).toMatch(/<header class="worktrees-header agents-page-header">.*?aria-label="更多操作".*?<\/header>/)
+  saveProfileDraft(TEST_HOST, profile.id, { ...profile, name: '夜班' })
+  openAgentProfile(TEST_HOST, profile.id, 'memory')
+  expect(bar()).toContain('有未保存的更改')
+  expect(bar()).toContain('放弃更改')
+  expect(bar()).toMatch(/type="submit"[^>]*>保存</)
+  saveProfileDraft(TEST_HOST, profile.id, null)
 })
 
 it('opens on its work while something there waits on the user, saying of it what its card does', () => {

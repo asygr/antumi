@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { AgentMemory, AgentProfile, Conversation, MAX_REVIEW_PENDING, MemoryHistoryRecord, createRpcClient, memorySnapshot, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
-import { AgentMemories } from './AgentMemories'
+import { AgentMemories, MemorySwitch } from './AgentMemories'
 import { MemoryHistoryList } from './AgentMemoryHistory'
 import { AgentsView, openAgentProfile } from './AgentProfiles'
 import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
@@ -177,9 +177,15 @@ it('offers the review\'s switch only where core runs one and the memory is on, a
   const proposal = memory('b', { origin: 'review', status: 'pending', quote: '以后都要连真库跑', text: '测试连真实数据库' })
   testCore.setState({ agentMemories: { [profile.id]: { memories: [proposal], enabled: true, review: false } } })
   const shown = render()
-  expect(shown).toContain('<h4 id="')
-  expect(shown).toMatch(/自动整理<span class="agent-profile-info[^"]*"[^>]*><svg[\s\S]*?<\/span><\/h4>/)
-  expect(shown.match(/role="switch"/g)).toHaveLength(2)
+  // One switch in view, the memory's own; the button to the others says how they stand.
+  expect(shown).toMatch(/title="记忆设置"[^>]*><svg[\s\S]*?<\/svg>不自动整理<svg/)
+  expect(shown.match(/role="switch"/g)).toHaveLength(1)
+  const direct = (on: boolean) => renderToStaticMarkup(createElement(AgentMemories, { profile, direct: { on, onChange() {} } }))
+  expect(direct(false)).toContain('不自动整理 · 先等你确认')
+  expect(direct(true)).toContain('不自动整理 · 直接生效')
+  const reviewed = renderToStaticMarkup(createElement(MemorySwitch, { label: '自动整理', tip: '你接受后才生效', checked: true, onChange() {} }))
+  expect(reviewed).toContain('aria-label="你接受后才生效"')
+  expect(reviewed).toContain('role="switch"')
   expect(shown).toContain('依据：「以后都要连真库跑」')
   // Who wrote it reads as the review.
   expect(shown).toMatch(/<span>自动整理<\/span>/)

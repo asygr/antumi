@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { InfoTip } from './InfoTip'
 import { MAX_MEMORY_CHARS, MAX_REVIEW_PENDING, type AgentMemory, type AgentProfile } from '@antumi/protocol'
 import { memoryAfter, memoryCount, memoryGroups, memoryNearlyFull, memoryProjectNames, memoryReplaced, memoryScopes, repeatedClick, reviewHeld, saveAgentMemory, useAgentMemories, useAgentMemoriesProblem, withAccepted, writingNext } from '../agent-memories'
@@ -10,7 +10,8 @@ import { MEMORY_ORIGIN_LABEL, chatDayAndTime } from '../labels'
 import { useNow } from '../usage-format'
 import { AgentMemoryHistory } from './AgentMemoryHistory'
 import { ChatPicker } from './ChatPicker'
-import { PencilIcon, PlusIcon, TrashIcon } from './icons'
+import { ChevronDownIcon, PencilIcon, PlusIcon, SlidersIcon, TrashIcon } from './icons'
+import { Popover } from './Popover'
 import { Segmented, Toggle } from './SettingsControls'
 import './agent-memories.css'
 
@@ -71,14 +72,33 @@ function MemorySource({ conversationId }: { conversationId: string }) {
   return <button type="button" className="link-button" disabled={title === null} title={title ?? t('AgentMemories.sourceGone')} onClick={() => selectConversation(conversationId)}>{t('AgentMemories.source')}</button>
 }
 
-// settings: what of its memory is saved with the agent's form (saving to memory), shown with the
-// switches though it waits for the save like any field.
-export function AgentMemories({ profile, settings }: { profile: AgentProfile; settings?: ReactNode }) {
+// One of the memory's lesser switches, its why behind an info icon.
+export function MemorySwitch({ label, tip, checked, disabled, onChange }: { label: string; tip: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const id = useId()
+  return <div className="agent-memories-switch">
+    <span><span id={id}>{label}</span><InfoTip text={tip} /></span>
+    <Toggle labelId={id} checked={checked} disabled={disabled} onChange={onChange} />
+  </div>
+}
+
+// The lesser switches behind one button, which says how they stand.
+function MemorySettings({ summary, children }: { summary: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  return <span className="menu-anchor">
+    <button type="button" className="button ghost agent-memories-settings" aria-haspopup="dialog" aria-expanded={open} title={t('AgentMemories.settings')} onClick={() => setOpen(!open)}><SlidersIcon />{summary}<ChevronDownIcon /></button>
+    {open && <Popover label={t('AgentMemories.settings')} align="end" onClose={close}><div className="agent-memories-switches">{children}</div></Popover>}
+  </span>
+}
+
+// direct: whether what it remembers takes effect at once, one of the agent's own fields: it waits
+// for the form's save like any other, though it is set among its memory's switches. Left out where
+// this core or agent has no say in it.
+export function AgentMemories({ profile, direct }: { profile: AgentProfile; direct?: { on: boolean; onChange: (on: boolean) => void } | undefined }) {
   const host = useHostKey()
   const perform = usePerform()
   const headingId = useId()
   const pendingId = useId()
-  const reviewId = useId()
   const viewId = useId()
   const list = useAgentMemories(profile.id)
   const problem = useAgentMemoriesProblem(profile.id)
@@ -183,17 +203,16 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
   return <section ref={section} className="agent-memories" aria-labelledby={headingId}>
     <div className="profile-editor-section-heading agent-memories-heading">
       <div><h3 id={headingId}>{t('ProfileEditor.memory')}<InfoTip text={t(list?.enabled === false ? 'AgentMemories.offNote' : 'AgentMemories.hint')} /></h3></div>
+      {list?.enabled && (list.review !== undefined || direct) && <MemorySettings summary={[list.review !== undefined && t(list.review ? 'AgentMemories.reviewOn' : 'AgentMemories.reviewOff'), direct && t(direct.on ? 'AgentMemories.takesEffect' : 'AgentMemories.asksFirst')].filter(Boolean).join(' · ')}>
+        {/* A core without the review says nothing of it. */}
+        {list.review !== undefined && <MemorySwitch label={t('AgentMemories.review')} tip={t('AgentMemories.reviewHint')} checked={list.review} disabled={busy !== null} onChange={(review) => void configure({ review })} />}
+        {direct && <MemorySwitch label={t('AgentPermissions.memoryDirectSwitch')} tip={t(direct.on ? 'AgentPermissions.memoryDirectHint' : 'AgentPermissions.memoryConfirmHint')} checked={direct.on} onChange={direct.onChange} />}
+      </MemorySettings>}
       <Toggle labelId={headingId} checked={list?.enabled ?? false} disabled={!list || busy !== null} onChange={(enabled) => void configure({ enabled })} />
     </div>
     {!list ? (problem
       ? <div className="agent-memories-empty agent-memories-failed" role="alert"><p>{t('AgentMemories.loadFailed', { reason: problem })}</p><button type="button" className="button" disabled={!rpc} onClick={() => { if (rpc) void loadAgentMemories(host, rpc, profile.id) }}>{t('PluginPage.retry')}</button></div>
       : <p className="agent-memories-empty muted">{t('DashboardPanel.loading')}</p>) : <>
-      {/* A core without the review says nothing of it. */}
-      {list.enabled && list.review !== undefined && <div className="agent-memories-review">
-        <div><h4 id={reviewId}>{t('AgentMemories.review')}<InfoTip text={t('AgentMemories.reviewHint')} /></h4></div>
-        <Toggle labelId={reviewId} checked={list.review} disabled={busy !== null} onChange={(review) => void configure({ review })} />
-      </div>}
-      {list.enabled && settings}
       <div className="agent-memories-actions">
         {keepsHistory && <>
           <span id={viewId} className="visually-hidden">{t('AgentMemories.view')}</span>
