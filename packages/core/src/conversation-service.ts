@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { lstat, mkdir, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
+import { accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
 import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
@@ -23,7 +23,8 @@ import packageJson from '../package.json' with { type: 'json' }
 import { chatDeliveryStatus, chatSendAttempt } from './chat-delivery-status'
 import type { Transcript } from './agent-transcripts'
 import type { SessionHost } from './daemon-client'
-import { ConversationStore } from './conversation-store'
+import { ConversationStore, type HomeTold } from './conversation-store'
+import { agentVersion } from './agent-version'
 import { folderChanges, folderDiff, folderHead } from './conversation-changes'
 import { projectGroupPath, projectGroupPaths } from './git-workspaces'
 import { adapterOf, checkUnattended } from './agents'
@@ -2360,6 +2361,10 @@ export class ConversationService {
     }
   }
 
+  // The handoff a returning leader's or a team member's first message names; a home's is kept with
+  // what its session was told (HomeTold.handoff).
+  private readonly renewalHandoffs = new Map<string, (text: string) => string>()
+
   // A saved agent's home conversation lives on while the agent is edited, so each start of its
   // process takes the agent as it is saved now, where any other conversation keeps the agent it
   // started with: its instructions, skills, MCP servers and whom it may call. A mode the user has
@@ -2370,34 +2375,83 @@ export class ConversationService {
   //
   // A session taken up again need not take the instructions its process is started with: Claude
   // Code goes on with the system prompt the session first had (2.1.310, tried). So where the
-  // conversation has a session to go on with and the agent's name or instructions changed, its
-  // next message says them (homeUpdates, sendNow). An agent whose session takes no instructions
-  // newer than it began with, and refuses such a message (renewForInstructions), goes on in a new
-  // session from a handoff instead (renewedHomes, startStage), which its next message names
-  // (renewalHandoffs, sendNow): one turn, not one for the handoff and another for the message.
-  private readonly homeUpdates = new Map<string, { name: string; instructions?: string | null; role?: string | null }>()
-  private readonly renewedHomes = new Set<string>()
-  private readonly renewalHandoffs = new Map<string, (text: string) => string>()
+  // conversation has a session to go on with and the agent's name or instructions are not what
+  // that session was told (homeTold), its next message says them (homeUpdate, sendNow). An agent
+  // whose session takes no instructions newer than it began with, and refuses such a message
+  // (renewForInstructions), goes on in a new session from a handoff instead (startStage), which
+  // its next message names (HomeTold.handoff, sendNow): one turn, not one for the handoff and
+  // another for the message.
   private followingHome(conversation: Conversation, agent: AgentKind): Conversation {
     const kept = conversation.profile
-    const saved = kept ? this.profileFor?.(kept.id) : null
-    if (!kept || !saved || agent !== conversation.agent || !isHome(conversation, saved)) return conversation
+    const saved = this.homeAgent(conversation)
+    if (!kept || !saved || agent !== conversation.agent) return conversation
     if (JSON.stringify(saved) === JSON.stringify(kept)) return conversation
+    // Without a record of its own, what its session was told is the agent as kept until here.
+    const session = this.store.latestStage(conversation.id, agent)?.providerSessionId
+    if (session) this.store.setHomeTold(conversation.id, this.homeTold(conversation, kept, session))
     this.store.setProfile(conversation.id, saved)
-    // Coming to coordinate, or no longer, is said as the instructions are: only its instructions hold
-    // it to coordinating, so the home goes on as it is.
-    const role = coordinates(saved) !== coordinates(kept) ? this.coordination(this.get(conversation.id), agent) ?? NOT_COORDINATING : undefined
-    const told = role !== undefined || saved.name !== kept.name || (saved.instructions ?? '').trim() !== (kept.instructions ?? '').trim()
-    if (told && this.store.stages(conversation.id).some((stage) => stage.providerSessionId)) {
-      if (adapterOf(agent).session.renewForInstructions) this.renewedHomes.add(conversation.id)
-      else this.homeUpdates.set(conversation.id, { name: saved.name, instructions: saved.instructions, role })
-    }
     if (saved.name !== kept.name && conversation.title === kept.name) this.store.update(conversation.id, { title: saved.name, titleLocked: true })
     const held = agentMode(saved) !== agentMode(kept) ? heldMode(saved, adapterOf(agent).permissionModes) : null
     if (held) this.store.setChatOptions(conversation.id, { permissionMode: held, ...(held === 'bypass' ? { allowBypass: true } : {}) })
     const model = followedModel(kept, saved, { ...this.store.chatOptions(conversation.id)[agent], modelProvider: conversation.modelProvider })
     if (model) this.pickModel(conversation.id, agent, model)
     return this.get(conversation.id)
+  }
+
+  // The saved agent whose home the conversation is; null where it is none's.
+  private homeAgent(conversation: Conversation): AgentProfile | null {
+    const saved = conversation.profile ? this.profileFor?.(conversation.profile.id) : null
+    return saved && isHome(conversation, saved) ? saved : null
+  }
+
+  // What a home's session was told of its agent. One with no record of it (from before they were
+  // kept, or core went down as it started) was started with the agent as the conversation has it.
+  private homeTold(conversation: Conversation, kept: AgentProfile, providerSessionId: string | null): HomeTold {
+    const known = this.store.homeTold(conversation.id)
+    return known && known.providerSessionId === providerSessionId ? known : { ...openedWith(agentVersion(kept)), providerSessionId, handoff: null }
+  }
+
+  // Its session began anew: it has the agent as the conversation does. handoff: the file its next
+  // message has yet to name.
+  private homeOpened(id: string, handoff: string | null): void {
+    const conversation = this.get(id)
+    if (!conversation.profile || (!handoff && !this.homeAgent(conversation))) return
+    const providerSessionId = this.store.latestStage(id, conversation.agent)?.providerSessionId ?? null
+    this.store.setHomeTold(id, { ...openedWith(agentVersion(conversation.profile)), providerSessionId, handoff })
+  }
+
+  // The file a renewed home's next message names, kept for the session that has yet to hear of it.
+  private homeHandoff(id: string): string | null {
+    const known = this.store.homeTold(id)
+    return known?.handoff && known.providerSessionId === (this.store.activeStage(id)?.providerSessionId ?? null) ? known.handoff : null
+  }
+
+  private homeHandedOver(id: string, handoff: string): void {
+    const known = this.store.homeTold(id)
+    if (known?.handoff === handoff) this.store.setHomeTold(id, { ...known, handoff: null })
+  }
+
+  // What its next message tells a home's session of its agent as saved now; null with nothing to.
+  private homeUpdate(id: string): { agent: Parameters<typeof agentUpdateMessage>[0]; told: () => void } | null {
+    const conversation = this.get(id)
+    const { agent, profile } = conversation
+    const saved = this.homeAgent(conversation)
+    const stage = this.store.activeStage(id)
+    if (!profile || !saved || !stage || adapterOf(agent).session.renewForInstructions) return null
+    const known = this.homeTold(conversation, profile, stage.providerSessionId)
+    const now = agentVersion(saved)
+    if (!agentOutdated(known, now)) return null
+    // Coming to coordinate, or no longer, is said as the instructions are: only its instructions
+    // hold it to coordinating, so the home goes on as it is.
+    const role = tellsRole(known, now) ? this.coordination({ ...conversation, profile: saved }, agent) ?? NOT_COORDINATING : undefined
+    return {
+      agent: { name: saved.name, instructions: saved.instructions, role },
+      // Its session may have been named since.
+      told: () => {
+        const current = this.homeTold(conversation, profile, this.store.stage(stage.id)?.providerSessionId ?? null)
+        this.store.setHomeTold(id, { ...current, ...agentTold(current, now) })
+      }
+    }
   }
 
   // lost: the provider session that turned out not to be there to resume.
@@ -2430,7 +2484,9 @@ export class ConversationService {
     const sameBackend = !previous || prevBackend === nextBackend
     const sameAccount = !previous || (!(isolatedHistory && agentDescriptor(agent).capabilities.isolatedHistory === 'account') && !adapter.accountScopedSessions?.(nextBackend)) || (previous.account ?? null) === (account?.id ?? null)
     const movedWorkspace = previous?.workspacePath != null && previous.workspacePath !== current.workspacePath
-    const renewed = this.renewedHomes.has(id)
+    const home = session.renewForInstructions && agent === current.agent ? this.homeAgent(current) : null
+    const renewed = Boolean(home && current.profile && previous?.providerSessionId
+      && agentOutdated(this.homeTold(current, current.profile, previous.providerSessionId), agentVersion(current.profile)))
     const resumable = session.nativeResume !== false && !renewed && !movedWorkspace && !(launch.moved && session.folderBound) && (lost === null || previous?.providerSessionId !== lost) && sameRoute(previous?.route, route) && sameBackend && sameAccount
     const saved = resumable && previous?.providerSessionId && (!session.preassignedId || this.store.hasProviderMessages(id, previous.providerSessionId))
       ? previous.providerSessionId : null
@@ -2467,7 +2523,6 @@ export class ConversationService {
       await writeFile(handoffPath, buildHandoff(current, messages, [workspaceNote, note].filter(Boolean).join('\n\n'), current.agent, agent), { mode: 0o600 })
     }
     if (launch.brief) handoffPath = launch.brief
-    if (renewalWaits && handoffPath) this.renewalHandoffs.set(id, renewedHomeMessage.bind(null, handoffPath))
     const stage = this.store.startStage(id, agent, providerSessionId, this.store.maxSequence(id), stageId, launch.planOnly ?? false, route, account?.id ?? null, backend, null, isolatedHistory)
     if (saved) await this.importHooks?.before(id, agent, saved)
     const provider = decision.kind === 'provider' ? providerLaunch(decision.route, decision.apiKey) : undefined
@@ -2480,7 +2535,8 @@ export class ConversationService {
       this.deferredOpenings.set(id, { text: handoffMessage(transfer.path, note), imageIds: [...launch.opening.imageIds], handoffPath: transfer.path })
     }
     if (launch.profile) this.store.setProfile(id, launch.profile)
-    if (renewed) this.renewedHomes.delete(id)
+    // Only now: a start that fails leaves the session before it, and what that one was told.
+    if (!saved) this.homeOpened(id, renewalWaits ? handoffPath : null)
     return { ...started, ...(launch.profile ? { profile: launch.profile, parentConversationId: null, agentCallId: null } : {}), starting: false }
   }
 
@@ -2521,7 +2577,9 @@ export class ConversationService {
     }
     const stage = this.store.startStage(current.id, agent, providerSessionId, this.store.maxSequence(current.id), randomUUID(), false, route, account?.id ?? null, backend, null, isolatedHistory)
     const provider = decision.kind === 'provider' ? providerLaunch(decision.route, decision.apiKey) : undefined
-    return this.startChat(current, stage, native, handoffPath === null ? null : { path: handoffPath, note: '' }, [], whole ? WHOLE_SESSION_FORK : native ? fork.at : null, provider, account)
+    const started = await this.startChat(current, stage, native, handoffPath === null ? null : { path: handoffPath, note: '' }, [], whole ? WHOLE_SESSION_FORK : native ? fork.at : null, provider, account)
+    if (!native) this.homeOpened(current.id, null)
+    return started
   }
 
   // Runs the stage's agent over stdio, driven by the chat host, and waits until it can take a message.
@@ -3809,10 +3867,17 @@ export class ConversationService {
       const note = this.switchNote(id)
       const context = how.strict || parseHandoffMessage(text) ? null : await this.pendingHelperContext(id)
       const opened = context ? handoffMessage(context, text) : text
-      // What its agent was edited to since the session it goes on with began (followingHome).
-      const update = this.homeUpdates.get(id)
+      // A retry holds the notes it went with, the agent's under those of work, memory and writing.
+      const noted = how.retry ? withoutDelegationWritingNote(withoutMemoryUpdateNote(withoutWorkNote(text))) : ''
+      // What its agent is now, where its session was last told otherwise. A retry that says an
+      // older version is left as it is, and the message after it says this one.
+      const update = how.strict ? null : this.homeUpdate(id)
+      const said = Boolean(update && noted.startsWith(agentUpdateMessage(update.agent, '')))
+      const outdated = !said && hasAgentUpdateNote(noted)
       // A renewed home or a returning leader carries its handoff with the first message.
-      const renewal = how.strict || (how.retry && hasRenewedHomeNote(withoutWorkNote(text))) ? null : this.renewalHandoffs.get(id) ?? null
+      const handoff = how.strict ? null : this.homeHandoff(id)
+      const waiting = this.renewalHandoffs.get(id) ?? (handoff ? renewedHomeMessage.bind(null, handoff) : null)
+      const renewal = how.strict || hasRenewedHomeNote(noted) ? null : waiting
       // Where what it handed out stands, when that changed since it was last told: before a turn of
       // its own, not into one running.
       const work = how.strict || (how.retry && hasWorkNote(text)) ? null : this.workNotes?.note(id) ?? null
@@ -3824,7 +3889,7 @@ export class ConversationService {
       const prefix = note && branchSwitchMessage(note, '')
       const switched = prefix && (!how.retry || !withoutAgentUpdateNote(withoutDelegationWritingNote(text)).startsWith(prefix)) ? prefix + opened : opened
       const renewing = renewal ? renewal(switched) : switched
-      const updated = update && !(how.retry && hasAgentUpdateNote(withoutDelegationWritingNote(text))) ? agentUpdateMessage(update, renewing) : renewing
+      const updated = update && !said && !outdated ? agentUpdateMessage(update.agent, renewing) : renewing
       const written = how.writing?.length ? delegationWritingMessage(how.writing, updated) : updated
       const remembered = memory ? memoryUpdateMessage(memory.changes, written) : written
       const message = work ? workNoteMessage(work.text, remembered) : remembered
@@ -3843,7 +3908,8 @@ export class ConversationService {
         await this.chats.send(id, message, images, queue, how.steer, ref, placed, how.deliveryAttempt, literal)
       }
       if (note) this.store.setSwitchedBranches(id, {})
-      if (update && this.homeUpdates.get(id) === update) this.homeUpdates.delete(id)
+      if (update && !outdated) update.told()
+      if (handoff && message.includes(handoff)) this.homeHandedOver(id, handoff)
       if (renewal && this.renewalHandoffs.get(id) === renewal) this.renewalHandoffs.delete(id)
       if (work) this.workNotes?.told(id, work.signature)
       if (memory) this.agentMemory?.told?.(id, memory.known)
@@ -4085,7 +4151,11 @@ export class ConversationService {
     if (requireQueued && this.chats.activity(id) === null) {
       throw new Rejection('chat-nothing-queued', 'the message is no longer waiting in the queue')
     }
+    const dropped = this.chats.queuedMessages(id).filter((entry) => ref === undefined || entry.ref === ref)
     this.chats.cancelQueued(id, ref, requireQueued)
+    // The edit of its agent it was to tell never went: the next message says it.
+    const known = dropped.some((entry) => hasAgentUpdateNote(withoutDelegationWritingNote(withoutMemoryUpdateNote(withoutWorkNote(entry.text))))) ? this.store.homeTold(id) : null
+    if (known) this.store.setHomeTold(id, { ...known, lost: true })
     if (ref) this.scheduledPrompts.get(id)?.delete(ref)
     else this.scheduledPrompts.delete(id)
   }

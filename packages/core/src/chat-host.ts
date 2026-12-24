@@ -726,6 +726,11 @@ export class ChatHost {
     this.flush(live)
   }
 
+  queuedMessages(conversationId: string): ChatQueued[] {
+    const live = this.liveOf(conversationId)
+    return live ? this.queued(live) : []
+  }
+
   // Drops the waiting message with this ref, or all of them.
   cancelQueued(conversationId: string, ref?: string, requireQueued = false): void {
     const live = this.running(conversationId)
