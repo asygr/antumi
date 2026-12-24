@@ -286,6 +286,8 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 | 查看委派 | `agentCalls.list`（不传 `read`）、`agentCalls.changed`，需 `mobile-agent-calls`；查看不消费待交回主会话的结果 | ✓ | ✓ |
 | 查看账号 | `mobile.accounts`、`mobile.accountsChanged`：每个 Agent 有哪些账号（名称，没起名的给邮箱）、登录没有、当前是哪个；不含积分、签到和凭据状态。需 `mobile-accounts` | ✓ | ✓ |
 | 查看智能体 | `agentProfiles.list` `work`、`agentProfiles.changed`；会话派出的任务 `taskCalls.list`（不传 `read`）、`taskCalls.changed`。需 `agent-mobile` | ✓ | ✓ |
+| 查看智能体的记忆 | `agentMemories.list` `pending`、`agentMemories.changed`。需 `mobile-agent-memories` | ✓ | ✓ |
+| 处理智能体的记忆 | `agentMemories.accept`（接受待确认的）`remove`（删除）。需 `mobile-agent-memories`；新增和编辑、历史与撤回、清空、清除历史、开关都不给手机 | ✓ | |
 | 智能体的常驻会话和派出的活 | `agentProfiles.openHome`（没有常驻会话时新建一条，和电脑上一样）、`agentCalls.reply`（只以用户身份回答成员或派出的任务的提问）、`taskCalls.message`（只在验收卡片上带一句话打回：任务待验收、以用户身份）。需 `agent-mobile` | ✓ | |
 | 让网页登录 | `web.scanRequest` `answerScan`：凭登录页上的 8 位数字，看是哪个浏览器，再允许或拒绝（[WEB.md](WEB.md)，扫码登录）。需 `web-scan-sign-in` | ✓ | |
 | 回答请求 | `conversations.respond`（全部参数，和电脑上一样） | ✓ | |
@@ -298,7 +300,7 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 | 任务 | `tasks.create`（只能用最近项目）、`start`、`resumeChat`（core 声明 `mobile-task-chat-resume` 时）、`move`（只到完成）、`cancel` | ✓ | |
 | 推送 | `mobile.pushKey` `mobile.setPush`（只能由手机调用，登记它自己的推送地址） | ✓ | ✓ |
 | 撤销自己 | `mobile.revoke`（只能撤销自己的 `deviceId`；core 声明 `mobile-self-revoke` 时手机才提供这个选项） | ✓ | ✓ |
-| 通知 | `conversations.changed` `deleted` `chatItems` `chatDelta`、`tasks.changed` `deleted`、`usage.changed`、`todos.changed`、`agentCalls.changed`、`agentProfiles.changed`、`taskCalls.changed` | ✓ | ✓ |
+| 通知 | `conversations.changed` `deleted` `chatItems` `chatDelta`、`tasks.changed` `deleted`、`usage.changed`、`todos.changed`、`agentCalls.changed`、`agentProfiles.changed`、`agentMemories.changed`、`taskCalls.changed` | ✓ | ✓ |
 
 说明：
 
@@ -307,7 +309,8 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 - 回答请求的选项照着请求里给出的画（`choices`，没有时按 `decisions`），执行计划时可以选它给出的权限模式（`runModes`）。问答卡按电脑上的方式回答（`allow` 加 `answers`）。
 - 在电脑的「设置 → 手机 → 手机可选项目目录」选择一个文件夹后，可操作的 Android 手机可以从「新建会话 → 项目 → 选择其他文件夹」浏览该目录，选中它或其子目录作为主项目。取消共享后，已用过的项目仍可从最近项目中选择。
 - 手机新建会话和查询分支时，core 检查每个项目是最近项目，或真实路径位于当前共享目录内；新建会话不能带 `helperOf` 和 `profileId`。
-- 智能体在手机上只能看和用，不能设：建、改、归档智能体，它的权限、工作方式、巡视和记忆，重开常驻会话，以智能体的身份新建会话，派委派、团队和任务，都只在电脑上。`openHome` 没有常驻会话时会新建一条，手机和电脑一样：新开的那条按智能体自己的项目、模型和权限设置，第一条消息才启动它。旧版电脑对手机只返回已有的那条，没有时拒绝 `agent-home-missing`，手机把它的提示显示出来。手机回答提问时 core 不接受 `by: 'caller'`，打回任务时只接受 `by: 'user'`、任务待验收的那一种，手机不能冒充调用者的 Agent，也不能给在跑的任务追加要求。手机调用 `projects.branches` 判断项目是不是 Git 仓库，不是就不提供 worktree（和桌面端一样）；电脑答不了时照旧提供。
+- 智能体在手机上只能看和用，不能设：建、改、归档智能体，它的权限、工作方式和巡视，重开常驻会话，以智能体的身份新建会话，派委派、团队和任务，都只在电脑上。`openHome` 没有常驻会话时会新建一条，手机和电脑一样：新开的那条按智能体自己的项目、模型和权限设置，第一条消息才启动它。旧版电脑对手机只返回已有的那条，没有时拒绝 `agent-home-missing`，手机把它的提示显示出来。手机回答提问时 core 不接受 `by: 'caller'`，打回任务时只接受 `by: 'user'`、任务待验收的那一种，手机不能冒充调用者的 Agent，也不能给在跑的任务追加要求。手机调用 `projects.branches` 判断项目是不是 Git 仓库，不是就不提供 worktree（和桌面端一样）；电脑答不了时照旧提供。
+- 智能体的记忆（`mobile-agent-memories`）：智能体页有「记忆」一行，带待确认的条数，列表里它的名字旁也有一个小标记和数字。条数由 `agentMemories.pending` 在连上时读一次，之后随 `agentMemories.changed` 更新，不为每个智能体单独请求。页面上待确认的在最前（接受后会替换哪一条、依据的原话都写在那条下面），生效的按「通用」和项目分组，各组下面写已用多少字；只能接受和删除，添加、编辑、历史、清空和开关在电脑上。断线时留着读到的内容，按钮收起。分组和「接受会替换谁」的规则在 protocol 的 `agent-memory-list.ts`，和电脑共用。
 - 新建会话、任务和移交的 Agent 列表共用加载与重试逻辑。环境清单里的未知 Agent 检查和安装建议会被跳过，已认识的 Agent 仍严格校验；加载失败不等同于没有可用 Agent，协议校验失败显示简短的兼容提示。
 - 新建会话和任务是同一张表（`screens/NewScreen.tsx`，`new` 和 `newTask` 两个路由各从对应的一边打开），顶部切换「会话 | 任务」。写的内容下面是一排小标签：项目、新 worktree（会话）、Agent 或执行者、模型服务商、模型、权限、强度，各自点开选择。模型和推理强度来自 `conversations.chatCatalog`，能选的权限模式和默认模式用 protocol 的 `startModes`、`defaultStartMode`，和电脑上的新会话一样；没选的模型和推理强度不传，由 Agent 用自己的默认。项目可以选多个，先选的是主项目（Agent 的工作目录），其他作为附加目录。开 worktree 时 core 给每个项目各建一个，所以选中的都是 Git 仓库才提供。任务多一个标题，Agent 同时提供规划和其他模式时还有「先规划 / 直接执行」：先规划不传权限模式（开始时按规划），直接执行把选中的模式存进任务的 `launch.permissionMode`。
 - 群聊（core 声明 `mobile-discussions`）和会话排在同一张列表、同样的分组里。成员等用户时，由群聊那一行代替成员自己的会话进「等你」，角标仍按请求数算；点开成员请求的推送也进群聊页。连旧版电脑时照旧只列出等用户的成员会话。

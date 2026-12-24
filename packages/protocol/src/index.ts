@@ -149,6 +149,7 @@ export * from './saved-agent-name'
 export * from './source-profile'
 export * from './agent-group'
 export * from './agent-memory'
+export * from './agent-memory-list'
 export * from './agent-memory-history'
 export * from './pull-request'
 

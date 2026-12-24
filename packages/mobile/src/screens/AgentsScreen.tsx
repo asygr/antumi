@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { Bot } from 'lucide-react-native'
+import { Bot, NotebookText } from 'lucide-react-native'
 import type { AgentKind, AgentProfile, Conversation } from '@antumi/protocol'
 import { activityText, agentActivity } from '../agent-activity'
 import { profileFace } from '../components/agent-face'
@@ -45,18 +45,26 @@ export function AgentsScreen() {
 
 function AgentRow({ profile, conversations }: { profile: AgentProfile; conversations: readonly Conversation[] }) {
   const theme = useTheme()
+  const unconfirmed = useSession((s) => s.memoryPending?.[profile.id] ?? 0)
   const activity = useMemo(() => agentActivity(profile.id, conversations), [profile.id, conversations])
   // With none of its conversations on the phone, it is told by what it is for instead.
   const line = activity ? activityText(activity) : profile.description.trim() || agentName(profile.agent)
   const color = activity?.status === 'waiting' ? theme.waiting : activity?.status === 'running' ? theme.running : activity ? theme.text3 : theme.textMuted
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${profile.name} · ${line}`} onPress={() => { tap(); push({ name: 'agent', id: profile.id }) }}
+    <Pressable accessibilityRole="button" accessibilityLabel={[profile.name, line, unconfirmed > 0 ? t('memoriesWaitingFor', { count: unconfirmed }) : null].filter(Boolean).join(' · ')} onPress={() => { tap(); push({ name: 'agent', id: profile.id }) }}
       style={({ pressed }) => [styles.agent, { backgroundColor: pressed ? theme.press : 'transparent' }]}>
       <RowDivider inset={AGENT_TEXT_INSET} />
       <RingedAvatar agent={profile.agent} face={profileFace(profile)} status={activity?.status ?? null} />
       <View style={styles.main}>
         <View style={styles.line}>
           <Text style={[type.rowTitle, styles.fill, { color: theme.text }]} numberOfLines={1}>{profile.name}</Text>
+          {/* Quiet beside what it is doing: nothing of its waits on this. */}
+          {unconfirmed > 0 ? (
+            <View style={styles.memories}>
+              <NotebookText size={12} color={theme.text3} strokeWidth={1.9} />
+              <Text style={[type.meta, { color: theme.text3 }]}>{unconfirmed}</Text>
+            </View>
+          ) : null}
           {activity ? <Text style={[type.meta, { color: theme.text3 }]}>{ago(activity.at)}</Text> : null}
         </View>
         <Text style={[type.rowSub, { color }, activity && activity.status !== 'idle' && styles.strong]} numberOfLines={1}>{line}</Text>
@@ -96,6 +104,7 @@ const styles = StyleSheet.create({
   agent: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10, paddingLeft: 12, paddingRight: 14, minHeight: 64 },
   main: { flex: 1, minWidth: 0, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  memories: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   direct: { gap: 6 },
   tilesScroll: { marginHorizontal: -space.inset },
   tiles: { paddingHorizontal: space.inset, gap: TILE_GAP },

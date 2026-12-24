@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { Bot, ChevronLeft, MessageCircle } from 'lucide-react-native'
+import { Bot, ChevronLeft, MessageCircle, NotebookText } from 'lucide-react-native'
 import type { AgentWork, Conversation } from '@antumi/protocol'
 import { activityText, agentActivity } from '../agent-activity'
 import { handedOutKey, handedOutTarget, workEmpty, workHandedOutText, workRunText, workSections, type WorkActive, type WorkEntry } from '../agent-work'
@@ -13,12 +13,12 @@ import { RingedAvatar } from '../components/ringed-avatar'
 import { RoutineRow } from '../components/routine-row'
 import { StatusGlyph } from '../components/status-glyph'
 import { TaskGlyph } from '../components/task-glyph'
-import { Button, EmptyState, IconButton, ListGroup, Muted, RowDivider, Screen, Tag, tap } from '../components/ui'
+import { Button, EmptyState, IconButton, ListGroup, ListRow, Muted, RowDivider, Screen, Tag, tap } from '../components/ui'
 import { homeOf } from '../handed-out'
 import { ago, strings, t } from '../i18n'
 import { agentName, globalPermissionModeName } from '../labels'
 import { pop, push } from '../navigation'
-import { agentWork, canOperate, openAgentCall, openAgentHome, refresh, useSession } from '../session'
+import { agentWork, canOperate, memoriesSupported, openAgentCall, openAgentHome, refresh, useSession } from '../session'
 import { bars, space, type, useTheme } from '../theme'
 
 // Finished tasks shown before the rest fold behind a row.
@@ -37,6 +37,8 @@ export function AgentScreen({ id }: { id: string }) {
   // Those that run as it; a computer too old to say which they are lists none here.
   const routines = useMemo(() => allRoutines?.filter((routine) => routine.profileId === id) ?? [], [allRoutines, id])
   const online = useSession((s) => s.status === 'online')
+  const remembers = useSession((s) => memoriesSupported(s.welcome))
+  const unconfirmed = useSession((s) => s.memoryPending?.[id] ?? 0)
   const members = useSession((s) => handedOutKey(s.conversations))
   const [work, setWork] = useState<AgentWork | null | undefined>(undefined)
   const [doneOpen, setDoneOpen] = useState(false)
@@ -84,6 +86,12 @@ export function AgentScreen({ id }: { id: string }) {
           : canOperate() && online ? <Button label={t('sendMessage')} icon={MessageCircle} kind="primary" wide onPress={() => void openAgentHome(profile.id)} style={styles.message} />
           : <View style={styles.message}><Muted center>{t('agentHomeMissing')}</Muted></View>}
       </View>
+      {remembers ? (
+        <ListGroup>
+          <ListRow icon={NotebookText} title={t('memories')} onPress={() => push({ name: 'memories', id })}
+            trailing={unconfirmed > 0 ? <Text style={[type.meta, { color: theme.waiting }]}>{t('memoriesWaiting', { count: unconfirmed })}</Text> : undefined} />
+        </ListGroup>
+      ) : null}
       {onHands > 0 ? (
         <ListGroup title={t('onHands')} count={onHands}>
           {homeActive && home ? <HomeRow key="home" home={home} /> : null}
