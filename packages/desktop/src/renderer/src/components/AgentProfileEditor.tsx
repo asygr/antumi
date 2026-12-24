@@ -377,7 +377,8 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     : [t(fields.capability === 'develop' ? 'ProfileEditor.develops' : 'ProfileEditor.readOnly'), coordinating && t('ProfileEditor.dispatchOnly'), modeSummary].filter(Boolean).join(' · ')
   const homeDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : home ? conversationState(home).label : t('ProfileEditor.homeNone')
   const workDetail = !working ? t('ProfileEditor.afterSaving') : agentStatus(working.id, facts, now).text
-  const waitingOnUser = working !== null && (waiting > 0 || agentWaiting(working.id, facts).length > 0)
+  // Entries of its memory to confirm hold nothing up, so they alone do not take the page there.
+  const waitingOnUser = working !== null && agentWaiting(working.id, facts).length > 0
   const routinesDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : routines > 0 ? t('ProfileEditor.routineCount', { count: routines }) : t('ProfileEditor.none')
   const channelsDetail = !profile ? t('ProfileEditor.afterSaving')
     : [ownedChannels.length > 0 ? t('ProfileEditor.connectionCount', { count: ownedChannels.length }) : t('ProfileEditor.none'), threadsWaiting > 0 && t('ProfileEditor.workWaiting', { count: threadsWaiting })].filter(Boolean).join(' · ')

@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { AgentProfile, Conversation, createRpcClient, type RpcConnection } from '@antumi/protocol'
+import { AgentProfile, Conversation, createRpcClient, type AgentMemory, type RpcConnection } from '@antumi/protocol'
 import { saveProfileDraft } from '../agent-profile-drafts'
 import { useWindow } from '../window-store'
 import { AgentsView, editAgentProfile, openAgentProfile } from './AgentProfiles'
@@ -131,6 +131,17 @@ it('opens on its work while something there waits on the user, saying of it what
   openAgentProfile(TEST_HOST, profile.id)
   expect(current(page())).toBe('工作')
   expect(page()).toContain('<small>等你回答 · 先回滚吗？</small>')
+})
+
+it('is not taken to its work by entries of its memory to confirm alone, which its memory still counts', () => {
+  const memory: AgentMemory = { id: 'm', profileId: profile.id, project: null, text: '周五不发版', status: 'pending', origin: 'agent', source: null, createdAt: 1, updatedAt: 1 }
+  testCore.setState({
+    agentProfiles: { [profile.id]: { ...profile, homeConversationId: HOME } }, conversations: { [HOME]: home },
+    agentMemories: { [profile.id]: { memories: [memory], enabled: true } }, agentMemoryPending: { [profile.id]: 1 }
+  })
+  openAgentProfile(TEST_HOST, profile.id)
+  expect(current(page())).toBe('常驻会话')
+  expect(page()).toContain('aria-label="1 条记忆待确认"')
 })
 
 it('opens on the home conversation where it has one, and says how it stands', () => {
