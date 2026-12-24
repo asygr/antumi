@@ -708,7 +708,17 @@ export const MIGRATIONS = [
   // as JSON; empty on notes kept before, whose own entries say.
   `ALTER TABLE agent_memory_notes ADD COLUMN opened TEXT;`,
   // When that session's context was last cut (AgentMemoryNote.cutAt); empty, never.
-  `ALTER TABLE agent_memory_notes ADD COLUMN cut_at INTEGER;`
+  `ALTER TABLE agent_memory_notes ADD COLUMN cut_at INTEGER;`,
+  // What was done to an agent's entries in use (MemoryHistoryRecord): changes as JSON. cleared: 1
+  // when it emptied the memory, -1 when it put a cleared one back, by which undoing either is told.
+  // restored: the entry reads as an undo left it, which its own agent does not know by itself.
+  `CREATE TABLE agent_memory_history (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT NOT NULL, at INTEGER NOT NULL,
+     kind TEXT NOT NULL, origin TEXT NOT NULL, source TEXT, changes TEXT NOT NULL,
+     undoes INTEGER, undone_at INTEGER, cleared INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX agent_memory_history_profile ON agent_memory_history (profile_id, id);
+   ALTER TABLE agent_memories ADD COLUMN restored INTEGER NOT NULL DEFAULT 0;`
 ]
 
 

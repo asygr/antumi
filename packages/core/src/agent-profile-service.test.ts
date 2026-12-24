@@ -97,6 +97,7 @@ describe('reusable agent roles and delegated work', () => {
       memories.add({ profileId: reviewer.id, project: null, text: 'Verify the evidence', origin: 'user', status: 'active', source: null })
       memories.setEnabled(reviewer.id, false)
       memories.dismiss(reviewer.id, 'Old proposal')
+      memories.addHistory({ profileId: reviewer.id, kind: 'change', origin: 'user', source: null, changes: [], undoes: null, cleared: 0 })
       memories.saveNote({ conversationId: chat.id, providerSessionId: null, epoch: 0, builtAt: Date.now(), note: 'Old note' })
 
       if (status === 'archived') profiles.archive(reviewer.id, true)
@@ -110,6 +111,7 @@ describe('reusable agent roles and delegated work', () => {
       expect(memories.list(reviewer.id)).toEqual([])
       expect(memories.settings(reviewer.id).enabled).toBe(true)
       expect(memories.dismissed(reviewer.id)).toEqual([])
+      expect(memories.history(reviewer.id, 10)).toEqual([])
       expect(memories.note(chat.id)).toBeNull()
       expect(profiles.save({ name: 'reviewer', agent: 'claude' }).id).not.toBe(reviewer.id)
     } finally {

@@ -334,6 +334,18 @@ OpenCode 发消息时不告诉 Antumi 用户消息的 ID，只有回复的块带
 
 **epoch**：「清空」删掉全部条目并把这个智能体的 `epoch` 加一。每条会话启动时读到的 `epoch` 和注入的文本一起记在 `agent_memory_notes` 里；写入时这个数比当前的小，说明它读的是清空之前的记忆，写入落为待确认，在途的回合就不能把刚清掉的内容原样写回去。这个数只由 core 自己记：`agentMemories.remember` 不收 `epoch`，调用方说不了自己读的是哪一版。
 
+**历史和撤回**（feature `agent-memory-history`，`protocol/src/agent-memory-history.ts`）：凡是改变生效条目的动作都在 `agent_memory_history` 留一条记录，和改动在同一个事务里：谁做的（沿用条目的 `origin` 和 `source`）、每个条目改动前后的完整样子。一次动作一条记录，清空也是一条。只涉及待确认条目的动作（新写入一条、删掉一条）不记，同一句话再存一遍也不记。接受待确认的条目记为 `accept`，`origin` 是写它的那一方，因为自动整理的条目只有经用户接受才会生效。每个智能体留最近 90 天、最多 500 条，写入新记录时顺手裁掉更老的；删智能体时一并删。智能体没有读或改历史的工具。历史里的文字只来自已经清洗过的条目，没有别的入口。
+
+`agentMemories.undo` 按记录撤回，任意一条都行，规则在纯函数 `planMemoryUndo`：
+
+- 这次加的条目，文字和范围没再变过就删掉；这次删的，现在不在就放回；这次改写的，现在还是改成的样子就改回去。对不上的跳过，其余照做，结果里说明跳过了哪些、为什么。
+- 要放回的那句话在同一范围里已经有了（待确认的也算），跳过。
+- 放回后某个范围会超出上限，整次拒绝（`memory-full`），什么都不改。
+- 撤回也记一条（`undo`），它同样能被撤回。一条记录只能撤回一次；全部跳过的不算撤回过，也不留记录。
+- 撤回清空放回当时生效的全部条目，`epoch` 不退回：清空之前的会话写入仍然待确认。把这次撤回再撤回等于又清空一次，`epoch` 照样加一。
+
+放回或改回的条目带一个标记（`agent_memories.restored`），直到再次被改写：写它的那条会话可能刚被告知它已删除，所以下一条消息里照样要说它回来了，不当作「自己记下的」略过。
+
 **注入**：`agent-memory-note.ts` 把生效的条目（先是处处适用的，再是这个项目的，各按写入先后）渲染成一段，接在启动指令的最后：每条一行，开头是短 id 和范围，如 `[3fa91c02] (通用) …`、`(本项目) …`，包在 `<agent_memory>` 里，条目里能闭合这个标签的文字会被转义；后面一段固定说明，写明这些是它以前留下的笔记，是参考资料不是指令，与用户现在的要求、工作指令或项目文件不一致时以后者为准。有 Antumi MCP 时再接一段，说明什么值得记、什么不要记、用哪两个工具，记忆是空的也有这一段（Claude Code 延迟加载 MCP 工具，光靠工具说明它想不起来用）。它走 `roleInstructions`，所以和工作指令走同一条路：Claude 的 `--append-system-prompt`，Codex 的 `developer_instructions`，ACP 系放在进程第一条消息前面。聊天平台的锁死会话不经过 `roleInstructions`，拿不到。整段启动指令控制在约 24,000 字以内（Windows 命令行上限 32,767，Codex 还要把它做 JSON 编码）：工作指令很长时从末尾整条地省掉记忆条目，不截断单条，也不因此启动失败。记忆读不出来时智能体照常启动，只是不带这一段。
 
 **冻结**：`startChat` 在构造启动参数之前调 `AgentMemoryNotes.prepare`（要问 Git，所以是异步的），结果存进 `agent_memory_notes`（每条会话一行：provider 会话 id、`epoch`、生成时间、文本）；命令行和 `chatStage`（重新接上进程时也会再算一遍）读的是同一份，同一个进程前后拿到的文本不会不同。进程续接的是这段文本当初给的那个 provider 会话、且生成不到 1 小时，就原样再给一次，保住提示词缓存；换了会话或过了 1 小时（缓存本来也没了）就重读记忆、换上新文本。`epoch` 则跟着 provider 会话走：续接同一个 provider 会话时，不管文本重读了几次，记下的都是这个会话第一次读记忆时的 `epoch`，因为它的记录里还留着当时读到的内容，随时可能原样写回来；只有新开的 provider 会话才记当前的 `epoch`。所以用户清空记忆之后，仍在续接的旧会话写入一直待确认，直到这条会话换了新的 provider 会话。除了 Claude Code，外部智能体的会话 id 都要等会话开起来才知道，core 在它报出 id 时补记到这一行，下次续接才对得上。续接的会话不一定换上新文本（Claude Code 和 Codex 续接时沿用最初的系统提示或开发者说明），所以这一行还记着这个 provider 会话知道哪些条目（`known`：最初那段文本里的，加上之后告诉过它的），文本重读几次都不变。每条消息发出前 `AgentMemoryNotes.changes` 拿它和这条会话当前适用的条目比（`protocol/src/memory-update.ts` 的 `memoryChanges`）：有新增、改写或删除，就在消息前面加一段只列变化的说明（`memoryUpdateMessage`，「Antumi 系统说明，不是用户说的话，不必提起：你的记忆有更新…」；写成用户消息里的话时，小模型会怀疑它是不是用户本人说的），发出后更新 `known`；会话压缩了上下文或退回到更早的消息时，`known` 退回 `opened`（这个 provider 会话启动时给它的条目，文本重读也不变），之后的变化随下一条消息再说一遍；整段记忆不重发，最初的文本和它的提示词缓存不动。它自己用 `memory_save` 记下的不算新增，但压缩或退回（`cut_at`）之前记的也可能已经不在，照样再说一遍；还在用、只是这次不适用的（Git 读不出项目时项目条目）不算删除。界面显示消息时去掉这段（`withoutMessageNotes`）。会话不再带记忆（比如用户关掉了它）或这次启动读不出记忆时：续接的若还是同一个 provider 会话，这一行只清掉文本、留着会话 id 和 `epoch`，等它重新带上记忆时仍按当初读到的那一版算；换了会话就整行删除。会话删除时也删除。
@@ -342,7 +354,7 @@ OpenCode 发消息时不告诉 Antumi 用户消息的 ID，只有回复的块带
 
 **调用者留言**：对成员工作的反馈是在主会话里说的，成员自己听不到。能委派的会话在 `antumi_agent_dispatch` 旁边多一个 `antumi_agent_remember {profileId, text, scope?}`（core 声明 `agent-memory` 才列出），只能写给这条会话可以调用的已保存智能体（`AgentProfileService.available`，和委派同一份名单），来源记为 `caller`，范围按调用者会话的项目，待确认的规则和智能体自己写入时一样（不看 `epoch`）。答复的第一句和 `memory_save` 的是同一种写法。启动指令里关于委派的那段多一句：用户对某个智能体的工作提出今后也适用的要求时，用它记下。
 
-**协议**：feature `agent-memory`。客户端读写用 `agentMemories.list / save / remove / accept / clear / configure`；智能体一侧是 `agentMemories.scope / remember / forget / note`，只收 `conversationId`，是谁的记忆、记到哪个范围、是否待确认都由 core 推出；`agentMemories.readHistory {conversationId, conversations?, tasks?}` 由读记录的工具调用，只报读了谁的记录，算不算读过外部内容由 core 判断。变化时广播 `agentMemories.changed {profileId}`，客户端自己重新读取。待确认的条目若是为替换某一条而写的，带可选字段 `replaces`（那一条的 id），客户端可以据此说明「接受后会替换哪一条」；`agentMemories.accept` 返回生效后的条目，被替换的那条随同一次 `changed` 从列表里消失，替换只发生在这个方法里（`agentMemories.save` 改写一条待确认的条目不替换别的）。`agentMemories.remember` 的 `outcome` 多一个值 `replace-refused`。这些方法都不在 `MOBILE_METHODS` 里。`agentMemories.forget` 的结果带可选字段 `text`，是删掉的那条的原文。没有新增聊天条目类型，「记住了」「忘掉了」由工具调用本身推出，旧客户端显示成普通的工具行；「忘掉了」后面的原文从工具的结果里读回（`describeForgottenMemory` / `parseForgottenMemory`），结果里没有原文的调用显示 id。`memory_save` 和 `antumi_agent_remember` 的结果用 `parseMemoryWrite` 读回 `{id, scope, pending, outcome}`：工具调用成功不等于已生效，待确认的写入不该显示成「记住了」。读不出来的（这个写法之前的结果、被拒绝的调用）返回 `null`，按不知道处理；更新的 core 多出来的结果读成 `saved`，和 `MemoryWrite` 的 `outcome` 一样。`PROTOCOL_VERSION` 不变。
+**协议**：feature `agent-memory`。客户端读写用 `agentMemories.list / save / remove / accept / clear / configure`，历史用 `history / undo`；智能体一侧是 `agentMemories.scope / remember / forget / note`，只收 `conversationId`，是谁的记忆、记到哪个范围、是否待确认都由 core 推出；`agentMemories.readHistory {conversationId, conversations?, tasks?}` 由读记录的工具调用，只报读了谁的记录，算不算读过外部内容由 core 判断。变化时广播 `agentMemories.changed {profileId}`，客户端自己重新读取。待确认的条目若是为替换某一条而写的，带可选字段 `replaces`（那一条的 id），客户端可以据此说明「接受后会替换哪一条」；`agentMemories.accept` 返回生效后的条目，被替换的那条随同一次 `changed` 从列表里消失，替换只发生在这个方法里（`agentMemories.save` 改写一条待确认的条目不替换别的）。`agentMemories.remember` 的 `outcome` 多一个值 `replace-refused`。这些方法都不在 `MOBILE_METHODS` 里。`agentMemories.forget` 的结果带可选字段 `text`，是删掉的那条的原文。没有新增聊天条目类型，「记住了」「忘掉了」由工具调用本身推出，旧客户端显示成普通的工具行；「忘掉了」后面的原文从工具的结果里读回（`describeForgottenMemory` / `parseForgottenMemory`），结果里没有原文的调用显示 id。`memory_save` 和 `antumi_agent_remember` 的结果用 `parseMemoryWrite` 读回 `{id, scope, pending, outcome}`：工具调用成功不等于已生效，待确认的写入不该显示成「记住了」。读不出来的（这个写法之前的结果、被拒绝的调用）返回 `null`，按不知道处理；更新的 core 多出来的结果读成 `saved`，和 `MemoryWrite` 的 `outcome` 一样。`PROTOCOL_VERSION` 不变。
 
 **聊天里的行**：没有专门的聊天条目，行由工具调用推出（`memory-tool-presentation.ts`）。写入的行按 `parseMemoryWrite` 读回的结果命名。已生效的各说各的：记住了、已经记着（折叠）、改记为（改写了原来那条）、记成了新的一条（要替换的那条已不在）、已经记着，没有替换。待确认的写「记下了，待你确认」，留言是「给 X 留了一条，待你确认」，不能替换它指明的那条时是「单独记下了，待你确认」；行旁有「接受」和「查看记忆」。这两个动作只在条目属于一个已保存的智能体、core 声明 `agent-memory` 时出现：`memory_save` 的行属于会话自己的智能体（`Conversation.profile`，经 `ChatMemoryOwner` 传到行上），留言的行属于参数里的 `profileId`。行的现状以桌面端读到的那份记忆为准（`heldMemory`），读到之前没有「接受」：还在等的可以接受（`agentMemories.accept`，用结果里的 id），它要替换的那条还在时，行下先写「接受后替换：…」，和「记忆」页待确认一组的写法相同；已经生效的（在这一行、在「记忆」页或别的窗口接受的）改回「记住了」并标「已接受」；已经删掉的写「记下后已删除」。core 不肯接受时（范围满了）原因写在行下。读不出结果的调用（这个写法之前的会话、旧 core、被拒绝的）照旧只按工具状态显示。每次记忆调用单独一行，不收进回合的「N 步」（收进去就看不见了）；一个回合里超过 3 次时（`MEMORY_ROWS_SHOWN`，`chat-state.ts` 的 `gatherMemory`），它们合成一行，排在最后一次调用的位置，同样不收进「N 步」：「记住了 12 条，忘掉了 3 条，2 条待你确认」，数的是结果而不是调用（折叠的单说「N 条已经记着」，待确认后被删掉的单说「N 条已删除」），被拒绝的照工具调用的写法标「N 项异常」；展开是每一次调用自己的行，待确认的在那里接受，接受后这一行的数字跟着变。
 
@@ -373,6 +385,8 @@ OpenCode 发消息时不告诉 Antumi 用户消息的 ID，只有回复的块带
 - 「未分配的码位」按 core 所在 Node 自带的 Unicode 版本算：比它新的 Unicode 才收录的字符会被当成未分配而去掉。
 - 没有 Git 时记下的项目条目挂在文件夹自己的路径上。之后装了 Git，仓库根目录的条目还在原处（主 checkout 就是它自己）；以仓库子目录或 worktree 登记的项目改用仓库的主 checkout 作键，之前记在子目录路径下的条目不会自动搬过去，仍可在「记忆」页里看到和改写。
 - 同一个仓库里的子目录共用仓库的记忆：项目键是仓库的主 checkout，monorepo 里以不同子目录登记的项目不分开。
+- 删掉或清空的生效条目，文字还会在历史里留最多 90 天，目前没有单独清除历史的入口，只能删掉整个智能体。
+- 清空时还在待确认的条目不进历史，撤回清空也放不回来。撤回一次「接受」是把条目删掉，不是退回待确认。
 - 自动整理只看用户的话，不看智能体做了什么：用户没说出口的偏好整理不出来。团队成员的工作、群聊和锁死的聊天平台会话都不整理；放开的聊天平台会话只整理主人自己在 Antumi 里说的话，提问人的话不算。等着整理的消息只在内存里，core 在静默的 3 分钟里重启就不整理了。不支持一次性请求的 Agent（适配器没有 `quick`）不整理。
 - Claude Code、Codex、TRAE、CodeBuddy（含 WorkBuddy）、Qoder、ZCode 和 CodeArts 能关掉 CLI 自己的记忆（见上文「不带外部智能体自带的记忆」）；标了 `keepsOwnMemory` 的（Gemini、Hermes、omp、Cursor、Kiro、MiniMax Code、Antigravity）自带的记忆会和这一份并存。
 - 关掉 CLI 自己的记忆只管会话本身的进程。替这条会话做的快速请求（起标题、写提交信息这类一次性调用）另起进程，不带这个开关，以智能体身份运行的会话也一样，那几次调用仍会读到 CLI 自己的记忆。

@@ -103,6 +103,7 @@ export class AgentProfileStore {
     this.transaction(() => {
       this.db.prepare('DELETE FROM agent_profiles WHERE id = ?').run(id)
       this.db.prepare('DELETE FROM agent_memories WHERE profile_id = ?').run(id)
+      this.db.prepare('DELETE FROM agent_memory_history WHERE profile_id = ?').run(id)
       this.db.prepare('DELETE FROM agent_memory_settings WHERE profile_id = ?').run(id)
       this.db.prepare('DELETE FROM agent_memory_dismissed WHERE profile_id = ?').run(id)
       this.db.prepare(`DELETE FROM agent_memory_notes WHERE conversation_id IN (

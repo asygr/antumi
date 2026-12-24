@@ -1007,6 +1007,148 @@ describe('a saved agent\'s memory', () => {
       await expect(memories.save(unknown, 'x', null)).rejects.toMatchObject({ reason: 'profile-not-found' })
     })
   })
+  describe('what was done to it', () => {
+    // Newest first, each as who, what kind, and its entries' words before and after.
+    const past = () => memories.history(reviewer.id).map((each) => [each.origin, each.kind, ...each.changes.map((change) => `${change.before?.text ?? ''}>${change.after?.text ?? ''}`)].join(' '))
+    const latest = () => memories.history(reviewer.id, 1)[0]!
+
+    it('says who wrote, rewrote and dropped each entry in use, and in which conversation', async () => {
+      const callId = randomUUID()
+      const id = asReviewer({ parentId: open(), callId })
+      const { memory } = await memories.remember(id, { text: '用 npm' })
+      expect(latest()).toMatchObject({ origin: 'agent', kind: 'change', source: { conversationId: id, callId }, undoneAt: null, changes: [{ before: null, after: { id: memory.id, project, text: '用 npm', origin: 'agent' } }] })
+      await memories.remember(id, { text: '用 pnpm', replaces: memory.id })
+      const caller = open()
+      await memories.note(caller, reviewer.id, { text: '先跑测试' })
+      expect(latest().source).toEqual({ conversationId: caller })
+      await memories.save(reviewer.id, '用 yarn', project, memory.id)
+      // The entry keeps where it came from; the rewriting was not done there.
+      expect(latest().source).toBeNull()
+      const mine = await memories.save(reviewer.id, '结论先行', null)
+      memories.forget(id, memory.id)
+      memories.remove(mine.id)
+      expect(past()).toEqual([
+        'user change 结论先行>', 'agent change 用 yarn>', 'user change >结论先行', 'user change 用 pnpm>用 yarn',
+        'caller change >先跑测试', 'agent change 用 npm>用 pnpm', 'agent change >用 npm'
+      ])
+    })
+
+    it('says nothing of what waits until it is in use, nor of words saved again', async () => {
+      const id = asReviewer()
+      const kept = (await memories.remember(id, { text: '用 npm' })).memory
+      memories.readOutside(id)
+      const held = (await memories.remember(id, { text: '用 pnpm', replaces: kept.id })).memory
+      const dropped = (await memories.remember(id, { text: '不要的' })).memory
+      memories.remove(dropped.id)
+      await memories.save(reviewer.id, '用 npm', project, kept.id)
+      await memories.save(reviewer.id, '用 npm', project)
+      expect(past()).toEqual(['agent change >用 npm'])
+      // Accepted, it is its writer's entry the user put to use, and the one it replaced goes with it.
+      memories.accept(held.id)
+      expect(latest()).toMatchObject({ kind: 'accept', origin: 'agent', source: { conversationId: id } })
+      expect(past()[0]).toBe('agent accept >用 pnpm 用 npm>')
+      const waiting = (await memories.remember(id, { text: '先跑测试' })).memory
+      await memories.save(reviewer.id, '先跑测试', project)
+      expect(latest()).toMatchObject({ kind: 'change', origin: 'user', changes: [{ before: null, after: { id: waiting.id } }] })
+    })
+
+    it('says a review\'s entry is the review\'s once the user accepts it', async () => {
+      const id = asReviewer()
+      const basis = await memories.reviewBasis(reviewer.id, id)
+      const [proposal] = memories.proposed(basis!, { conversationId: id }, ['以后都用 pnpm'], [{ op: 'add', text: '用 pnpm', scope: 'project', quote: '以后都用 pnpm' }])
+      expect(past()).toEqual([])
+      memories.accept(proposal!.id)
+      expect(latest()).toMatchObject({ kind: 'accept', origin: 'review', source: { conversationId: id }, changes: [{ after: { quote: '以后都用 pnpm' } }] })
+    })
+
+    it('says of a write folded into another entry only what it did away with', async () => {
+      const first = await memories.save(reviewer.id, '用 npm', null)
+      await memories.save(reviewer.id, '用 pnpm', null)
+      await memories.save(reviewer.id, '用 pnpm', null, first.id)
+      expect(past()[0]).toBe('user change 用 npm>')
+      expect(texts()).toEqual(['active:用 pnpm'])
+    })
+
+    it('undoes any of it, once, telling the clients, and the undo in turn', async () => {
+      const id = asReviewer()
+      const { memory } = await memories.remember(id, { text: '用 npm' })
+      const wrote = latest()
+      await memories.save(reviewer.id, '先跑测试', null)
+      changed = []
+      const undone = memories.undo(wrote.id)
+      expect(undone).toMatchObject({ skipped: [], record: { kind: 'undo', origin: 'user', source: null, undoes: wrote.id, changes: [{ before: { id: memory.id }, after: null }] } })
+      expect(texts()).toEqual(['active:先跑测试'])
+      expect(changed).toEqual([reviewer.id])
+      expect(memories.history(reviewer.id).find((each) => each.id === wrote.id)?.undoneAt).not.toBeNull()
+      expect(() => memories.undo(wrote.id)).toThrow(expect.objectContaining({ reason: 'memory-undone' }))
+      memories.undo(undone.record!.id)
+      expect(store.get(memory.id)).toMatchObject({ text: '用 npm', project, origin: 'agent', source: { conversationId: id }, status: 'active' })
+      expect(() => memories.undo(9_999)).toThrow(expect.objectContaining({ reason: 'memory-history-not-found' }))
+    })
+
+    it('turns a rewrite back whole, and leaves one rewritten since with nothing recorded', async () => {
+      const id = asReviewer()
+      const { memory } = await memories.remember(id, { text: '用 npm' })
+      await memories.save(reviewer.id, '用 pnpm', project, memory.id)
+      memories.undo(latest().id)
+      expect(store.get(memory.id)).toMatchObject({ text: '用 npm', origin: 'agent' })
+      const [undo, rewrite, wrote] = memories.history(reviewer.id)
+      await memories.save(reviewer.id, '用 yarn', project, memory.id)
+      changed = []
+      expect(memories.undo(wrote!.id)).toMatchObject({ record: null, skipped: [{ reason: 'changed' }] })
+      expect(changed).toEqual([])
+      expect(memories.history(reviewer.id)).toHaveLength(4)
+      // It can still be undone once it applies.
+      memories.undo(latest().id)
+      expect(memories.undo(wrote!.id).record).not.toBeNull()
+      expect([undo?.kind, rewrite?.kind]).toEqual(['undo', 'change'])
+      expect(texts()).toEqual([])
+    })
+
+    it('puts back nothing where it would not all fit', async () => {
+      const entries = []
+      for (const letter of ['a', 'b', 'c', 'd', 'e']) entries.push(await memories.save(reviewer.id, filler(letter), null))
+      memories.remove(entries[0]!.id)
+      const { id } = latest()
+      await memories.save(reviewer.id, '短', null)
+      const before = [texts(), past()]
+      expect(() => memories.undo(id)).toThrow(expect.objectContaining({ reason: 'memory-full' }))
+      expect([texts(), past()]).toEqual(before)
+      expect(memories.history(reviewer.id).every((each) => each.undoneAt === null)).toBe(true)
+    })
+
+    it('undoes a clear, and still has what read the memory before it wait', async () => {
+      const id = asReviewer()
+      memories.freezeNote({ conversationId: id, providerSessionId: 'session-1', epoch: 0, builtAt: 1, note: '' })
+      await memories.remember(id, { text: '用 npm' })
+      await memories.save(reviewer.id, '先跑测试', null)
+      const outside = asReviewer()
+      memories.readOutside(outside)
+      await memories.remember(outside, { text: '还没接受' })
+      memories.clear(reviewer.id)
+      expect(past()[0]).toBe('user clear 用 npm> 先跑测试>')
+      const undone = memories.undo(latest().id)
+      // What waited is not put back: it was never in use.
+      expect(texts().sort()).toEqual(['active:先跑测试', 'active:用 npm'])
+      expect(await memories.of(id)).toMatchObject({ epoch: 1 })
+      expect(memories.inUse({ profileId: reviewer.id, project })).toHaveLength(2)
+      expect((await memories.remember(id, { text: '清空前读到的' })).memory.status).toBe('pending')
+      // A session that read what the undo put back is one from before the clear once it is cleared again.
+      const between = asReviewer()
+      memories.freezeNote({ conversationId: between, providerSessionId: 'session-2', epoch: 1, builtAt: 1, note: '' })
+      const again = memories.undo(undone.record!.id)
+      expect(texts()).toEqual(['pending:清空前读到的'])
+      expect((await memories.remember(between, { text: '先跑测试' })).memory.status).toBe('pending')
+      memories.undo(again.record!.id)
+      expect(await memories.of(id)).toMatchObject({ epoch: 2 })
+    })
+
+    it('says nothing of clearing a memory with nothing in use', () => {
+      memories.clear(reviewer.id)
+      expect(past()).toEqual([])
+    })
+  })
+
   describe('what the review proposes', () => {
     const said = ['以后都要连真库跑测试，不要用 mock 数据库', '提交信息写英文']
     const add = (text: string, quote: string, scope: 'project' | 'everywhere' = 'project') => ({ op: 'add' as const, text, scope, quote })

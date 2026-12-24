@@ -322,6 +322,26 @@ describe('the notes an agent starts with', () => {
     expect(await notes.changes(created.id)).toBeNull()
   })
 
+  it('tells a session of an entry an undo put back, its own agent\'s too', async () => {
+    const line = (entry: AgentMemory) => ({ id: entry.id, line: memoryLine(entry) })
+    const created = await chats.create('claude', [project], false, { profile: reviewer })
+    const own = (await memories.remember(created.id, { text: '自己记下的' })).memory
+    expect(await notes.changes(created.id)).toBeNull()
+    memories.remove(own.id)
+    const gone = await notes.changes(created.id)
+    expect(gone?.changes).toEqual({ added: [], removed: [line(own)] })
+    notes.told(created.id, gone?.known ?? [])
+    memories.undo(memories.history(reviewer.id, 1)[0]!.id)
+    const back = await notes.changes(created.id)
+    expect(back?.changes).toEqual({ added: [line(own)], removed: [] })
+    notes.told(created.id, back?.known ?? [])
+    expect(await notes.changes(created.id)).toBeNull()
+    // Rewritten by the user and back again, before the next message or after.
+    await memories.save(reviewer.id, '用户改过的', project, own.id)
+    memories.undo(memories.history(reviewer.id, 1)[0]!.id)
+    expect(await notes.changes(created.id)).toBeNull()
+  })
+
   it('tells a session again what changed since it was started, once it compacted its context', async () => {
     const said = () => daemon.written(chats.get(created.id).sessionId!).flatMap((frame) => {
       const message = typeof frame === 'object' && frame !== null && Reflect.get(frame, 'type') === 'user' ? Reflect.get(frame, 'message') : null
@@ -539,6 +559,7 @@ function memoriesOf(memories: AgentMemoryService) {
     of: (id: string) => memories.of(id),
     inUse: (memory: Parameters<AgentMemoryService['inUse']>[0]) => memories.inUse(memory),
     list: (profileId: string) => memories.list(profileId),
+    restored: (profileId: string) => memories.restored(profileId),
     frozenNote: (id: string) => memories.frozenNote(id),
     freezeNote: (note: Parameters<AgentMemoryService['freezeNote']>[0]) => memories.freezeNote(note),
     dropNote: (id: string) => memories.dropNote(id)

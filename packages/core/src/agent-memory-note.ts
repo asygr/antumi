@@ -66,7 +66,7 @@ export function memoryNote(entries: readonly Pick<AgentMemory, 'id' | 'project' 
   return saving && saving.length <= room ? saving : null
 }
 
-type Memories = Pick<AgentMemoryService, 'of' | 'inUse' | 'list' | 'frozenNote' | 'freezeNote' | 'dropNote'>
+type Memories = Pick<AgentMemoryService, 'of' | 'inUse' | 'list' | 'restored' | 'frozenNote' | 'freezeNote' | 'dropNote'>
 
 // The note each conversation's agent starts with, kept as it was given: the process is told it
 // once on its command line and again by whatever takes its chat back, and both must say the same.
@@ -138,7 +138,7 @@ export class AgentMemoryNotes {
   // next message (memoryUpdateMessage), with what the session knows once told; null when nothing
   // did, the conversation runs without a memory, or its session was given none to go by. Entries
   // its own agent wrote it knows already: they are taken as known without a word, unless its
-  // context was cut since.
+  // context was cut since or an undo put them back.
   async changes(conversationId: string): Promise<{ changes: MemoryChanges; known: KnownMemory[] } | null> {
     const frozen = this.memories.frozenNote(conversationId)
     if (!frozen) return null
@@ -146,7 +146,8 @@ export class AgentMemoryNotes {
     if (!memory) return null
     const entries = this.memories.inUse(memory)
     const current = entries.map((entry) => ({ id: entry.id, line: memoryLine(entry) }))
-    const own = new Set(entries.filter((entry) => entry.origin === 'agent' && entry.source?.conversationId === conversationId && entry.createdAt > (frozen.cutAt ?? 0)).map((entry) => entry.id))
+    const restored = this.memories.restored(memory.profileId)
+    const own = new Set(entries.filter((entry) => entry.origin === 'agent' && !restored.has(entry.id) && entry.source?.conversationId === conversationId && entry.createdAt > (frozen.cutAt ?? 0)).map((entry) => entry.id))
     const known = knownBy(frozen)
     // One still in use that no longer applies here (its project read as none while git failed)
     // was not deleted: it stays known, and is not told again once it applies once more.
