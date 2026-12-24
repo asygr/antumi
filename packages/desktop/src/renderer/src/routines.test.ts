@@ -124,6 +124,29 @@ describe('routineNoticesBetween', () => {
   })
 })
 
+describe('a run skipped for its precheck', () => {
+  const skipped = (error: string, precheck?: Partial<NonNullable<ScheduledRun['precheck']>>) =>
+    run({ status: 'cancelled', error, conversationId: null, finishedAt: null, outcome: null, ...(precheck ? { precheck: { exitCode: null, timedOut: false, output: '', ...precheck } } : {}) })
+  it.each([
+    ['precheck-not-passed', { exitCode: 1 }, '跳过：预检没通过（退出码 1）'],
+    ['precheck-not-passed', { timedOut: true }, '跳过：预检超时'],
+    ['precheck-not-passed', undefined, '跳过：预检没通过'],
+    ['precheck-unavailable', { problem: 'folder-missing' }, '跳过：预检没能运行，项目目录不在了'],
+    ['precheck-unavailable', { exitCode: 127, problem: 'command-not-found' }, '跳过：预检没能运行，找不到命令'],
+    ['precheck-unavailable', { problem: 'not-started' }, '跳过：预检没能运行']
+  ] as const)('%s %o reads %s', (error, precheck, text) => {
+    expect(runOutcomeText(skipped(error, precheck), Date.now())).toBe(text)
+  })
+
+  it('is told of only once it paused the routine', () => {
+    const before = routine({ lastRun: run({}) })
+    const paused = { ...before, enabled: false, pausedReason: 'routine-precheck' }
+    expect(routineNoticesBetween([before], [paused])).toEqual([{ title: '定时任务「日报」', body: '预检连续 10 次没能运行，已自动暂停', target: { kind: 'routines' } }])
+    expect(routineNoticesBetween([paused], [paused])).toEqual([])
+    expect(pausedText(paused)).toBe('预检连续 10 次没能运行，已自动暂停，原因见运行记录。恢复后重新计数。')
+  })
+})
+
 describe('pausedText', () => {
   it('says why core paused a routine while it stays paused', () => {
     expect(pausedText({ enabled: false, pausedReason: 'routine-failures' })).toBe('连续 5 次运行失败，已自动暂停。恢复后重新计数。')

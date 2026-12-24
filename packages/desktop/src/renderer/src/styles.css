@@ -11551,6 +11551,10 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .routine-run-when { min-width: 72px; font-variant-numeric: tabular-nums; }
 .routine-run-open { font-size: 12px; flex-shrink: 0; }
 .routine-run-result { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.routine-run:has(.routine-run-precheck[open]) { align-items: baseline; }
+.routine-run-precheck { flex: 1; min-width: 0; }
+.routine-run-precheck summary { width: fit-content; cursor: pointer; }
+.routine-run-precheck pre { max-height: 240px; margin: 4px 0 6px; padding: 8px 10px; overflow: auto; border-radius: var(--radius-sm); background: var(--surface-muted); color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .routine-run-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The routine editor: a dialog over the page, its schedule set from presets. */
@@ -11587,6 +11591,13 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .routine-editor-handoff-start { display: inline-flex; align-items: center; gap: 6px; }
 .routine-editor-handoff-note { display: grid; gap: 4px; }
 .routine-editor-handoff-note .input { width: 100%; min-height: 48px; padding: 8px 10px; resize: vertical; font: inherit; font-size: 13px; line-height: 1.5; }
+.routine-editor-precheck > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
+.routine-editor-precheck > summary > svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-muted); }
+.routine-editor-precheck[open] > summary > svg { transform: rotate(90deg); }
+.routine-editor-precheck-now { min-width: 0; overflow: hidden; color: var(--text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.routine-editor-precheck-fields { display: grid; gap: 8px; padding-top: 6px; }
+.routine-editor-precheck-command { width: 100%; min-height: 48px; padding: 8px 10px; resize: vertical; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.routine-editor-precheck-time { width: 88px; height: 32px; padding: 0 8px; }
 /* Templates to start a routine from: rows of the same list the routines are, with what each does
    and when. The tabs above choose between the two lists. */
 .routine-template-when { display: inline-flex; align-items: center; gap: 4px; }

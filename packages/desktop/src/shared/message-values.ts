@@ -10,7 +10,7 @@ export type MessageTag = typeof tag
 export type NoValues = Record<string, never>
 
 // Rich text only tr() can show.
-export type TaggedKey = "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
+export type TaggedKey = "RoutineEditor.precheckHint" | "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
 
 export interface MessageValues {
   "ModelRoutePicker.label": NoValues
@@ -182,6 +182,13 @@ export interface MessageValues {
   "RoutineEditor.hourInterval": NoValues
   "RoutineEditor.triggerMinute": NoValues
   "RoutineEditor.minuteRange": NoValues
+  "RoutineEditor.precheck": NoValues
+  "RoutineEditor.precheckEvery": NoValues
+  "RoutineEditor.precheckCommand": NoValues
+  "RoutineEditor.precheckTimeout": NoValues
+  "RoutineEditor.precheckHint": { code: MessageTag }
+  "RoutineEditor.precheckTimeoutRange": { max: unknown }
+  "RoutineEditor.precheckNeedsProject": NoValues
   "RoutineEditor.runsOnlyWhenYouClickRunNow": NoValues
   "RoutineEditor.chooseAWeekday": NoValues
   "RoutineEditor.next": { value1: unknown }
@@ -190,6 +197,13 @@ export interface MessageValues {
   "routines.agentGone": NoValues
   "routines.skippedPreviousRunAwaiting": NoValues
   "routines.pausedByFailuresNotice": { count: unknown }
+  "routines.pausedByPrecheckNotice": { count: unknown }
+  "routines.skippedPrecheck": NoValues
+  "routines.skippedPrecheckExit": { code: unknown }
+  "routines.skippedPrecheckTimeout": NoValues
+  "routines.skippedPrecheckUnavailable": NoValues
+  "routines.skippedPrecheckFolder": NoValues
+  "routines.skippedPrecheckCommand": NoValues
   "routines.tue": NoValues
   "routines.thu": NoValues
   "routines.sat": NoValues
@@ -449,6 +463,9 @@ export interface MessageValues {
   "labels.previousRunIsUnfinishedSkippingThisRun": NoValues
   "labels.recurringRuleHasNoTimeSpecified": NoValues
   "labels.routineNeedsInstructionsOrAnImage": NoValues
+  "labels.precheckNotPassed": NoValues
+  "labels.precheckUnavailable": NoValues
+  "labels.routinePrecheckNoProject": NoValues
   "labels.agentExitedWithoutLeavingAResult": NoValues
   "labels.taskHasAlreadyStarted": NoValues
   "labels.taskIsNoLongerRunning": NoValues
@@ -5213,6 +5230,8 @@ export interface MessageValues {
   "RoutinesSection.runOnceFor": { title: unknown }
   "RoutinesSection.lastFailure": { reason: unknown }
   "RoutinesSection.pausedByFailures": { count: unknown }
+  "RoutinesSection.pausedByPrecheck": { count: unknown }
+  "RoutinesSection.precheckSaidNothing": NoValues
   "RoutinesSection.pausedFor": { reason: unknown }
   "RoutinesSection.templates": NoValues
   "RoutinesSection.mine": NoValues
@@ -8237,6 +8256,7 @@ export interface MessageValues {
   "HostChoice.imagesNotMoved": { host: unknown }
   "HostChoice.fixedByIssue": { host: unknown }
   "HostChoice.noHandoff": NoValues
+  "HostChoice.noPrecheck": NoValues
   "HostChoice.modeThere": { host: unknown; was: unknown }
   "ProjectWorktreeRootDialog.hint": NoValues
   "ProjectWorktreeRootDialog.followGlobal": NoValues

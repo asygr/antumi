@@ -1,4 +1,4 @@
-import { agentDescriptor, AgentKind, checkRoutineProfile, takesWork, type ChatImage, type UnattendedMode, type Routine, type RoutineAgent, type RoutineConversationMode, type RoutineFields, type RoutineSchedule } from '@antumi/protocol'
+import { agentDescriptor, AgentKind, checkRoutineProfile, PRECHECK_TIMEOUT_SECONDS, takesWork, type ChatImage, type UnattendedMode, type Routine, type RoutineAgent, type RoutineConversationMode, type RoutineFields, type RoutineSchedule } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { counterpart, moveChatImages, moveProjects, routeThere } from './host-change'
 import { useHostPreferences } from './host-preferences'
@@ -46,6 +46,9 @@ export type RoutineDraft = {
   handoffTarget: string | null
   handoffAutoStart: boolean
   handoffInstruction: string
+  // Empty for none; the timeout in seconds, NaN while its box is empty.
+  precheckCommand: string
+  precheckTimeout: number
 }
 
 // The form as it opens. A new routine starts on this host's default provider. A saved one, or a copy
@@ -80,7 +83,9 @@ export function routineDraft(host: HostKey, baseline: Routine | RoutineFields | 
     handoffOn: handoff != null,
     handoffTarget: handoffValueOf(handoff),
     handoffAutoStart: handoff?.kind !== 'squad' && handoff?.autoStart !== false,
-    handoffInstruction: handoff?.instruction ?? ''
+    handoffInstruction: handoff?.instruction ?? '',
+    precheckCommand: baseline?.precheck?.command ?? '',
+    precheckTimeout: baseline?.precheck?.timeoutSeconds ?? PRECHECK_TIMEOUT_SECONDS
   }
 }
 

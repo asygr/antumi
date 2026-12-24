@@ -245,3 +245,40 @@ it('searches the runner picker over saved agents and bare agents', () => {
   const options = picker.options as readonly { value: string; label: string }[]
   expect(filterPickerOptions(options, '后端').map((option) => option.label)).toContain('后端开发')
 })
+
+const precheckedCopy = (precheck: Routine['precheck'], fields: Record<string, unknown> = {}) => {
+  const source = Routine.parse({ ...cronRoutine, schedule: { kind: 'daily', time: '08:30' }, target: { ...cronRoutine.target, ...fields }, precheck })
+  return routineCopySeed(source, [source])
+}
+const submitButton = () => node((props) => props.className === 'button primary modal-submit')
+
+it('shows the precheck a routine has, unfolded, and saves it as it was', () => {
+  connect(['routine-precheck'])
+  render(precheckedCopy({ command: 'gh run list', timeoutSeconds: 120 }))
+  expect(node((props) => props.className === 'routine-editor-precheck').open).toBe(true)
+  expect(field('命令').value).toBe('gh run list')
+  expect(node((props) => props.className === 'input routine-editor-precheck-time').value).toBe(120)
+  expect(createdParams().precheck).toEqual({ command: 'gh run list', timeoutSeconds: 120 })
+})
+
+it('leaves the usual timeout to core, and says null for no precheck, so that one cleared goes', () => {
+  connect(['routine-precheck'])
+  render(precheckedCopy({ command: 'gh run list' }))
+  expect(createdParams().precheck).toEqual({ command: 'gh run list' })
+  connect(['routine-precheck'])
+  const markup = render(precheckedCopy(null))
+  expect(node((props) => props.className === 'routine-editor-precheck').open).toBeUndefined()
+  expect(markup).toContain('未设置，每次到点都运行')
+  expect(createdParams().precheck).toBeNull()
+})
+
+it('does not save a precheck with no project to run in', () => {
+  connect(['routine-precheck'])
+  expect(render(precheckedCopy({ command: 'gh run list' }, { projectPaths: [] }))).toContain('选一个项目，或清空命令')
+  expect(submitButton().disabled).toBe(true)
+})
+
+it('offers no precheck, and sends none, to a core from before it', () => {
+  expect(render(precheckedCopy({ command: 'gh run list' }))).not.toContain('预检')
+  expect(createdParams()).not.toHaveProperty('precheck')
+})
