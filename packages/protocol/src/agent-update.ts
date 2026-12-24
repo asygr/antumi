@@ -86,9 +86,25 @@ export function withoutRenewedHomeNote(text: string): string {
   return end === null ? text : trimmed.slice(end).trimStart()
 }
 
+// The notes core puts before a message, each with what takes it off, outermost first. An answer's
+// own note is the innermost; that of questions put aside comes first of all. One added here needs
+// its cases in message-notes.cases.ts, by which the HarmonyOS app, which cannot run this, is held
+// to take it off too.
+const MESSAGE_NOTES = {
+  settledQuestions: withoutUserQuestionNote,
+  routineRuns: withoutRoutineRunsNote,
+  handedOutWork: withoutWorkNote,
+  memoryUpdate: withoutMemoryUpdateNote,
+  delegationWriting: withoutDelegationWritingNote,
+  agentUpdate: withoutAgentUpdateNote,
+  renewedHome: withoutRenewedHomeNote,
+  branchSwitch: withoutBranchSwitchNote,
+  answer: withoutUserQuestionNote
+} as const satisfies Record<string, (text: string) => string>
+export type MessageNoteKind = keyof typeof MESSAGE_NOTES
+
 function withoutAgentNotes(text: string): string {
-  // An answer's own note is the innermost; that of questions put aside comes first of all.
-  return withoutUserQuestionNote(withoutBranchSwitchNote(withoutRenewedHomeNote(withoutAgentUpdateNote(withoutDelegationWritingNote(withoutMemoryUpdateNote(withoutWorkNote(withoutRoutineRunsNote(withoutUserQuestionNote(text)))))))))
+  return Object.values(MESSAGE_NOTES).reduce((left, without) => without(left), text)
 }
 
 // A message as its sender wrote it, without the notes core put before it for its agent.

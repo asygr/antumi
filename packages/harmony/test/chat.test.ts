@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { AGENT_KINDS, ChatItem as ProtocolChatItem, Conversation as ProtocolConversation, agentDescriptor, waitingCount as protocolWaitingCount, appendChatText as protocolAppend, mergeChatItems as protocolMerge, prependChatItems as protocolPrepend, replaceChatStage as protocolReplace } from '@antumi/protocol'
-import { appendChatText, chatItemKey, collectQuestionAnswers, latestState, mergeChatItems, openRequest, parseCachedChatItem, parseChatItems, prependChatItems, replaceChatStage, shownOptions } from '../entry/src/main/ets/model/chat'
+import { appendChatText, chatItemKey, collectQuestionAnswers, latestState, mergeChatItems, openRequest, parseCachedChatItem, parseChatItems, prependChatItems, replaceChatStage, shownInFull, shownOptions } from '../entry/src/main/ets/model/chat'
 import { chatRows } from '../entry/src/main/ets/model/chat-rows'
 import { diffCounts, modeName, runSummary, toolLabel, toolStatus, turnText, usageLimitText } from '../entry/src/main/ets/model/chat-text'
 import { backgroundCount, backgroundLabel, backgroundWork, bareCommand, canStop, limitText } from '../entry/src/main/ets/model/background'
@@ -86,6 +86,20 @@ describe('the HarmonyOS chat model', () => {
     const rows = chatRows(items, true, docked)
     expect(rows.map((row) => row.kind === 'tools' ? `tools:${row.tools.length}` : row.kind)).toEqual(['item', 'turn', 'item', 'tools:3', 'tools:1', 'item', 'item', 'working'])
     expect(runSummary(rows[3]!.tools)).toBe('读取 1 个文件，搜索 1 次，运行 1 个命令')
+  })
+
+  it('docks a question asked in passing where nothing holds the agent up, with what it is about', () => {
+    const left = { ...at, id: 'q:left', kind: 'question', requestId: 'ask-user:1', questions: [], answers: null, resolution: null, async: true, context: '改到一半' }
+    const proposed = { ...left, id: 'q:made', requestId: 'ask-user:proposal:1', context: '每天 9:00 运行\n指令：看一圈' }
+    const dock = (...items: object[]) => openRequest(parseChatItems(JSON.parse(JSON.stringify(items))))
+    expect(dock(raw[7]!, left)?.id).toBe('q1')
+    expect(dock(left, proposed)?.id).toBe('q:made')
+    expect(dock({ ...left, resolution: 'cancelled' })).toBeNull()
+    expect(dock(left)?.question?.context).toBe('改到一半')
+    // Only a proposal's yes says that all of it was shown, and only where there was something to show.
+    expect([left, proposed, { ...proposed, context: undefined }].map((each) => shownInFull(dock(each)!.question!))).toEqual([false, true, false])
+    const item = dock(proposed)!
+    expect(parseCachedChatItem(JSON.parse(JSON.stringify(item)))).toEqual(item)
   })
 
   it('gives a call that showed pages a row of its own, where the computer lets a phone open them', () => {

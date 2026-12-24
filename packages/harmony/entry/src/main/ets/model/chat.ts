@@ -89,6 +89,9 @@ export interface Question {
   questions: QuestionEntry[]
   resolution: string | null
   async: boolean
+  // Of a question left with ask_user, or a proposal: what the agent was doing and why it asks; for
+  // a proposal, all that would be made. null from an older core.
+  context: string | null
 }
 
 export interface TurnEnd {
@@ -328,8 +331,15 @@ function questionOf(record: JsonRecord): Question | null {
     requestId: requestId,
     questions: questions,
     resolution: resolution === null || resolution === undefined ? null : textOf(resolution, 'cancelled'),
-    async: flagOf(record['async'])
+    async: flagOf(record['async']),
+    context: textOrNull(record['context'])
   }
+}
+
+// Whether an answer may say the user was shown all a proposal would make, without which core takes
+// no yes to one: the card shows its context whole, scrolled to its end (protocol's shownInFull).
+export function shownInFull(question: Question): boolean {
+  return question.requestId.startsWith('ask-user:proposal:') && question.context !== null && question.context.length > 0
 }
 
 // Form questions with a named freeTextField send custom text in that field; all other agents take
@@ -686,12 +696,16 @@ export function approvalTool(items: ChatItem[], item: ChatItem): ToolCall | null
   return found !== undefined ? found.tool : null
 }
 
-// The request the chat waits on, newest first: an approval, or a question that holds the turn.
+// The request answered in the dock, as the Android app's open-request.ts: the newest one the agent
+// stopped for, else the newest question it asked in passing, so one holding it up comes first.
 export function openRequest(items: ChatItem[]): ChatItem | null {
+  let passing: ChatItem | null = null
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i]
     if (item.approval !== null && item.approval.resolution === null) return item
-    if (item.question !== null && item.question.resolution === null && !item.question.async) return item
+    if (item.question === null || item.question.resolution !== null) continue
+    if (!item.question.async) return item
+    if (passing === null) passing = item
   }
-  return null
+  return passing
 }

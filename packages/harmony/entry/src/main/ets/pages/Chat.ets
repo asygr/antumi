@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { ChatView, Delivery, Session } from '../session/session';
+import { withoutMessageNotes } from '../model/message-notes';
 import { ChatDiff, ChatImage, ChatItem, StageState, Todo, ToolCall, approvalTool, chatItemKey, latestState, openRequest } from '../model/chat';
 import { ChatRow, chatRows } from '../model/chat-rows';
 import { RowSource } from '../common/RowSource';
@@ -339,7 +340,9 @@ struct ChatPage {
 
   // At work and not waiting on the user: what the working line in the list shows.
   private working(): boolean {
-    return this.underWay() && this.request() === null;
+    const request = this.request();
+    // A question asked in passing leaves the agent at work.
+    return this.underWay() && (request === null || (request.question !== null && request.question.async));
   }
 
   // A turn under way, a request of it waiting or not: the steps and the composer's stop stay while
@@ -462,7 +465,7 @@ struct ChatPage {
   @Builder
   UserBubble(item: ChatItem) {
     Column({ space: Space.xs }) {
-      UserMessage({ text: textWithoutUploadedFiles(item.text, item.references), images: item.images, files: uploadedFiles(item.references), session: this.live() })
+      UserMessage({ text: withoutMessageNotes(textWithoutUploadedFiles(item.text, item.references)), images: item.images, files: uploadedFiles(item.references), session: this.live() })
       if (this.delivery(item) !== null) {
         Row({ space: Space.sm }) {
           Text(this.deliveryText(this.delivery(item)!))

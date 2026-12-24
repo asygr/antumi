@@ -1806,7 +1806,8 @@ export class Session {
     return message
   }
 
-  async respond(id: string, requestId: string, decision: string, choice: string | null, mode: string | null, answers: Map<string, string[]> | null): Promise<boolean> {
+  async respond(id: string, requestId: string, decision: string, choice: string | null, mode: string | null, answers: Map<string, string[]> | null,
+    shownInFull: boolean = false): Promise<boolean> {
     const params: JsonRecord = { id: id, requestId: requestId, decision: decision }
     if (choice !== null) params['choice'] = choice
     if (mode !== null) params['mode'] = mode
@@ -1817,6 +1818,7 @@ export class Session {
       })
       params['answers'] = record
     }
+    if (shownInFull) params['shownInFull'] = true
     const done = await this.call('conversations.respond', params)
     // Answered elsewhere meanwhile: the chat as it stands now.
     if (done === null && this.watched.has(id)) this.loadChat(id).catch(() => {})

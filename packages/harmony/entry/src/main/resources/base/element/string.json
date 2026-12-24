@@ -3711,6 +3711,10 @@
     {
       "name": "discussion_state_changed",
       "value": "群聊的状态已经变了，请看最新进度"
+    },
+    {
+      "name": "async_question",
+      "value": "Agent 没停下来等 · 回答会作为消息发给它"
     }
   ]
 }

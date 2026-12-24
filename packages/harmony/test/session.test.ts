@@ -341,6 +341,8 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(answered).toEqual([{ id: ID, requestId: 'req-1', decision: 'allow' }])
     expect(await phone.respond(ID, 'q-1', 'allow', null, null, new Map([['which', ['b']]]))).toBe(true)
     expect(answered[1]).toEqual({ id: ID, requestId: 'q-1', decision: 'allow', answers: { which: ['b'] } })
+    expect(await phone.respond(ID, 'ask-user:proposal:1', 'allow', null, null, new Map([['q1', ['创建']]]), true)).toBe(true)
+    expect(answered[2]).toEqual({ id: ID, requestId: 'ask-user:proposal:1', decision: 'allow', answers: { q1: ['创建'] }, shownInFull: true })
   })
 
   it('starts a stopped conversation before sending, and says so when the computer refuses', async () => {

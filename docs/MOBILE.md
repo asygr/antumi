@@ -47,7 +47,7 @@
 
 ### 回答 Agent 提问
 
-在微信中看到单道选择题时，按照通知发送 `/answer <码> <选项编号>`。多选题用英文逗号分隔编号，例如 `/answer <码> 1,3`。回答码发起后 5 分钟内有效。多道问题、自由文本及无法安全展示的提问在桌面处理。智能体用 `ask_user` 留下的问题也按这个规则提醒和回答，进程已经停了也能答；问题本身不会过期，过期的只是回答码。智能体用 `antumi_propose` 提的提议（要不要创建某个定时任务或智能体）内容放不进一条消息，微信里只提示去 Antumi 查看；手机 App 上是一张问题卡片，Android 和 iOS 上看得到全部内容，可以点「创建」或「不用」；鸿蒙和旧版 App 看不到全部内容，只能点「不用」，点「创建」会提示去电脑上看。
+在微信中看到单道选择题时，按照通知发送 `/answer <码> <选项编号>`。多选题用英文逗号分隔编号，例如 `/answer <码> 1,3`。回答码发起后 5 分钟内有效。多道问题、自由文本及无法安全展示的提问在桌面处理。智能体用 `ask_user` 留下的问题也按这个规则提醒和回答，进程已经停了也能答；问题本身不会过期，过期的只是回答码。智能体用 `antumi_propose` 提的提议（要不要创建某个定时任务或智能体）内容放不进一条消息，微信里只提示去 Antumi 查看；手机 App 上是一张问题卡片，看得到全部内容，可以点「创建」或「不用」；旧版 App 看不到全部内容，只能点「不用」，点「创建」会提示去电脑上看。
 
 ### 断线和换绑
 
@@ -414,6 +414,7 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
   - 页头的搜索按钮打开搜索框：边输入边按标题和项目名筛选，停 200ms 后用 `conversations.search` 查聊天正文，正文命中的会话在标题下显示去掉 Markdown 记号的片段（`model/search-snippet.ts`）；结果只在列表可见的会话里，过期的回复按查询和连接丢弃，只能查看的手机也能搜。搜索时定时任务的运行会话也能搜到。关掉搜索框恢复列表。等你一组因筛选或搜索少于实际等你的数量时，底部的等你条也浮出来。
   - 归档和删除（可操作、电脑声明 `mobile-conversation-actions`，规则在 `model/conversation-actions.ts`）：长按自己的会话（任务会话、委派、团队、群聊成员和小助手没有）打开弹层，「归档会话」要等本轮结束（不可用时下面写原因），归档后底部出现「撤销」五秒；「删除会话」先确认。Android 的左滑没有做：列表是分组的 `Column` 而不是 `List`，系统的滑动操作只在 `List` 里，自己做的横向拖动在纵向滚动的页面里没法不看真机就调好。
   - 会话标签的角标、标题右侧的「N 件等你」、等你条和 App 图标上的数，都是列表第一段（列出的、等你的）的条数。
+- **智能体留下的问题和提议**（`ask-user`、`proposals`）：没有别的确认挡着时停靠在输入框上方，和 Android 一样由 `openRequest` 挑出来；背景说明放在卡片可滚动的部分，不截断，所以提议点「创建」时带 `shownInFull`。
 - **聊天页**：照 Android 改版后的聊天页（见上面「手机 App」里聊天页和输入框上方小标签几段）另写一份。标题栏是会话标题，下一行「Agent · 项目 · 上下文 xx%」，放不下时先截短项目，上下文占用总是完整显示，占到六成变琥珀色、八成五变红色（没有窗口大小时只写 tokens）；导航栏上没有选项按钮。你发的消息里，开头引用的回复片段（电脑上引用回复的写法）画成卡片，正文里 `>` 开头的行画成引用（`model/message-quotes.ts`，代码块里的不算）。回合结束那行只写用时和 tokens。
   - 确认卡和提问卡浮在输入框上方，正文超过屏幕高度的五分之二就在卡里滚动，按钮固定在下面。确认命令时，完整命令取自这次确认对应的工具调用（确认项的 `toolItemId`；旧版 core 不带时用确认的标题），先显示四行，没显示完写「共 N 行，没显示完」，点「展开」在限高（屏幕的五分之一）里滚动；行数用 `MeasureUtils.measureTextSize` 按实际宽度量。风险说明在「拒绝」「允许一次」正上方，不随正文滚动。
   - 没人能允许没看全的命令：键盘弹起时，卡片正文放不下就收成一行（确认卡少显示一点就收，提问卡低于最小高度才收；收起后直到键盘收起或点那一行才展开，点那一行会收起键盘；在卡片自己的输入框里打字时不收），规则在 `model/dock-fold.ts`，和 Android 同一份测试。量的是卡片正文 `Scroll` 的布局高度和里面内容的高度（各自的 `onAreaChange`）：整个底部区域最高到标题栏下沿，卡片和正文可以被压缩（`flexShrink`），所以无论是键盘、长草稿还是大字号占了地方，正文都会变矮。键盘高度和窗口高度由 `platform/Keyboard.ets` 从主窗口的 `keyboardHeightChange`、`windowSizeChange` 读出，存在 AppStorage；页面本身随键盘缩小（`KeyboardAvoidMode.RESIZE`），量不出键盘占了多少。
@@ -434,7 +435,7 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 - **立刻插入**：Agent 正在工作、而且能接收插话（阶段的 `steerable`，如 Claude Code）时，输入框里有字就在发送键旁多一个「立刻插入」，用 `conversations.send` 的 `steer` 直接交给正在进行的这一轮；排队中的消息也可以「立刻插入」（`sendQueued` 带 `now`）。不能插话的 Agent 照旧排到回合结束后发送，和电脑端一样。
 - **动效**：照 `DESIGN.md`，只给进行中和等你处理的：在跑的 Agent 头像外一圈运行色缓慢呼吸，列表里等你确认或回答的卡片底色缓慢呼吸；新出现的行和卡片、确认和提问卡片用弹簧轻轻升起，按钮按下有回弹，清单里打勾的那一步跳一下。动效集中在 `common/Motion.ets`；系统打开「减少动画」（辅助功能）时全部停下，状态仍由颜色和文字表达。贴了自定义背景时，聊天输入框用系统的模糊材质（`backgroundBlurStyle`），透出背后的画面。
 - **桌面角标**：App 图标上的数字是等你确认或回答的会话数，就是列表第一段的条数（`model/listed-conversations.ts` 的 `waitingCount`）。App 开着时手机自己按列表更新（`platform/Badge.ets`，`notificationManager.setBadgeNumber`，不用权限），只在连上电脑时更新，离线缓存可能是旧的；App 关着时，电脑每发一条华为推送都带上当前数（见「鸿蒙推送」）。两边按同一规则数：protocol 的 `waitingCount` 和手机的 `waitingCount`，测试里核对两者一致；唯一的差别是已完成任务的会话还在等你时手机不数（core 的 `waitingCount` 不看任务），实际很少出现。
-- **代码**：ArkTS 编译器不打包 npm 代码，所以 Noise 和它用的 BLAKE2s、ChaCha20-Poly1305、X25519 用 ArkTS 接受的普通 TypeScript 重写（`entry/src/main/ets/link/`），配对、会话、聊天合并等逻辑也在普通 `.ts` 里（`session/`、`model/`）。这些文件在 Node 里由 `packages/harmony/test` 测：对 RFC 和 cacophony 测试向量、和 @noble 逐字节对照、和 protocol 的 Noise 互相握手，会话对着真的网关和 core 跑。界面（`.ets`）只在手机上验证。根目录的 `pnpm typecheck` 和 `pnpm test` 包含这些。
+- **代码**：ArkTS 编译器不打包 npm 代码，所以 Noise 和它用的 BLAKE2s、ChaCha20-Poly1305、X25519 用 ArkTS 接受的普通 TypeScript 重写（`entry/src/main/ets/link/`），配对、会话、聊天合并等逻辑也在普通 `.ts` 里（`session/`、`model/`）。这些文件在 Node 里由 `packages/harmony/test` 测：对 RFC 和 cacophony 测试向量、和 @noble 逐字节对照、和 protocol 的 Noise 互相握手，会话对着真的网关和 core 跑。界面（`.ets`）只在手机上验证。根目录的 `pnpm typecheck` 和 `pnpm test` 包含这些。和 protocol 各写一份的规则，用同一张用例表守住：表在 protocol（`message-notes.cases.ts`、`agent-standing.cases.ts`），两边的测试都跑。core 在发给智能体的消息前面加的说明由 `model/message-notes.ts` 剥掉；protocol 新增一种说明时，类型检查先要求在表里补用例，鸿蒙的测试随后失败，直到这边也认得它。
 - **华为的 Kit**：扫码（Scan Kit）和推送（Push Kit）在手机上有，开放的 SDK 里没有，所以运行时按名字加载（`platform/HmsKits.ets`），类型手写；手机上没有时，配对页只给粘贴链接。
 - **构建**：用 HarmonyOS 命令行工具里的 hvigor 在 `packages/harmony` 里跑 `assembleHap -p product=default`，SDK 的位置写在 `local.properties` 的 `sdk.dir`（git 忽略）。打出的是未签名的 HAP，发布步骤见 `docs/RELEASING.md` 的「鸿蒙手机端」。
 - **分发**：鸿蒙手机的普通用户只能从华为应用市场装 App，从外面拿到的包要手机开着开发者模式、并且是给这部手机签过名的才装得上（华为文档 bm 工具的错误码 9568401）。所以 Releases 里放的是**未签名**的 HAP（`Antumi-X.Y.Z-harmony-unsigned.hap`），用户用自己的华为开发者账号（要实名认证）签名后装到自己的手机上。最省事的是「小白调试助手」这类第三方工具（likuai2010/auto-installer，免费，不开源，要登录华为账号）：选中 HAP，它申请调试证书和 profile、签名并安装。用 DevEco Studio 或 SDK 里的 `hap-sign-tool` 手动签也可以。调试签名的包只能装在 profile 里登记过的手机上（每个 profile 最多 100 台），手机要一直开着开发者模式。调试证书和 profile 都会过期：2026-11 用 DevEco 自动签名（勾「Support HarmonyOS」）拿到的证书和 profile 都是 14 天，账号还没实名认证；有文章说实名认证后是 180 天，没核实。过期后 App 打不开，用同一个账号重签再装，配对和设置都在。
