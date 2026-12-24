@@ -9,7 +9,7 @@ import { jumpToEntry } from '../chat-jump'
 import { replyExcerpt } from '../sent-messages'
 import { focusChatInput } from '../helper-conversations'
 import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { agentDescriptor, antigravityProviderError, BACKGROUND_ASSISTANT_PREFIX, CODEX_IMAGE_GENERATION, cursorProviderError, isBrowserTool, isLocked, isPlanApproval, isPreviewTool, chatReferencesIn, parseHandoffMessage, scheduledRunIn, toolImagePath, type AgentKind, type ChatItem, type Conversation, type ConversationStage } from '@antumi/protocol'
+import { agentDescriptor, antigravityProviderError, BACKGROUND_ASSISTANT_PREFIX, CODEX_IMAGE_GENERATION, cursorProviderError, isBrowserTool, isLocked, isPlanApproval, proposalOf, isPreviewTool, chatReferencesIn, parseHandoffMessage, scheduledRunIn, toolImagePath, type AgentKind, type ChatItem, type Conversation, type ConversationStage } from '@antumi/protocol'
 import { ChatBrowserTabs, firstBrowserCall, shouldOpenBrowser, useWatchBrowserTabs } from '../browser-state'
 import { ChatBrowserCard, ChatBrowserRun, ChatShotCard } from './ChatBrowserCard'
 import { chatBlocks, chatPageCursor, olderChatParams, disclosuresOfTools, finalReplies, foldHolding, itemKey, pathShortener, prependChatPage, previousTodos, saidText, stageAgents, thoughtDurations, timeline, useChat, type ChatBlock, type TimelineEntry, type TurnAgent, type TurnFile } from '../chat-state'
@@ -54,6 +54,7 @@ import { copyTextForItem } from '../message-copy'
 import { ChatRunScope } from './ChatCodeRun'
 import { ChatPlanLine } from './ChatPlan'
 import { ChatRequestLine, type RequestItem } from './ChatRequestCards'
+import { ProposalLine } from './ProposalCard'
 import { ChatSubagents } from './ChatSubagents'
 import { ChatTodosLine, TodoHistory } from './ChatTodos'
 import { ChatUsageLimitEntry } from './ChatUsageLimit'
@@ -613,8 +614,10 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
       return item.images?.length || toolImagePath(item) || item.name === CODEX_IMAGE_GENERATION ? <ChatShotCard item={item} /> : <ChatToolCard item={item} />
     case 'approval':
       return isPlanApproval(item) ? <ChatPlanLine item={item} /> : <ChatRequestLine item={item} tool={item.toolItemId ? tools.get(item.toolItemId) : undefined} />
-    case 'question':
-      return <ChatRequestLine item={item} />
+    case 'question': {
+      const proposal = proposalOf(item)
+      return proposal ? <ProposalLine item={item} proposal={proposal} /> : <ChatRequestLine item={item} />
+    }
     case 'turn': {
       const summary = turnSummary(item)
       return (

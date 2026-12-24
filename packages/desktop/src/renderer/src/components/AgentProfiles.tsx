@@ -6,7 +6,7 @@ import { selectSquad, useWindow } from '../window-store'
 import { rememberConfigurationHost } from '../front-host'
 import { askConfirm } from '../confirm-dialog'
 import { agentProfileCopySeed } from '../configuration-copy'
-import { PROFILE_DRAFTED_KEY, PROFILE_IMPORT_DRAFT_KEY, profileCopyDraftKey, saveProfileDraft } from '../agent-profile-drafts'
+import { PROFILE_DRAFTED_KEY, PROFILE_IMPORT_DRAFT_KEY, profileCopyDraftKey, profileProposalDraftKey, saveProfileDraft } from '../agent-profile-drafts'
 import { agentProfileDraftSeed } from '../agent-profile-drafting'
 import { downloadAgentProfileMarkdown, type AgentProfileMarkdownWarning } from '../agent-profile-markdown'
 import { useInstalledAgents } from '../installed-agents'
@@ -32,6 +32,7 @@ import { useChannels } from '../channels'
 import { agentMode, channelOpenings, channelPlatform, coordinates, forChannels, allowsChannels } from '@antumi/protocol'
 import { useHostPreferences } from '../host-preferences'
 import { newAgentConversation, pinAgent } from '../pinned-agents'
+import type { ProposalRef } from '../proposals'
 import { openAgentHome, useAgentHomeSupported } from '../agent-home'
 import { AgentProfileEditor, type ProfileEditorSection } from './AgentProfileEditor'
 import { ListSearch } from './ListSearch'
@@ -49,9 +50,10 @@ import { createPerHostStore } from '../per-host-store'
 // groupFilter: the group the list shows, kept while the user goes to other tabs and back.
 // newGroupId: the group a profile being created goes in: the one shown, or the copied one's.
 // describing: what the user wrote to have a new agent drafted, kept while they change the starting
-// point. drafted: the words the form's draft came from.
+// point. drafted: the words the form's draft came from. proposal: what an agent proposed that fills the
+// form open under that key, and no other.
 type ImportedOrigin = { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] }
-const useProfileEditor = createPerHostStore<{ editorKey: string; view: 'list' | 'editor'; templatesOpen: boolean; importOpen: boolean; profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom: string | null; imported: ImportedOrigin | null; drafted: string | null; describing: string; section?: ProfileEditorSection; groupFilter: GroupFilter; newGroupId: string | null }>(() => ({ editorKey: crypto.randomUUID(), view: 'list', templatesOpen: false, importOpen: false, profile: null, seed: null, template: null, copyFrom: null, imported: null, drafted: null, describing: '', groupFilter: ALL_GROUPS, newGroupId: null }))
+const useProfileEditor = createPerHostStore<{ editorKey: string; view: 'list' | 'editor'; templatesOpen: boolean; importOpen: boolean; profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom: string | null; imported: ImportedOrigin | null; drafted: string | null; describing: string; proposal: (ProposalRef & { editorKey: string }) | null; section?: ProfileEditorSection; groupFilter: GroupFilter; newGroupId: string | null }>(() => ({ editorKey: crypto.randomUUID(), view: 'list', templatesOpen: false, importOpen: false, profile: null, seed: null, template: null, copyFrom: null, imported: null, drafted: null, describing: '', proposal: null, groupFilter: ALL_GROUPS, newGroupId: null }))
 export function openAgentProfile(host: HostKey, id: string, section?: ProfileEditorSection): void {
   const profile = coreOf(host).getState().agentProfiles[id]
   if (!profile) return
@@ -60,11 +62,13 @@ export function openAgentProfile(host: HostKey, id: string, section?: ProfileEdi
   rememberConfigurationHost(host)
   useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile, seed: null, template: null, copyFrom: null, imported: null, drafted: null, section })
 }
-export function editAgentProfile(host: HostKey, seed: AgentProfileFields): void {
+export function editAgentProfile(host: HostKey, seed: AgentProfileFields, proposal: ProposalRef | null = null): void {
+  const editorKey = crypto.randomUUID()
+  if (proposal) saveProfileDraft(host, profileProposalDraftKey(proposal.requestId), null)
   selectSquad(null)
   useWindow.setState({ agentProfilesTab: 'profiles' })
   rememberConfigurationHost(host)
-  useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed, template: null, copyFrom: null, imported: null, drafted: null, section: undefined, newGroupId: null })
+  useProfileEditor.of(host).setState({ editorKey, proposal: proposal && { ...proposal, editorKey }, view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed, template: null, copyFrom: null, imported: null, drafted: null, section: undefined, newGroupId: null })
 }
 // As the page's own 新建智能体, from elsewhere: the agents page, with its templates to start from.
 export function createAgentProfile(host: HostKey): void {
@@ -141,7 +145,8 @@ function ProfilesView() {
   const canDeleteActive = useCore((state) => state.rpc?.features.includes('agent-profile-active-deletion') ?? false)
   const [tab, setTab] = useState<'active' | 'archived'>('active')
   const tabsId = useId()
-  const { view, templatesOpen, importOpen, profile, seed, template, editorKey, copyFrom, imported, drafted, describing, section, groupFilter, newGroupId } = useProfileEditor()
+  const { view, templatesOpen, importOpen, profile, seed, template, editorKey, copyFrom, imported, drafted, describing, proposal: filling, section, groupFilter, newGroupId } = useProfileEditor()
+  const proposal = filling?.editorKey === editorKey ? filling : null
   const defaultProviders = useHostPreferences((state) => state.defaultProviders)
   const editing = view === 'editor'
   const all = Object.values(profiles).sort((a, b) => b.updatedAt - a.updatedAt)
@@ -206,6 +211,7 @@ function ProfilesView() {
     }
     if (imported) saveProfileDraft(host, PROFILE_IMPORT_DRAFT_KEY, null)
     if (drafted) saveProfileDraft(host, PROFILE_DRAFTED_KEY, null)
+    if (proposal) saveProfileDraft(host, profileProposalDraftKey(proposal.requestId), null)
     useProfileEditor.of(host).setState({ view: 'list', templatesOpen: false, importOpen: false, copyFrom: null, imported: null, drafted: null })
   }
   // Back to the starting points, with what was written to draft from still in its box.
@@ -300,9 +306,9 @@ function ProfilesView() {
     {/* A saved agent's header is its own, drawn by the editor from what its form holds now. */}
     {!(editing && profile) && <AgentsPageHeader title={t(editing ? 'AgentProfiles.create' : 'AgentProfiles.roles')} hosted={editing ? 'named' : 'choose'}
       description={editing ? t('AgentProfiles.createSubtitle') : undefined}
-      back={!editing ? undefined : copyFrom ? { label: t('AgentProfiles.back'), onClick: leave } : { label: t('AgentProfiles.restart'), labelled: true, onClick: restart }}
+      back={!editing ? undefined : copyFrom || proposal ? { label: t('AgentProfiles.back'), onClick: leave } : { label: t('AgentProfiles.restart'), labelled: true, onClick: restart }}
       actions={view === 'list' && <div className="agent-profiles-actions"><button type="button" className="button" onClick={openImport}><DocumentIcon />{t('AgentMarkdown.importButton')}</button><button type="button" className="button primary" data-tour-target="new-agent" onClick={create}><PlusIcon />{t('AgentProfiles.create')}</button></div>} />}
-    {editing ? <AgentProfileEditor key={editorKey} profile={profile} seed={seed} template={template} copyFrom={copyFrom} imported={imported} drafted={drafted} groupId={newGroupId} draftKey={imported ? PROFILE_IMPORT_DRAFT_KEY : drafted ? PROFILE_DRAFTED_KEY : undefined} initialSection={section} onCancel={leave} onSaved={showSaved} /> : <section className="agent-profiles-section" aria-label={t('AgentProfiles.roles')}>
+    {editing ? <AgentProfileEditor key={editorKey} profile={profile} seed={seed} template={template} copyFrom={copyFrom} imported={imported} drafted={drafted} groupId={newGroupId} draftKey={imported ? PROFILE_IMPORT_DRAFT_KEY : drafted ? PROFILE_DRAFTED_KEY : proposal ? profileProposalDraftKey(proposal.requestId) : undefined} proposal={proposal} initialSection={section} onCancel={leave} onSaved={showSaved} /> : <section className="agent-profiles-section" aria-label={t('AgentProfiles.roles')}>
       <div className="squads-tabs">
         <span id={tabsId} className="visually-hidden">{t('RoutinesSection.show')}</span>
         <Segmented labelId={tabsId} value={tab} options={[{ value: 'active', label: t('Squads.inUse', { value1: all.length - archived.length }) }, { value: 'archived', label: t('Squads.archived', { value1: archived.length }) }]} onChange={setTab} />

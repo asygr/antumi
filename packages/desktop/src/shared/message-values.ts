@@ -2026,6 +2026,7 @@ export interface MessageValues {
   "antumiTools.resultCount": { count: number | string }
   "antumiTools.pullRequestStatus": NoValues
   "antumiTools.pullRequestCreate": NoValues
+  "antumiTools.propose": NoValues
   "ChatCommandSettings.emptyTitle": NoValues
   "ChatCommandSettings.emptyHint": NoValues
   "ChatCommandSettings.startFromExample": NoValues
@@ -8271,4 +8272,53 @@ export interface MessageValues {
   "ProjectWorktreeRootDialog.hint": NoValues
   "ProjectWorktreeRootDialog.followGlobal": NoValues
   "ProjectWorktreeRootDialog.current": { path: unknown }
+  "ProposalCard.agent": NoValues
+  "ProposalCard.routine": NoValues
+  "ProposalCard.tab": { name: unknown }
+  "ProposalCard.when": NoValues
+  "ProposalCard.startsPaused": { when: unknown }
+  "ProposalCard.runner": NoValues
+  "ProposalCard.agentGone": NoValues
+  "ProposalCard.unattended": NoValues
+  "ProposalCard.allowed": NoValues
+  "ProposalCard.careful": NoValues
+  "ProposalCard.waits": { mode: unknown }
+  "ProposalCard.reads": { mode: unknown }
+  "ProposalCard.projects": NoValues
+  "ProposalCard.noProjects": NoValues
+  "ProposalCard.homeProjects": NoValues
+  "ProposalCard.conversation": NoValues
+  "ProposalCard.reuse": NoValues
+  "ProposalCard.home": NoValues
+  "ProposalCard.noted": NoValues
+  "ProposalCard.handoff": NoValues
+  "ProposalCard.handoffStarts": { name: unknown }
+  "ProposalCard.handoffKept": { name: unknown }
+  "ProposalCard.handoffNote": NoValues
+  "ProposalCard.images": NoValues
+  "ProposalCard.purpose": NoValues
+  "ProposalCard.engine": NoValues
+  "ProposalCard.files": NoValues
+  "ProposalCard.develops": NoValues
+  "ProposalCard.readOnly": NoValues
+  "ProposalCard.skills": NoValues
+  "ProposalCard.callable": NoValues
+  "ProposalCard.none": NoValues
+  "ProposalCard.rules": NoValues
+  "ProposalCard.rulesOff": NoValues
+  "ProposalCard.prompt": NoValues
+  "ProposalCard.instructions": NoValues
+  "ProposalCard.empty": NoValues
+  "ProposalCard.characters": { count: number }
+  "ProposalCard.decline": NoValues
+  "ProposalCard.edit": NoValues
+  "ProposalCard.create": NoValues
+  "ProposalCard.waiting": { name: unknown }
+  "ProposalCard.created": { name: unknown }
+  "ProposalCard.open": NoValues
+  "ProposalCard.declined": { name: unknown }
+  "ProposalCard.failed": { name: unknown; reason: unknown }
+  "ProposalCard.said": { name: unknown; text: unknown }
+  "ProposalCard.replaced": { name: unknown }
+  "ProposalCard.closed": { name: unknown }
 }

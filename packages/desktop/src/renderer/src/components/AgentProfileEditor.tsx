@@ -6,6 +6,7 @@ import { agentProfileTemplateModel, startingAgent, type AgentProfileTemplate } f
 import { draftAskers, draftedText, redrafted, redraftOverwrites, requestAgentProfileDraft, type DraftFailure } from '../agent-profile-drafting'
 import { dispatchesToNobody, helpSummary, restSummary, runtimeSummary, withCapability } from '../agent-profile-form'
 import { newAgentConversation } from '../pinned-agents'
+import { acceptProposal, type ProposalRef } from '../proposals'
 import { composerDraft, newConversationSlot } from '../composer-drafts'
 import { insertIntoComposer } from '../composer-insertions'
 import { useReadsByInstruction, useAgentAvatarSupported, useAgentCoordinatorSupported, useAgentMemorySupported, useAgentPermissionsSupported, useCodingRulesEnabled, useCore, useProfileDelegationModeSupported, useHostKey, usePerform } from '../core-store'
@@ -121,8 +122,9 @@ function ListRow({ label, hint, value, warn, open = false, children }: { label: 
 
 // initialSection: the one to open on, for whatever leads here about one of them. groupId: the group
 // a new profile goes in; the form has no group field, and saving an existing profile keeps its own.
-// drafted: the user's words a new agent's draft came from (agentProfiles.draft).
-export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, draftKey, onCancel, initialSection, groupId = null, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; onSaved: (profile: AgentProfile) => void }) {
+// drafted: the user's words a new agent's draft came from (agentProfiles.draft). proposal: the one a
+// new agent's form was filled from, which making it settles.
+export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, proposal = null, draftKey, onCancel, initialSection, groupId = null, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; proposal?: ProposalRef | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; onSaved: (profile: AgentProfile) => void }) {
   const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
@@ -235,7 +237,10 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     setBusy(true)
     setTrying(tryIt)
     setError(null)
-    const saved = await perform((rpc) => rpc.call('agentProfiles.save', { ...parsed.data, ...(profile ? { id: profile.id } : groupId ? { groupId } : {}), ...(!profile && faces && !parsed.data.avatar ? { avatar: newFace } : {}) }))
+    const made = { ...parsed.data, ...(!profile && faces && !parsed.data.avatar ? { avatar: newFace } : {}) }
+    const accepted = !profile && proposal ? await acceptProposal(host, proposal, { kind: 'agent', fields: made }) : null
+    const saved = !profile && proposal ? accepted?.kind === 'agent' ? accepted.profile : null
+      : await perform((rpc) => rpc.call('agentProfiles.save', { ...made, ...(profile ? { id: profile.id } : groupId ? { groupId } : {}) }))
     saving.current = false
     if (saved) {
       coreOf(host).setState((state) => ({ agentProfiles: { ...state.agentProfiles, [saved.id]: saved } }))

@@ -1,9 +1,9 @@
-import { AGENT_CALL_TOOLS, ASK_USER_TOOL, MANAGEMENT_TOOLS, PULL_REQUEST_TOOLS, SQUAD_TOOL_NAMES, TASK_CALL_TOOLS, WAKE_CANCEL_TOOL, WAKE_TOOL, WORK_LIST_TOOL, antumiToolName, savedAgentName, type AgentProfile, type ChatItem } from '@antumi/protocol'
+import { AGENT_CALL_TOOLS, ASK_USER_TOOL, PROPOSE_TOOL, MANAGEMENT_TOOLS, PULL_REQUEST_TOOLS, SQUAD_TOOL_NAMES, TASK_CALL_TOOLS, WAKE_CANCEL_TOOL, WAKE_TOOL, WORK_LIST_TOOL, antumiToolName, savedAgentName, type AgentProfile, type ChatItem } from '@antumi/protocol'
 import { t, type MessageKey } from './i18n'
 
 type ToolName = typeof MANAGEMENT_TOOLS[keyof typeof MANAGEMENT_TOOLS]
   | typeof AGENT_CALL_TOOLS[keyof typeof AGENT_CALL_TOOLS] | typeof SQUAD_TOOL_NAMES[keyof typeof SQUAD_TOOL_NAMES]
-  | typeof PULL_REQUEST_TOOLS[keyof typeof PULL_REQUEST_TOOLS] | typeof TASK_CALL_TOOLS[keyof typeof TASK_CALL_TOOLS] | typeof WORK_LIST_TOOL | typeof ASK_USER_TOOL | typeof WAKE_TOOL | typeof WAKE_CANCEL_TOOL
+  | typeof PULL_REQUEST_TOOLS[keyof typeof PULL_REQUEST_TOOLS] | typeof TASK_CALL_TOOLS[keyof typeof TASK_CALL_TOOLS] | typeof WORK_LIST_TOOL | typeof ASK_USER_TOOL | typeof PROPOSE_TOOL | typeof WAKE_TOOL | typeof WAKE_CANCEL_TOOL
 type Definition = { label: MessageKey; icon: 'agent' | 'list' | 'edit' | 'search'; subject: 'name' | 'title' | 'id' | 'query' | 'url' | 'text' | 'delegation' | 'member' | 'schedule' | 'summary' | 'note' | null }
 
 const definitions = {
@@ -35,6 +35,7 @@ const definitions = {
   [AGENT_CALL_TOOLS.reply]: { label: 'antumiTools.agentReply', icon: 'agent', subject: 'delegation' },
   [AGENT_CALL_TOOLS.askCaller]: { label: 'antumiTools.agentAskCaller', icon: 'agent', subject: 'text' },
   [ASK_USER_TOOL]: { label: 'antumiTools.askUser', icon: 'agent', subject: null },
+  [PROPOSE_TOOL]: { label: 'antumiTools.propose', icon: 'agent', subject: null },
   [WAKE_TOOL]: { label: 'antumiTools.wakeMe', icon: 'agent', subject: 'note' },
   [WAKE_CANCEL_TOOL]: { label: 'antumiTools.wakeCancel', icon: 'agent', subject: null },
   [TASK_CALL_TOOLS.dispatch]: { label: 'antumiTools.taskDispatch', icon: 'edit', subject: 'title' },

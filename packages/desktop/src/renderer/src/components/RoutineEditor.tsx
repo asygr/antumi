@@ -18,6 +18,7 @@ import { dismissError, showError, useWindow } from '../window-store'
 import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
 import { isShortcut, useShortcutLabel } from '../keyboard-shortcuts'
+import { acceptProposal, type ProposalRef } from '../proposals'
 import { createRoutine, AUTO_AGENT_LABEL, updateRoutine, WEEKDAY_LABEL } from '../routines'
 import { scheduleTime, UNATTENDED_LABEL } from '../schedules'
 import { AgentAvatar } from './AgentAvatar'
@@ -72,8 +73,9 @@ function scheduleFrom(kind: Kind, time: string, days: readonly number[], every: 
 // Makes a routine, or changes one: what to do, which agent in which projects, and when. Runs go
 // unattended in the mode the settings give every scheduled run. A new one may start from a
 // template, or from another routine's fields when it is copied, all to change at will. Set to another
-// host, a new one opens again there with what was `moved`.
-export function RoutineEditor({ routine, seed = null, template = null, moved = null, onMove, onClose }: { routine: Routine | null; seed?: RoutineFields | null; template?: RoutineTemplate | null; moved?: MovedRoutine | null; onMove?: (host: HostKey, moved: MovedRoutine) => void; onClose: () => void }) {
+// host, a new one opens again there with what was `moved`. One an agent proposed is made as saved here,
+// which settles the proposal.
+export function RoutineEditor({ routine, seed = null, template = null, moved = null, proposal = null, onMove, onClose }: { routine: Routine | null; seed?: RoutineFields | null; template?: RoutineTemplate | null; moved?: MovedRoutine | null; proposal?: ProposalRef | null; onMove?: (host: HostKey, moved: MovedRoutine) => void; onClose: () => void }) {
   const host = useHostKey()
   const submitKey = useShortcutLabel('submit-form')
   useOccludesBrowser()
@@ -263,7 +265,9 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
         ...(agent !== 'auto' && chosenEffort ? { effort: chosenEffort } : {})
       }
     }
-    const saved = routine ? await updateRoutine(host, routine.id, fields) : await createRoutine(host, fields)
+    const saved = routine ? await updateRoutine(host, routine.id, fields)
+      : proposal ? await acceptProposal(host, proposal, { kind: 'routine', fields: { ...fields, ...(seed?.enabled === false ? { enabled: false } : {}) } })
+        : await createRoutine(host, fields)
     submitting.current = false
     setBusy(false)
     if (!saved) return

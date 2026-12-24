@@ -8434,6 +8434,22 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-ask-context { margin: 0; max-height: 120px; overflow-y: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-ask-hint { margin-left: 8px; font-size: 12px; font-weight: 400; }
 
+/* What an agent proposes the user make: its facts as named rows, then the text it would be told. */
+.chat-proposal { gap: 10px; }
+.chat-proposal-head { display: flex; align-items: center; gap: 8px; }
+.chat-proposal-head > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--text-muted); }
+.chat-proposal-head > .chat-ask-chip { flex-shrink: 0; }
+.chat-proposal-facts { display: grid; gap: 4px; margin: 0; font-size: 12px; }
+.chat-proposal-facts > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 8px; }
+.chat-proposal-facts dt { color: var(--text-muted); }
+.chat-proposal-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-proposal-path { display: block; }
+.chat-proposal-text > summary { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; list-style: none; }
+.chat-proposal-text > summary svg { width: 12px; height: 12px; }
+.chat-proposal-text[open] > summary svg { transform: rotate(90deg); }
+.chat-proposal-text > pre { margin: 6px 0 0; padding: 8px 10px; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-proposal-reason { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+
 .chat-ask-options {
   display: flex;
   flex-direction: column;
