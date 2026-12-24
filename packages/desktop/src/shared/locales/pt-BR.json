@@ -1072,6 +1072,7 @@
     "silenceHint": "Sem novas saídas desde {time}. O agente pode ainda estar pensando ou aguardando a resposta de um serviço.",
     "workingHint": "Trabalhando de forma independente. Os resultados retornam automaticamente.",
     "noResult": "Esta delegação não retornou nenhum resultado.",
+    "followUp": "Pedido adicional {count}",
     "details": "Detalhes",
     "handleRequest": "Abra sua conversa",
     "dispatchHint": "Atribuir trabalho a um agente. Seu resultado retorna para esta conversa automaticamente.",

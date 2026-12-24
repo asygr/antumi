@@ -1033,6 +1033,7 @@ export interface MessageValues {
   "AgentProfiles.silenceHint": { time: unknown }
   "AgentProfiles.workingHint": NoValues
   "AgentProfiles.noResult": NoValues
+  "AgentProfiles.followUp": { count: unknown }
   "AgentProfiles.details": NoValues
   "AgentProfiles.handleRequest": NoValues
   "AgentProfiles.dispatchHint": NoValues

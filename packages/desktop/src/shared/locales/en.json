@@ -1072,6 +1072,7 @@
     "silenceHint": "No new output since {time}. The agent may still be thinking or waiting for a service to respond.",
     "workingHint": "Working independently. Results return automatically.",
     "noResult": "This delegation returned no result.",
+    "followUp": "Follow-up {count}",
     "details": "Details",
     "handleRequest": "Open its conversation",
     "dispatchHint": "Assign work to an agent. Its result returns to this conversation automatically.",

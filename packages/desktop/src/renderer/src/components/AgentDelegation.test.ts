@@ -170,6 +170,21 @@ describe('delegation surfaces', () => {
     expect(renderCard({ state: 'failed', error: 'Agent exited unexpectedly' })).toContain('Agent exited unexpectedly')
   })
 
+  it('says a done delegation goes on with a follow-up, on the card and in the record', () => {
+    const followUps = [{ text: '补上测试', at: 40, attempt: 1 }, { text: '按评审意见改', at: 60, attempt: 2 }]
+    const html = renderCard({ state: 'running', attempt: 2, followUps })
+    expect(html).toContain('执行中')
+    expect(html).toContain('后续要求 2</span> 按评审意见改')
+    expect(html).not.toContain('补上测试')
+    expect(html).not.toContain('第 3 次')
+    expect(renderCard({ state: 'running', attempt: 3, followUps })).toContain('第 2 次')
+    vi.mocked(useAgentCalls).mockReturnValue({ calls: [{ ...call, attempt: 2, followUps }], error: null })
+    showAgentCalls('conversation', call.id)
+    const record = renderToStaticMarkup(createElement(AgentCalls, { conversation: parent }))
+    expect(record).toContain('后续要求 1</span><span>补上测试')
+    expect(record).toContain('后续要求 2</span><span>按评审意见改')
+  })
+
   it('opens the inspector on the very call a card names, and marks that card', () => {
     showAgentCalls('conversation', call.id)
     expect(useWindow.getState()).toMatchObject({ conversationInspectorOpen: true, conversationInspectorTab: 'delegation', agentCallFocus: call.id })

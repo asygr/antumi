@@ -1072,6 +1072,7 @@
     "silenceHint": "自 {time} 起没有新的输出，可能仍在思考或等服务响应。",
     "workingHint": "独立执行中，完成后自动带回结果。",
     "noResult": "本次委派未返回结果。",
+    "followUp": "后续要求 {count}",
     "details": "详情",
     "handleRequest": "打开子会话",
     "dispatchHint": "将子任务交给一个智能体，完成后结果会自动送回当前会话。",
