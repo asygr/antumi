@@ -207,8 +207,9 @@ export class AgentMemoryService {
     this.requireRoom(this.store.list(memory.profileId), memory.project, memory.text.length, replaced?.id)
     const accepted = this.store.transact(() => {
       if (replaced) this.store.remove(replaced.id)
-      const entry = this.store.update(id, { status: 'active', replaces: null })
-      this.log(memory.profileId, { kind: 'accept', origin: memory.origin, source: memory.source, changes: [came(entry), ...(replaced ? went(replaced) : [])] })
+      // Its own agent may have been told it went, when an undo had it wait again.
+      const entry = this.store.update(id, { status: 'active', replaces: null }, this.store.restored(memory.profileId).has(id))
+      this.log(memory.profileId, { kind: 'accept', origin: memory.origin, source: memory.source, changes: [{ ...came(entry), waited: true }, ...(replaced ? went(replaced) : [])] })
       return entry
     })
     this.announce(memory.profileId)
@@ -238,6 +239,13 @@ export class AgentMemoryService {
     return this.store.history(profileId, limit)
   }
 
+  // For good: nothing done before can be undone after. The entries stay as they are.
+  clearHistory(profileId: string): void {
+    this.profile(profileId)
+    this.store.clearHistory(profileId)
+    this.announce(profileId)
+  }
+
   // Takes back one action, whichever, as far as nothing changed its entries since (planMemoryUndo).
   // What it puts back it takes from entries once kept here, which were cleaned as they came in. The
   // epoch stays where a clear moved it, so a run from before the clear still waits; clearing again
@@ -250,12 +258,21 @@ export class AgentMemoryService {
     const plan = planMemoryUndo(record, this.store.list(profileId))
     if (plan.kind === 'undone') throw new Rejection('memory-undone', '这一步已经撤回过了')
     if (plan.kind === 'full') throw new Rejection('memory-full', `撤回后${plan.project === null ? '处处适用的记忆' : '这个项目的记忆'}会有 ${plan.needed} 字，超过上限 ${plan.capacity} 字，什么都没有改。先删掉或合并几条，再撤回`)
+    if (plan.kind === 'pending-full') throw new Rejection(plan.review ? 'memory-review-full' : 'memory-pending-full', `撤回后这条要重新等用户确认，但${plan.review ? '自动整理的提议' : '待确认的记忆'}已满 ${plan.limit} 条，什么都没有改。先处理几条，再撤回`)
     if (!plan.steps.length) return { record: null, skipped: plan.skipped }
     const undone = this.store.transact(() => {
-      const changes = plan.steps.map(({ before, after }): MemoryChange => {
+      // The id an entry came back under, where another had taken its own.
+      const ids = new Map<string, string>()
+      const changes = plan.steps.map(({ before, after, waited, replaces }): MemoryChange => {
+        if (waited) {
+          const { origin, source, quote = null, id: own } = after ?? before ?? {}
+          if (own !== undefined) this.store.update(own, { origin, source, quote, status: after ? 'active' : 'pending', replaces: replaces === undefined ? null : ids.get(replaces) ?? replaces }, true)
+          return { before, after, waited }
+        }
         if (before && !after) this.store.remove(before.id)
         const { id: _, createdAt: __, ...words } = after ?? {}
         const entry = !after ? null : before ? this.store.update(before.id, { quote: null, ...words }, true) : this.store.restore(profileId, after)
+        if (entry && after) ids.set(after.id, entry.id)
         return { before, after: entry && memorySnapshot(entry) }
       })
       if (record.cleared < 0) this.store.advanceEpoch(profileId)

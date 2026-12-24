@@ -86,6 +86,7 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
   const now = useNow(60_000)
   const keepsHistory = useAgentMemoryHistorySupported()
   const [view, setView] = useState<'entries' | 'history'>('entries')
+  const [pastKept, setPastKept] = useState(false)
   const past = keepsHistory && view === 'history'
   const section = useRef<HTMLElement>(null)
   // The entry being rewritten, or 'new' for the one being added.
@@ -139,6 +140,10 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
     changeAgentMemories(host, profile.id, (current) => ({ ...current, memories: [] }))
     settle(null)
     focus('[data-memory-add]')
+  })
+  const clearHistory = () => act('history', async () => {
+    if (!await askConfirm({ message: t('AgentMemories.clearHistoryConfirm', { name: profile.name }), confirm: t('AgentMemories.clearHistory'), danger: true })) return
+    await perform((rpc) => rpc.call('agentMemories.clearHistory', { profileId: profile.id }))
   })
   // The second click of a double click lands on the entry that moved up under the pointer: it
   // does nothing to it, and leaves the keyboard on that entry's words rather than on its button.
@@ -194,12 +199,13 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
           <span id={viewId} className="visually-hidden">{t('AgentMemories.view')}</span>
           <Segmented labelId={viewId} value={view} options={[{ value: 'entries', label: t('AgentMemories.entries') }, { value: 'history', label: t('AgentMemories.history') }]} onChange={setView} />
         </>}
+        {past && pastKept && <div><button type="button" className="button ghost" disabled={busy !== null} onClick={() => void clearHistory()}>{t('AgentMemories.clearHistory')}</button></div>}
         {!past && <div>
           <button type="button" className="button" data-memory-add="" disabled={writing === 'new'} onClick={() => write('new')}><PlusIcon />{t('AgentMemories.add')}</button>
           {memories.length > 0 && <button type="button" className="button ghost" disabled={busy !== null} onClick={() => void clear()}>{t('AgentMemories.clear')}</button>}
         </div>}
       </div>
-      {past && <AgentMemoryHistory profileId={profile.id} projectName={projectName} />}
+      {past && <AgentMemoryHistory profileId={profile.id} projectName={projectName} onKept={setPastKept} />}
       {/* Kept while the history shows, for the words typed in a form open here. */}
       <div className="agent-memories-entries" hidden={past}>
         {writing === 'new' && <MemoryForm profileId={profile.id} memory={null} scopes={memoryScopes(memories)} projectName={projectName} held={held} onDraft={(draft) => { unsaved.current = draft }} onClose={() => close('new')} />}

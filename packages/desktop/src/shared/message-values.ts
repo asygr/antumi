@@ -7126,6 +7126,11 @@ export interface MessageValues {
   "AgentMemories.undoSkip.duplicate": NoValues
   "AgentMemories.reviewHeld": { count: unknown }
   "AgentMemories.clearConfirmUndoable": { name: unknown; count: number | string }
+  "AgentMemories.waitsAgain": NoValues
+  "AgentMemories.undoPendingFull": { count: unknown }
+  "AgentMemories.undoReviewFull": { count: unknown }
+  "AgentMemories.clearHistory": NoValues
+  "AgentMemories.clearHistoryConfirm": { name: unknown }
   "memoryTools.save": NoValues
   "memoryTools.saved": NoValues
   "memoryTools.notSaved": NoValues

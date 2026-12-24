@@ -7782,7 +7782,12 @@
     "undoSkip.present": "a entrada já voltou",
     "undoSkip.duplicate": "o mesmo texto já existe",
     "reviewHeld": "{count} propostas aguardam. A revisão automática continua quando você tratar algumas.",
-    "clearConfirmUndoable": "Limpar toda a memória de {name}? {count} {count, plural, one {entrada será excluída} other {entradas serão excluídas}}. As que estão em uso podem voltar pelo Histórico; as que aguardam revisão, não."
+    "clearConfirmUndoable": "Limpar toda a memória de {name}? {count} {count, plural, one {entrada será excluída} other {entradas serão excluídas}}. As que estão em uso podem voltar pelo Histórico; as que aguardam revisão, não.",
+    "waitsAgain": "Aguardando revisão de novo",
+    "undoPendingFull": "Já há {count} entradas aguardando revisão; esta não pode voltar e nada mudou. Trate algumas primeiro.",
+    "undoReviewFull": "Já há {count} propostas da revisão automática aguardando; esta não pode voltar e nada mudou. Trate algumas primeiro.",
+    "clearHistory": "Limpar histórico",
+    "clearHistoryConfirm": "Limpar o histórico da memória de {name}? Essas alterações não poderão mais ser desfeitas. A memória em si não muda."
   },
   "memoryTools": {
     "save": "Salvar na memória",

@@ -7782,7 +7782,12 @@
     "undoSkip.present": "这条已经放回来了",
     "undoSkip.duplicate": "同样的话已经有了",
     "reviewHeld": "自动整理的提议已满 {count} 条，处理后才会继续整理。",
-    "clearConfirmUndoable": "清空「{name}」的全部记忆？{count} 条都会删除。生效的可以在「历史」里撤回，待确认的不能。"
+    "clearConfirmUndoable": "清空「{name}」的全部记忆？{count} 条都会删除。生效的可以在「历史」里撤回，待确认的不能。",
+    "waitsAgain": "退回待确认",
+    "undoPendingFull": "待确认已满 {count} 条，这条退不回去，什么都没有改。先处理几条，再撤回。",
+    "undoReviewFull": "自动整理的提议已满 {count} 条，这条退不回去，什么都没有改。先处理几条，再撤回。",
+    "clearHistory": "清除历史",
+    "clearHistoryConfirm": "清除「{name}」的记忆历史？清掉后这些改动不能再撤回，记忆本身不受影响。"
   },
   "memoryTools": {
     "save": "存入记忆",

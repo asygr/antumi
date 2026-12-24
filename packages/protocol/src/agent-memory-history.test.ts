@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AgentMemory, MAX_EVERYWHERE_MEMORY_CHARS } from './agent-memory'
-import { MemoryHistoryRecord, memorySnapshot, planMemoryUndo, type MemoryChange } from './agent-memory-history'
+import { AgentMemory, MAX_EVERYWHERE_MEMORY_CHARS, MAX_PENDING_MEMORIES, MAX_REVIEW_PENDING } from './agent-memory'
+import { MemoryHistoryRecord, memorySnapshot, planMemoryUndo, type MemoryChange, type MemoryUndoStep } from './agent-memory-history'
 import { mobileMayCall } from './mobile-access'
 import { CORE_FEATURES, rpcSchemas } from './rpc'
 
@@ -10,6 +10,8 @@ const entry = (id: string, text = id, fields: Partial<AgentMemory> = {}): AgentM
 const added = (after: AgentMemory): MemoryChange => ({ before: null, after: memorySnapshot(after) })
 const removed = (before: AgentMemory): MemoryChange => ({ before: memorySnapshot(before), after: null })
 const rewritten = (before: AgentMemory, after: AgentMemory): MemoryChange => ({ before: memorySnapshot(before), after: memorySnapshot(after) })
+const accepted = (after: AgentMemory): MemoryChange => ({ ...added(after), waited: true })
+const waiting = (before: AgentMemory): MemoryChange => ({ ...removed(before), waited: true })
 const record = (...changes: MemoryChange[]) => ({ changes, undoneAt: null })
 
 describe('undoing what was done to an agent\'s memory', () => {
@@ -19,7 +21,14 @@ describe('undoing what was done to an agent\'s memory', () => {
   const long = (id: string) => entry(id, id.repeat(400))
   const full = ['1', '2', '3', '4', '5'].map(long)
 
-  const cases: { name: string; changes: MemoryChange[]; now: AgentMemory[]; steps: MemoryChange[]; skipped?: string[] }[] = [
+  const cases: { name: string; changes: MemoryChange[]; now: AgentMemory[]; steps: MemoryUndoStep[]; skipped?: string[] }[] = [
+    { name: 'an accepted entry waits again', changes: [accepted(a)], now: [a, other], steps: [waiting(a)] },
+    { name: 'it waits to replace what it had replaced, which comes back', changes: [accepted(other), removed(a)], now: [other], steps: [added(a), { ...waiting(other), replaces: 'a' }] },
+    { name: 'it names nothing where that entry cannot come back', changes: [accepted(other), removed(a)], now: [other, entry('x', a.text)], steps: [waiting(other)], skipped: ['duplicate'] },
+    { name: 'an accepted entry rewritten since stays in use', changes: [accepted(a)], now: [b], steps: [], skipped: ['changed'] },
+    { name: 'an entry had to wait again comes back into use', changes: [added(a), waiting(other)], now: [a, { ...other, status: 'pending' }], steps: [removed(a), accepted(other)] },
+    { name: 'one the user deleted while it waited does not', changes: [waiting(a)], now: [], steps: [], skipped: ['gone'] },
+    { name: 'nor one accepted already', changes: [waiting(a)], now: [a], steps: [], skipped: ['present'] },
     { name: 'an added entry goes', changes: [added(a)], now: [a, other], steps: [removed(a)] },
     { name: 'an added entry whose words changed since stays', changes: [added(a)], now: [b], steps: [], skipped: ['changed'] },
     { name: 'an added entry moved to another scope since stays', changes: [added(a)], now: [entry('a', a.text, { project: '/p' })], steps: [], skipped: ['changed'] },
@@ -60,6 +69,19 @@ describe('undoing what was done to an agent\'s memory', () => {
     expect(planMemoryUndo(record(rewritten(first, entry('1', '短'))), [...rest, entry('1', '短'), entry('s', '短短')]).kind).toBe('full')
   })
 
+  it('refuses whole where an accepted entry has no room to wait, or what it replaced none to come back', () => {
+    const waits = (count: number, origin: AgentMemory['origin']) => Array.from({ length: count }, (_, index) => entry(`w${index}`, `w${index}`, { origin, status: 'pending' }))
+    const undo = (now: AgentMemory[], after = other) => planMemoryUndo(record(accepted(after), removed(a)), [after, ...now])
+    expect(undo(waits(MAX_PENDING_MEMORIES, 'agent'))).toEqual({ kind: 'pending-full', review: false, limit: MAX_PENDING_MEMORIES })
+    expect(undo(waits(MAX_PENDING_MEMORIES - 1, 'agent')).kind).toBe('plan')
+    const proposal = entry('r', '提议', { origin: 'review' })
+    expect(undo(waits(MAX_REVIEW_PENDING, 'review'), proposal)).toEqual({ kind: 'pending-full', review: true, limit: MAX_REVIEW_PENDING })
+    // The review's own limit is no other writer's.
+    expect(undo(waits(MAX_REVIEW_PENDING, 'review')).kind).toBe('plan')
+    expect(undo(waits(MAX_REVIEW_PENDING - 1, 'review'), proposal).kind).toBe('plan')
+    expect(planMemoryUndo(record(accepted(other), removed(long('1'))), [other, ...full.slice(1), entry('s', '短')]).kind).toBe('full')
+  })
+
   it('undoes a record once', () => {
     expect(planMemoryUndo({ ...record(added(a)), undoneAt: 5 }, [a])).toEqual({ kind: 'undone' })
   })
@@ -68,7 +90,7 @@ describe('undoing what was done to an agent\'s memory', () => {
 describe('the history over the wire', () => {
   it('is announced by a feature, is not for phones, and reads kinds not known here', () => {
     expect(CORE_FEATURES).toContain('agent-memory-history')
-    for (const method of ['agentMemories.history', 'agentMemories.undo'] as const) expect(mobileMayCall(method, 'operate'), method).toBe(false)
+    for (const method of ['agentMemories.history', 'agentMemories.undo', 'agentMemories.clearHistory'] as const) expect(mobileMayCall(method, 'operate'), method).toBe(false)
     expect(rpcSchemas['agentMemories.history'].params.safeParse({ profileId: PROFILE, limit: 501 }).success).toBe(false)
     expect(MemoryHistoryRecord.parse({ id: 1, profileId: PROFILE, at: 1, kind: 'later', origin: 'later', source: null, changes: [], undoes: null, undoneAt: null }))
       .toMatchObject({ kind: 'change', origin: 'agent' })

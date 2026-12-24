@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MAX_MEMORY_HISTORY, type MemoryChange, type MemoryHistoryRecord } from '@antumi/protocol'
 import { memoryHistoryDays, undoAgentMemory, useMemoryHistory } from '../agent-memories'
 import { selectConversation, useCore } from '../core-store'
@@ -14,10 +14,10 @@ const PAGE = 100
 // An action on more entries than this (a clear, its undo) shows as many and offers the rest.
 const SHOWN = 3
 
-function ChangeText({ change: { before, after }, projectName }: { change: MemoryChange; projectName: (project: string) => string }) {
+function ChangeText({ change: { before, after, waited }, projectName }: { change: MemoryChange; projectName: (project: string) => string }) {
   const project = (after ?? before)?.project ?? null
   return <p className="agent-memory-text" title={project === null ? t('AgentMemories.everywhere') : projectName(project)}>
-    <span className="agent-memory-verb">{t(!before ? 'AgentMemories.added' : after ? 'AgentMemories.rewrote' : 'AgentMemories.dropped')}</span>
+    <span className="agent-memory-verb">{t(!before ? 'AgentMemories.added' : after ? 'AgentMemories.rewrote' : waited ? 'AgentMemories.waitsAgain' : 'AgentMemories.dropped')}</span>
     {before && after ? <><del>{before.text}</del> → {after.text}</> : (after ?? before)?.text}
   </p>
 }
@@ -61,11 +61,14 @@ export function MemoryHistoryList({ records, now, projectName, busy, told, onUnd
   </section>)
 }
 
-export function AgentMemoryHistory({ profileId, projectName }: { profileId: string; projectName: (project: string) => string }) {
+// onKept: whether there is anything in it to clear.
+export function AgentMemoryHistory({ profileId, projectName, onKept }: { profileId: string; projectName: (project: string) => string; onKept: (kept: boolean) => void }) {
   const rpc = useCore((s) => s.rpc)
   const now = useNow(60_000)
   const [limit, setLimit] = useState(PAGE)
   const { records, problem, retry } = useMemoryHistory(profileId, limit)
+  const kept = records !== null && records.length > 0
+  useEffect(() => onKept(kept), [kept, onKept])
   const [busy, setBusy] = useState(false)
   const [told, setTold] = useState<{ id: number; text: string } | null>(null)
   const view = useRef<HTMLDivElement>(null)

@@ -1162,6 +1162,53 @@ describe('a saved agent\'s memory', () => {
       expect(await memories.of(id)).toMatchObject({ epoch: 2 })
     })
 
+    it('has an accepted entry wait again, with the one it replaced back in its place, and accepts it again in turn', async () => {
+      const id = asReviewer()
+      const kept = (await memories.remember(id, { text: '用 npm' })).memory
+      memories.readOutside(id)
+      const held = (await memories.remember(id, { text: '用 pnpm', replaces: kept.id })).memory
+      memories.accept(held.id)
+      waiting = []
+      const undone = memories.undo(latest().id)
+      expect(waiting).toEqual([1])
+      expect(store.get(held.id)).toMatchObject({ status: 'pending', replaces: kept.id, origin: 'agent', source: { conversationId: id } })
+      expect(store.get(kept.id)).toMatchObject({ status: 'active', text: '用 npm' })
+      const again = memories.undo(undone.record!.id)
+      expect(texts()).toEqual(['active:用 pnpm'])
+      expect(store.get(held.id)).not.toHaveProperty('replaces')
+      // However often it goes back and forth, and accepted by hand too, which its own agent is told of.
+      memories.undo(again.record!.id)
+      expect(store.get(held.id)).toMatchObject({ status: 'pending', replaces: kept.id })
+      memories.accept(held.id)
+      expect(texts()).toEqual(['active:用 pnpm'])
+      expect(memories.restored(reviewer.id).has(held.id)).toBe(true)
+    })
+
+    it('leaves an accepted entry in use where as many already wait as may', async () => {
+      const id = asReviewer()
+      memories.readOutside(id)
+      const held = (await memories.remember(id, { text: '用 pnpm' })).memory
+      memories.accept(held.id)
+      for (let index = 0; index < MAX_PENDING_MEMORIES; index++) await memories.remember(id, { text: `等着的 ${index}` })
+      const before = [texts(), past()]
+      expect(() => memories.undo(latest().id)).toThrow(expect.objectContaining({ reason: 'memory-pending-full' }))
+      expect([texts(), past()]).toEqual(before)
+    })
+
+    it('clears one agent\'s history for good, leaving its entries', async () => {
+      const other = profiles.save({ name: 'Writer', agent: 'claude', capability: 'readOnly' })
+      await memories.save(other.id, '结论先行', null)
+      await memories.save(reviewer.id, '用 pnpm', null)
+      const { id } = latest()
+      changed = []
+      memories.clearHistory(reviewer.id)
+      expect(past()).toEqual([])
+      expect(changed).toEqual([reviewer.id])
+      expect(texts()).toEqual(['active:用 pnpm'])
+      expect(memories.history(other.id)).toHaveLength(1)
+      expect(() => memories.undo(id)).toThrow(expect.objectContaining({ reason: 'memory-history-not-found' }))
+    })
+
     it('says nothing of clearing a memory with nothing in use', () => {
       memories.clear(reviewer.id)
       expect(past()).toEqual([])

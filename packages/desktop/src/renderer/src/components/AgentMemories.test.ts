@@ -237,6 +237,7 @@ describe('the history', () => {
 
   it('marks what was undone, folds an action on many entries, and says on its row why an undo fell short', () => {
     const cleared = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ before: snapshot(id, `条目 ${id}`), after: null }))
+    expect(list([record(3, { kind: 'undo', changes: [{ before: snapshot('a', '用 pnpm'), after: null, waited: true }] })])).toContain('退回待确认</span>用 pnpm')
     const [undo, clear] = rows(list([record(2, { kind: 'undo', undoes: 1 }), record(1, { kind: 'clear', changes: cleared, undoneAt: now })], { id: 2, text: '没有撤回：这条之后又改过' }))
     expect(undo).toContain('<span>撤回</span>')
     expect(undo).toMatch(/role="status">没有撤回：这条之后又改过</)

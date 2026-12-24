@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { MAX_REVIEW_PENDING, RpcError, memoryCapacity, memoryUse, type AgentCall, type AgentMemory, type ChatItem, type Conversation, type MemoryHistoryRecord, type MemoryScope, type MemoryUndoResult, type RpcConnection } from '@antumi/protocol'
+import { MAX_PENDING_MEMORIES, MAX_REVIEW_PENDING, RpcError, memoryCapacity, memoryUse, type AgentCall, type AgentMemory, type ChatItem, type Conversation, type MemoryHistoryRecord, type MemoryScope, type MemoryUndoResult, type RpcConnection } from '@antumi/protocol'
 import { changeAgentMemories, useAgentMemorySupported, useCore, watchAgentMemories, type AgentMemoryList, useHostKey } from './core-store'
 import { getLanguage, t } from './i18n'
 import { dayWithWeekday, reasonText } from './labels'
@@ -125,7 +125,10 @@ export async function undoAgentMemory(rpc: RpcConnection | null, id: number): Pr
   try {
     return { shortfall: undoShortfall(await rpc.call('agentMemories.undo', { id })) }
   } catch (error) {
-    return { shortfall: error instanceof RpcError && error.reason === 'memory-full' ? t('AgentMemories.undoFull') : memoryProblemText(error) }
+    const reason = error instanceof RpcError ? error.reason : null
+    return { shortfall: reason === 'memory-full' ? t('AgentMemories.undoFull')
+      : reason === 'memory-pending-full' ? t('AgentMemories.undoPendingFull', { count: MAX_PENDING_MEMORIES })
+      : reason === 'memory-review-full' ? t('AgentMemories.undoReviewFull', { count: MAX_REVIEW_PENDING }) : memoryProblemText(error) }
   }
 }
 

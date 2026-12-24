@@ -219,6 +219,10 @@ export class AgentMemoryStore {
     return row ? parseHistory(row) : null
   }
 
+  clearHistory(profileId: string): void {
+    this.db.prepare('DELETE FROM agent_memory_history WHERE profile_id = ?').run(profileId)
+  }
+
   markUndone(id: number): void {
     this.db.prepare('UPDATE agent_memory_history SET undone_at = ? WHERE id = ?').run(this.now(), id)
   }

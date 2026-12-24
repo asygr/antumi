@@ -7782,7 +7782,12 @@
     "undoSkip.present": "the entry is already back",
     "undoSkip.duplicate": "the same words are already there",
     "reviewHeld": "{count} proposals are waiting. Auto-review continues once you handle some.",
-    "clearConfirmUndoable": "Clear all of {name}’s memory? {count} {count, plural, one {entry} other {entries}} will be deleted. Those in use can be put back from History; those awaiting review cannot."
+    "clearConfirmUndoable": "Clear all of {name}’s memory? {count} {count, plural, one {entry} other {entries}} will be deleted. Those in use can be put back from History; those awaiting review cannot.",
+    "waitsAgain": "Awaiting review again",
+    "undoPendingFull": "{count} entries already await review, so this one cannot go back and nothing changed. Handle some first.",
+    "undoReviewFull": "{count} auto-review proposals already wait, so this one cannot go back and nothing changed. Handle some first.",
+    "clearHistory": "Clear history",
+    "clearHistoryConfirm": "Clear {name}’s memory history? These changes can no longer be undone. The memory itself stays as it is."
   },
   "memoryTools": {
     "save": "Save to memory",

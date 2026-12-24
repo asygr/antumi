@@ -583,8 +583,11 @@ export const rpcMethods = {
   'agentMemories.pending': { params: z.object({}), result: z.object({ counts: z.record(z.string(), z.number().int().positive()) }) },
   // What was done to its entries in use, newest first (limit: 100 unless given), and one of those
   // records undone, by its id: refused whole where what it puts back does not fit (memory-full) or
-  // it was undone before (memory-undone). Needs agent-memory-history.
+  // it was undone before (memory-undone), or where an accepted entry could not wait again for as
+  // many already waiting (memory-pending-full, memory-review-full). clearHistory drops every record
+  // for good and leaves the entries. Needs agent-memory-history.
   'agentMemories.history': { params: z.object({ profileId: z.string().uuid(), limit: z.number().int().min(1).max(MAX_MEMORY_HISTORY).optional() }), result: z.object({ records: z.array(MemoryHistoryRecord) }) },
+  'agentMemories.clearHistory': { params: z.object({ profileId: z.string().uuid() }), result: Ok },
   'agentMemories.undo': { params: z.object({ id: z.number().int().positive() }), result: MemoryUndoResult },
   // The same memory as an agent writes it, through Antumi's MCP server acting for a conversation:
   // core works out whose memory that is, where the entry applies and whether it waits for the user.

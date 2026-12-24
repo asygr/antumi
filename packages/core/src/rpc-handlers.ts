@@ -771,6 +771,7 @@ export function createRpcHandlers(
     'agentMemories.configure': ({ profileId, ...settings }) => { memoryService().configure(profileId, settings); return OK },
     'agentMemories.pending': () => ({ counts: memoryService().pendingCounts() }),
     'agentMemories.history': ({ profileId, limit }) => ({ records: memoryService().history(profileId, limit) }),
+    'agentMemories.clearHistory': ({ profileId }) => { memoryService().clearHistory(profileId); return OK },
     'agentMemories.undo': ({ id }) => memoryService().undo(id),
     'agentMemories.scope': ({ conversationId }) => memoryService().of(conversationId),
     'agentMemories.remember': ({ conversationId, ...input }) => memoryService().remember(conversationId, input),

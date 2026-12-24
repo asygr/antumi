@@ -300,9 +300,11 @@ describe('undoing from the history', () => {
 
   it('says why core refused', async () => {
     const { rpc, refuse } = connection()
-    const asked = [undoAgentMemory(rpc, 1), undoAgentMemory(rpc, 1)]
+    const asked = [undoAgentMemory(rpc, 1), undoAgentMemory(rpc, 1), undoAgentMemory(rpc, 1), undoAgentMemory(rpc, 1)]
     refuse(0, 'memory-full', '写给 Agent 的原因')
     refuse(1, 'memory-undone', '写给 Agent 的原因')
-    expect((await Promise.all(asked)).map(({ shortfall }) => shortfall)).toEqual(['撤回后会超出这个范围的上限，什么都没有改。先删掉或合并几条，再撤回。', '这一步已经撤回过了。'])
+    refuse(2, 'memory-pending-full', '写给 Agent 的原因')
+    refuse(3, 'memory-review-full', '写给 Agent 的原因')
+    expect((await Promise.all(asked)).map(({ shortfall }) => shortfall)).toEqual(['撤回后会超出这个范围的上限，什么都没有改。先删掉或合并几条，再撤回。', '这一步已经撤回过了。', '待确认已满 20 条，这条退不回去，什么都没有改。先处理几条，再撤回。', '自动整理的提议已满 5 条，这条退不回去，什么都没有改。先处理几条，再撤回。'])
   })
 })

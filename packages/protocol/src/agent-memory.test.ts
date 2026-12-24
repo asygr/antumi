@@ -79,7 +79,7 @@ describe('an agent\'s memory', () => {
 })
 
 describe('agentMemories.*', () => {
-  const methods = ['list', 'save', 'remove', 'accept', 'clear', 'configure', 'scope', 'remember', 'forget', 'note', 'readHistory', 'history', 'undo', 'pending'].map((name) => `agentMemories.${name}`)
+  const methods = ['list', 'save', 'remove', 'accept', 'clear', 'configure', 'scope', 'remember', 'forget', 'note', 'readHistory', 'history', 'undo', 'clearHistory', 'pending'].map((name) => `agentMemories.${name}`)
 
   it('is a feature of its own, kept off phones', () => {
     expect(CORE_FEATURES).toContain('agent-memory')
