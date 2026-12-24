@@ -8,14 +8,18 @@ import {
   latestOccurrenceAtOrBefore,
   nextOccurrence,
   pausesForFailures,
+  pausesForPrecheck,
+  precheckFolder,
   rankAgents,
   ROUTINE_PAUSED_BY_FAILURES,
+  ROUTINE_PAUSED_BY_PRECHECK,
   handedOnResult,
   routineRunVerdict,
   routineProfileRun,
   Routine,
   RoutineConversationMode,
   RoutineHandoff,
+  RoutinePrecheck,
   RoutineSchedule,
   RoutineTarget,
   takesWork,
@@ -42,11 +46,12 @@ import { adapterOf, checkUnattended } from './agents'
 import { turnReply } from './chat-items'
 import type { ConversationService } from './conversation-service'
 import { Rejection } from './rejection'
+import type { PrecheckOutcome } from './routine-precheck'
 import type { ScheduleService } from './schedule-service'
 import type { TaskCreationLink } from './task-store'
 
 const SELECT = `SELECT id, title, enabled, schedule, target, handoff, next_run_at AS nextRunAt, last_fired_at AS lastFiredAt,
-  conversation_mode AS conversationMode, conversation_id AS conversationId, paused_reason AS pausedReason, patrol, created_at AS createdAt, updated_at AS updatedAt FROM routines`
+  conversation_mode AS conversationMode, conversation_id AS conversationId, paused_reason AS pausedReason, patrol, precheck, created_at AS createdAt, updated_at AS updatedAt FROM routines`
 // How far back a routine's history is read for failures in a row: far more than pausing takes.
 const FAILURE_HISTORY = 50
 
@@ -64,7 +69,7 @@ const PROFILE_BLOCKED: Record<RoutineProfileBlocker, string> = {
 export type RoutineDeps = {
   schedules: Pick<ScheduleService,
     'insertRoutineRun' | 'recordSkippedRun' | 'hasBlockingRun' | 'unfinishedRoutineRuns' | 'runsFor' | 'lastRunFor' | 'unreadCount'
-    | 'markFinished' | 'markSeen' | 'markConversationSeen' | 'markAllSeen' | 'cancelRoutineRuns' | 'deleteRoutineRuns' | 'runNow' | 'openFor' | 'find' | 'routineRunForTurn' | 'routineRunsIn' | 'reopenAwaiting' | 'registerHandoff' | 'unregisterHandoff' | 'handoffLink' | 'pendingHandoffs' | 'runForLimit' | 'wakesFor' | 'wakeForTurn'>
+    | 'markFinished' | 'markSeen' | 'markConversationSeen' | 'markAllSeen' | 'cancelRoutineRuns' | 'deleteRoutineRuns' | 'runNow' | 'openFor' | 'find' | 'routineRunForTurn' | 'routineRunsIn' | 'reopenAwaiting' | 'registerHandoff' | 'unregisterHandoff' | 'handoffLink' | 'pendingHandoffs' | 'runForLimit' | 'wakesFor' | 'wakeForTurn' | 'kick'>
   conversations: Pick<ConversationService, 'get' | 'chatPage' | 'clearRoutine' | 'listAll' | 'agentIdle' | 'turnReply' | 'activeTurnRef' | 'sourceDeliveryReceipt'>
   usage: { list(): AgentUsage[] }
   // The saved agents a routine may run, each as it is now; without them no routine runs one.
@@ -88,6 +93,8 @@ export type RoutineDeps = {
   // theirs answered so.
   followUps?: (runId: string) => { ref: string; delivered: boolean }[]
   answered?: (ref: string) => string | null
+  // Runs a routine's precheck in a folder (runPrecheck).
+  precheck: (precheck: RoutinePrecheck, folder: string, signal: AbortSignal) => Promise<PrecheckOutcome>
   emit: (routines: Routine[]) => void
 }
 
@@ -136,6 +143,10 @@ export class RoutineService {
   private pending: ReturnType<typeof setTimeout> | null = null
   // Runs whose handoff has already said why it could not go through (warnHandoff).
   private readonly handoffWarned = new Set<string>()
+  // The prechecks at work, by routine: its occurrence stays due until its own is over, so one core
+  // stopped in the middle of is run again.
+  private readonly prechecks = new Map<string, AbortController>()
+  private stopped = false
 
   constructor(
     file: string,
@@ -157,6 +168,8 @@ export class RoutineService {
   }
 
   stop(): void {
+    this.stopped = true
+    for (const precheck of this.prechecks.values()) precheck.abort()
     if (this.pending) clearTimeout(this.pending)
     this.db.close()
   }
@@ -173,14 +186,15 @@ export class RoutineService {
   create(fields: RoutineFields): Routine {
     const { title, schedule, target } = this.check(fields)
     const handoff = this.checkHandoff(fields.handoff) ?? null
+    const precheck = this.checkPrecheck(fields.precheck, target)
     const enabled = fields.enabled ?? true
     const conversationMode = fields.conversationMode ?? 'new'
     const id = randomUUID()
     const at = this.now()
-    this.db.prepare(`INSERT INTO routines (id, title, enabled, schedule, target, handoff, conversation_mode, conversation_id, next_run_at, last_fired_at, patrol, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`)
+    this.db.prepare(`INSERT INTO routines (id, title, enabled, schedule, target, handoff, conversation_mode, conversation_id, next_run_at, last_fired_at, patrol, precheck, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`)
       .run(id, title, Number(enabled), JSON.stringify(schedule), JSON.stringify(target), handoff === null ? null : JSON.stringify(handoff), conversationMode,
-        conversationMode === 'reuse' ? randomUUID() : null, enabled ? nextOccurrence(schedule, at) : null, Number(patrols(fields.patrol, target)), at, at)
+        conversationMode === 'reuse' ? randomUUID() : null, enabled ? nextOccurrence(schedule, at) : null, Number(patrols(fields.patrol, target)), precheck && JSON.stringify(precheck), at, at)
     this.announce()
     return this.found(id)
   }
@@ -194,6 +208,7 @@ export class RoutineService {
     // A handoff only when the patch names one; the one kept is left as it was, even if its target
     // has since gone, for the run to find that out and skip the handoff.
     const handoff = patch.handoff !== undefined ? this.checkHandoff(patch.handoff) ?? null : current.handoff ?? null
+    const precheck = this.checkPrecheck(patch.precheck !== undefined ? patch.precheck : current.precheck, target)
     const enabled = patch.enabled ?? current.enabled
     const before = current.target
     // A tracked conversation was launched with these settings; edits to the prompt or time
@@ -201,12 +216,15 @@ export class RoutineService {
     const conversationId = conversationMode === 'reuse' ? (sameLaunch(before, target) && current.conversationId) || randomUUID() : null
     const values: Record<string, SQLInputValue> = {
       title, schedule: JSON.stringify(schedule), target: JSON.stringify(target), handoff: handoff === null ? null : JSON.stringify(handoff), enabled: Number(enabled),
+      precheck: precheck && JSON.stringify(precheck),
       conversation_mode: conversationMode, conversation_id: conversationId
     }
     if (patch.schedule !== undefined || patch.enabled !== undefined) values.next_run_at = enabled ? nextOccurrence(schedule, this.now()) : null
     if (enabled !== current.enabled) values.paused_reason = null
     if (enabled && !current.enabled) values.resumed_at = this.now()
     values.patrol = Number(patrols(patch.patrol ?? current.patrol, target))
+    // What the one at work finds out is no answer to the new one, which the next pass runs.
+    if (JSON.stringify(precheck) !== JSON.stringify(current.precheck ?? null) || precheckFolder(before) !== precheckFolder(target)) this.prechecks.get(id)?.abort()
     this.write(id, values)
     if (current.enabled && !enabled) this.deps.schedules.cancelRoutineRuns(id, 'routine-paused')
     this.announce()
@@ -236,6 +254,7 @@ export class RoutineService {
   // Its runs and their history go with it; the conversations they opened stay, as the user's own.
   delete(id: string): void {
     this.found(id)
+    this.prechecks.get(id)?.abort()
     this.deps.schedules.cancelRoutineRuns(id, 'routine-not-found')
     this.deps.schedules.deleteRoutineRuns(id)
     this.deps.conversations.clearRoutine(id)
@@ -243,7 +262,7 @@ export class RoutineService {
     this.announce()
   }
 
-  // Starts a run now, not waiting for the schedule, the quota or the agent's other runs, and while
+  // Starts a run now, not waiting for the schedule, the precheck, the quota or the agent's other runs, and while
   // it is paused too, as the user asks for this one run; not while a run of it is still at work.
   async runNow(id: string): Promise<ScheduledRun> {
     const routine = this.found(id)
@@ -299,34 +318,66 @@ export class RoutineService {
     this.reconcile()
     this.retryHandoffs()
     const now = this.now()
-    const due = this.rows('WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ? ORDER BY next_run_at', now)
+    const due = this.rows('WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ? ORDER BY next_run_at', now).filter((routine) => !this.prechecks.has(routine.id))
     for (const routine of due) {
       if (!isValidSchedule(routine.schedule)) {
         this.write(routine.id, { enabled: 0, next_run_at: null })
         continue
       }
-      const dueAt = latestOccurrenceAtOrBefore(routine.schedule, now) ?? routine.nextRunAt ?? now
-      const described = this.describe(routine)
-      const agent = this.agentFor(described)
-      // Its agent gone, or no longer one a routine can run: noted once, and the routine paused
-      // rather than failing at every occurrence until the user looks. A reused chat follows its
-      // current agent, so handing that chat to Cursor (or another agent that cannot run unattended)
-      // is the same kind of stop: skip this occurrence and pause, instead of throwing out of the
-      // scheduler and taking core down with it.
-      const blocker = routine.target.kind === 'profile'
-        ? checkRoutineProfile(this.profile(routine.target.profileId), routine.target, this.deps.profiles?.home)
-        : agentDescriptor(agent).capabilities.unattended ? null : 'agent-unattended-unsupported'
-      if (blocker) {
-        this.deps.schedules.recordSkippedRun(described, dueAt, blocker, agent)
-        this.write(routine.id, { enabled: 0, next_run_at: null, last_fired_at: now, paused_reason: blocker })
-        continue
-      }
-      if (this.previousRunning(described)) this.deps.schedules.recordSkippedRun(described, dueAt, 'previous-running', agent)
-      else if (this.waits(described) && this.deps.schedules.hasBlockingRun(routine.id, true)) this.deps.schedules.recordSkippedRun(described, dueAt, 'previous-awaiting', agent)
-      else this.deps.schedules.insertRoutineRun(described, dueAt, agent)
-      this.write(routine.id, { next_run_at: nextOccurrence(routine.schedule, now), last_fired_at: now })
+      this.comeDue(routine, latestOccurrenceAtOrBefore(routine.schedule, now) ?? routine.nextRunAt ?? now)
     }
     if (due.length > 0) this.announce()
+  }
+
+  // One occurrence: its run made, or let pass and why. One whose precheck has yet to say stays due.
+  private comeDue(routine: Row, dueAt: number, prechecked = false): void {
+    const now = this.now()
+    const described = this.describe(routine)
+    const agent = this.agentFor(described)
+    // Its agent gone, or no longer one a routine can run: noted once, and the routine paused
+    // rather than failing at every occurrence until the user looks. A reused chat follows its
+    // current agent, so handing that chat to Cursor (or another agent that cannot run unattended)
+    // is the same kind of stop: skip this occurrence and pause, instead of throwing out of the
+    // scheduler and taking core down with it.
+    const blocker = routine.target.kind === 'profile'
+      ? checkRoutineProfile(this.profile(routine.target.profileId), routine.target, this.deps.profiles?.home)
+      : agentDescriptor(agent).capabilities.unattended ? null : 'agent-unattended-unsupported'
+    if (blocker) {
+      this.deps.schedules.recordSkippedRun(described, dueAt, blocker, agent)
+      this.write(routine.id, { enabled: 0, next_run_at: null, last_fired_at: now, paused_reason: blocker })
+      return
+    }
+    if (this.previousRunning(described)) this.deps.schedules.recordSkippedRun(described, dueAt, 'previous-running', agent)
+    else if (this.waits(described) && this.deps.schedules.hasBlockingRun(routine.id, true)) this.deps.schedules.recordSkippedRun(described, dueAt, 'previous-awaiting', agent)
+    else if (routine.precheck && !prechecked) return this.startPrecheck(routine, routine.precheck, dueAt)
+    else this.deps.schedules.insertRoutineRun(described, dueAt, agent)
+    this.write(routine.id, { next_run_at: nextOccurrence(routine.schedule, now), last_fired_at: now })
+  }
+
+  // Beside the pass rather than in it: it may take minutes, and other runs are not to wait for it.
+  private startPrecheck(routine: Row, precheck: RoutinePrecheck, dueAt: number): void {
+    const abort = new AbortController()
+    this.prechecks.set(routine.id, abort)
+    void this.deps.precheck(precheck, precheckFolder(routine.target) ?? '', abort.signal).catch((error: unknown): PrecheckOutcome => {
+      if (!this.stopped) console.error(`[antumi-core] the precheck of routine ${routine.id} was lost`, error)
+      return { kind: 'again' }
+    }).then((outcome) => {
+      this.prechecks.delete(routine.id)
+      if (this.stopped || abort.signal.aborted || outcome.kind === 'again') return
+      const current = this.rows('WHERE id = ?', routine.id)[0]
+      if (!current) return
+      if (outcome.kind === 'passed') this.comeDue(current, dueAt, true)
+      else {
+        const described = this.describe(current)
+        const now = this.now()
+        this.deps.schedules.recordSkippedRun(described, dueAt, outcome.reason, this.agentFor(described), outcome.result)
+        // The times that came by while it ran are answered by it too.
+        this.write(current.id, { next_run_at: nextOccurrence(current.schedule, now), last_fired_at: now })
+        if (pausesForPrecheck(current, this.deps.schedules.runsFor(current.id, null, FAILURE_HISTORY), this.resumedAt(current.id))) this.pause(current.id, ROUTINE_PAUSED_BY_PRECHECK)
+      }
+      this.announce()
+      this.deps.schedules.kick()
+    }).catch((error: unknown) => console.error(`[antumi-core] routine ${routine.id} could not go on from its precheck`, error))
   }
 
   // A turn that ended under a scheduled message's name (the run's own, or a resume's) settles the
@@ -427,10 +478,17 @@ export class RoutineService {
   private pauseIfFailing(id: string): void {
     const routine = this.rows('WHERE id = ?', id)[0]
     if (!routine) return
+    if (pausesForFailures(routine, this.deps.schedules.runsFor(id, null, FAILURE_HISTORY), this.resumedAt(id))) this.pause(id, ROUTINE_PAUSED_BY_FAILURES)
+  }
+
+  // When the user last resumed it: what came before that they have seen to.
+  private resumedAt(id: string): number | null {
     const resumed = this.db.prepare('SELECT resumed_at AS resumedAt FROM routines WHERE id = ?').get(id)?.resumedAt
-    const since = resumed === null || resumed === undefined ? null : Number(resumed)
-    if (!pausesForFailures(routine, this.deps.schedules.runsFor(id, null, FAILURE_HISTORY), since)) return
-    this.write(id, { enabled: 0, next_run_at: null, paused_reason: ROUTINE_PAUSED_BY_FAILURES })
+    return resumed === null || resumed === undefined ? null : Number(resumed)
+  }
+
+  private pause(id: string, reason: string): void {
+    this.write(id, { enabled: 0, next_run_at: null, paused_reason: reason })
     this.deps.schedules.cancelRoutineRuns(id, 'routine-paused')
   }
 
@@ -641,6 +699,12 @@ export class RoutineService {
     return { title, schedule: fields.schedule, target: cleaned }
   }
 
+  private checkPrecheck(precheck: RoutinePrecheck | null | undefined, target: RoutineTarget): RoutinePrecheck | null {
+    if (!precheck) return null
+    if (precheckFolder(target) === null) throw new Rejection('routine-precheck-no-project', '预检命令在定时任务的第一个项目里运行，先选一个项目，或者去掉预检')
+    return precheck
+  }
+
   // A handoff names an agent, a saved agent or a team, as it is now: it must still be able to take
   // the work on, and one started at once must be an agent unattended runs are allowed on. Without
   // the deps to ask, a team or saved agent is taken at its word and found out at the run.
@@ -720,6 +784,8 @@ export class RoutineService {
   }
 
   private write(id: string, values: Record<string, SQLInputValue>): void {
+    // Paused or given another time: the occurrence its precheck runs for is no more.
+    if ('next_run_at' in values) this.prechecks.get(id)?.abort()
     const keys = Object.keys(values)
     this.db.prepare(`UPDATE routines SET ${keys.map((key) => `${key} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
       .run(...keys.map((key) => values[key] ?? null), this.now(), id)
@@ -753,9 +819,12 @@ export class RoutineService {
           else unread()
         } catch { unread() }
       }
+      const precheck = typeof raw.precheck === 'string' ? RoutinePrecheck.safeParse(JSON.parse(raw.precheck)) : null
+      if (precheck && !precheck.success) console.error(`[antumi-core] routine ${String(raw.id)} has a precheck that cannot be read; running it without one`)
       return [{
         id: String(raw.id), title: String(raw.title), enabled: Boolean(raw.enabled), schedule: schedule.data, target: target.data,
         ...(handoff ? { handoff } : {}),
+        ...(precheck?.success ? { precheck: precheck.data } : {}),
         conversationMode: RoutineConversationMode.parse(raw.conversationMode),
         conversationId: raw.conversationId === null ? null : String(raw.conversationId),
         nextRunAt: raw.nextRunAt === null ? null : Number(raw.nextRunAt), lastFiredAt: raw.lastFiredAt === null ? null : Number(raw.lastFiredAt),

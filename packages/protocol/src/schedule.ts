@@ -3,6 +3,7 @@ import { ChatReference } from './chat-reference'
 import { AttachmentId, MAX_CHAT_IMAGES } from './attachments'
 import { AgentKind, checkStart, startKind, type StartBlocker, type Task } from './task'
 import { agentDescriptor } from './agents'
+import { RoutinePrecheckResult } from './routine-precheck'
 
 // The usageLimit chat item a run answers: the one whose turn the limit stopped.
 export const LimitRef = z.object({ stageId: z.string(), itemId: z.string() })
@@ -96,7 +97,9 @@ export const ScheduledRun = z.object({
   outcome: RoutineOutcome.nullable().catch(null).optional(),
   seenAt: z.number().nullable().optional(),
   // The last reply in this run, for its history when the conversation holds many runs.
-  result: z.string().nullable().optional()
+  result: z.string().nullable().optional(),
+  // What its precheck came to, on a run skipped for it (feature routine-precheck).
+  precheck: RoutinePrecheckResult.nullable().catch(null).optional()
 })
 export type ScheduledRun = z.infer<typeof ScheduledRun>
 

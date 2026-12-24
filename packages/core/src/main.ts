@@ -86,6 +86,7 @@ import { GitFavoriteStore } from './git-favorite-store'
 import { joinLinks, TaskStore } from './task-store'
 import { UsageLimitResumes } from './usage-limit-resume'
 import { ScheduleService } from './schedule-service'
+import { runPrecheck } from './routine-precheck'
 import { RoutineService, routineSummary } from './routine-service'
 import { UsageService } from './usage-service'
 import { ListPrices } from './list-prices'
@@ -841,6 +842,7 @@ const routines = new RoutineService(paths.database, {
   asks: (runId) => userQuestions?.runAsks(runId) ?? false,
   followUps: (runId) => userQuestions?.followUps(runId) ?? [],
   answered: (ref) => userQuestions?.runAnswered(ref) ?? null,
+  precheck: (precheck, folder, signal) => runPrecheck(terminals, precheck, folder, signal),
   emit: (list) => {
     server?.broadcast('routines.changed', { routines: list })
     server?.broadcast('mobile.routinesChanged', { routines: list.map(routineSummary) })
@@ -1313,6 +1315,8 @@ daemon.onEvent((event) => {
     }
   } else if (event.event === 'exit') {
     sessionStream.forget(sessionId)
+    // A routine's precheck: no agent, so it spent nothing and nothing it was is shown.
+    if (terminals.isQuiet(sessionId)) return terminals.handleExit(sessionId, event.exitCode)
     const installation = terminals.list().some((terminal) => terminal.sessionId === sessionId && !terminal.conversationId && terminal.command)
     notifyAttached(sessionId, (connection) => connection.notify('sessions.exit', { sessionId, exitCode: event.exitCode }))
     conversations.handleExit(sessionId, event.exitCode)

@@ -738,7 +738,11 @@ export const MIGRATIONS = [
   `CREATE TABLE todo_dismissals (routine_id TEXT NOT NULL, matter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (routine_id, matter));`,
   // A patrol still told what the switch first told it goes by the prompt of now; one the user edited stays.
   `UPDATE routines SET target = json_set(target, '$.text', ${quoted(PATROL_PROMPT)})
-     WHERE patrol = 1 AND json_extract(target, '$.text') = ${quoted(FIRST_PATROL_PROMPT)};`
+     WHERE patrol = 1 AND json_extract(target, '$.text') = ${quoted(FIRST_PATROL_PROMPT)};`,
+  // The command a routine's scheduled runs wait on (Routine.precheck, JSON), and what it came to on a
+  // run skipped for it (ScheduledRun.precheck, JSON).
+  `ALTER TABLE routines ADD COLUMN precheck TEXT;
+   ALTER TABLE scheduled_runs ADD COLUMN precheck TEXT;`
 ]
 
 

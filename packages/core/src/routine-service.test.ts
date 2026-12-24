@@ -12,7 +12,7 @@ import { ConversationStore } from './conversation-store'
 import { fakeChatDaemon } from './fake-chat-agent'
 import { ProjectRegistry } from './project-registry'
 import { Rejection } from './rejection'
-import { RoutineService, routineSummary } from './routine-service'
+import { RoutineService, routineSummary, type RoutineDeps } from './routine-service'
 import { ScheduleService } from './schedule-service'
 import { UsageLimitResumes } from './usage-limit-resume'
 import { UserQuestions } from './user-questions'
@@ -52,6 +52,9 @@ describe('RoutineService', () => {
   let saved: Map<string, AgentProfile>
   // The conversation that handed out the task each conversation works on.
   let handedOut: Map<string, string>
+  // What each routine's precheck was asked, and how it answers.
+  let prechecked: Parameters<RoutineDeps['precheck']>[]
+  let precheck: RoutineDeps['precheck']
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
   function serve(): void {
@@ -110,6 +113,7 @@ describe('RoutineService', () => {
       asks: (runId) => questions.runAsks(runId),
       followUps: (runId) => questions.followUps(runId),
       answered: (ref) => questions.runAnswered(ref),
+      precheck: (...asked) => { prechecked.push(asked); return precheck(...asked) },
       emit: (list) => { emitted.push(list) } }, () => clock)
     conversations.setProfiles((id) => saved.get(id) ?? null)
     questions = new UserQuestions(database, {
@@ -218,6 +222,8 @@ describe('RoutineService', () => {
     usage = []
     mode = 'acceptEdits'
     emitted = []
+    prechecked = []
+    precheck = async () => ({ kind: 'passed' })
     saved = new Map()
     handedOut = new Map()
     handedTasks = []
@@ -909,6 +915,151 @@ describe('RoutineService', () => {
     expect(routines.get(routine.id)?.pausedReason).toBe('routine-failures')
     routines.update(routine.id, { enabled: true })
     expect(routines.update(routine.id, { enabled: false })).toMatchObject({ enabled: false, pausedReason: null })
+  })
+
+  describe('a precheck', () => {
+    const said = (exitCode: number, output = '没有新的失败检查'): RoutineDeps['precheck'] => async () => ({ kind: 'skipped', reason: 'precheck-not-passed', result: { exitCode, timedOut: false, output } })
+    const unavailable: RoutineDeps['precheck'] = async () => ({ kind: 'skipped', reason: 'precheck-unavailable', result: { exitCode: null, timedOut: false, output: '/gone', problem: 'folder-missing' } })
+    function checked(schedule?: RoutineFields['schedule']): { routine: Routine; dueAt: number } {
+      const { routine, dueAt } = dailySoon({ projectPaths: [root] })
+      return { routine: routines.update(routine.id, { precheck: { command: 'gh run list' }, ...(schedule ? { schedule } : {}) }), dueAt }
+    }
+    // The precheck answers beside the pass, which then goes again for the run it let through.
+    async function comeDue(at: number): Promise<void> {
+      clock = at
+      await tick()
+      await settle()
+      await schedules.tick()
+      await settle()
+    }
+
+    it('lets the run go where it passes, asked in the first project', async () => {
+      const { routine, dueAt } = checked()
+      await comeDue(dueAt)
+      expect(prechecked.map(([asked, folder]) => [asked, folder])).toEqual([[{ command: 'gh run list' }, root]])
+      expect(runs(routine.id)).toMatchObject([{ status: 'started', dueAt, outcome: 'completed' }])
+      expect(userTexts(runs(routine.id)[0]!.id)[0]).not.toContain('gh run list')
+      expect(routines.get(routine.id)).toMatchObject({ nextRunAt: dueAt + DAY, unread: 1 })
+    })
+
+    it('skips the run where it does not, opening nothing and telling nobody, and keeps what it said', async () => {
+      const { routine, dueAt } = checked()
+      await comeDue(dueAt)
+      const [ran] = runs(routine.id)
+      routines.markSeen(ran!.id)
+      const before = conversations.listAll().length
+      precheck = said(1)
+      await comeDue(dueAt + DAY)
+      expect(runs(routine.id)[0]).toMatchObject({ status: 'cancelled', error: 'precheck-not-passed', conversationId: null, dueAt: dueAt + DAY, precheck: { exitCode: 1, timedOut: false, output: '没有新的失败检查' } })
+      expect(conversations.listAll()).toHaveLength(before)
+      // The run before it is still the latest the clients hear of.
+      expect(routines.get(routine.id)).toMatchObject({ enabled: true, unread: 0, nextRunAt: dueAt + 2 * DAY, lastRun: { id: ran!.id } })
+    })
+
+    it('is not asked for a run the user starts', async () => {
+      precheck = said(1)
+      const { routine } = checked()
+      await routines.runNow(routine.id)
+      await settle()
+      expect(prechecked).toEqual([])
+      expect(runs(routine.id)).toMatchObject([{ status: 'started' }])
+    })
+
+    it('is asked once for what a computer that slept missed', async () => {
+      precheck = said(1)
+      const { routine, dueAt } = checked()
+      await comeDue(dueAt + 3 * DAY + HOUR)
+      expect(prechecked).toHaveLength(1)
+      expect(runs(routine.id)).toMatchObject([{ error: 'precheck-not-passed', dueAt: dueAt + 3 * DAY }])
+    })
+
+    it('holds up no other routine while it runs, and is asked once', async () => {
+      let answer: (outcome: { kind: 'passed' }) => void = () => {}
+      precheck = () => new Promise((resolve) => { answer = resolve })
+      const { routine, dueAt } = checked()
+      const other = dailySoon().routine
+      await comeDue(dueAt)
+      await tick()
+      expect(prechecked).toHaveLength(1)
+      expect(runs(routine.id)).toEqual([])
+      expect(runs(other.id)).toMatchObject([{ status: 'started' }])
+      answer({ kind: 'passed' })
+      await settle()
+      await tick()
+      expect(runs(routine.id)).toMatchObject([{ status: 'started', dueAt }])
+    })
+
+    it('counts for nothing once the routine is paused, and is run again where it was changed', async () => {
+      const answers: ((outcome: { kind: 'passed' }) => void)[] = []
+      precheck = () => new Promise((resolve) => { answers.push(resolve) })
+      const { routine, dueAt } = checked()
+      await comeDue(dueAt)
+      routines.update(routine.id, { precheck: { command: 'gh pr list' } })
+      expect(prechecked[0]![2].aborted).toBe(true)
+      answers[0]!({ kind: 'passed' })
+      await settle()
+      expect(runs(routine.id)).toEqual([])
+      await tick()
+      expect(prechecked[1]!.slice(0, 2)).toEqual([{ command: 'gh pr list' }, root])
+      routines.update(routine.id, { enabled: false })
+      expect(prechecked[1]![2].aborted).toBe(true)
+      answers[1]!({ kind: 'passed' })
+      await settle()
+      await tick()
+      expect(runs(routine.id)).toEqual([])
+      expect(prechecked).toHaveLength(2)
+    })
+
+    it('is asked again at the next pass where the daemon was away, and after a restart of core', async () => {
+      precheck = async () => ({ kind: 'again' })
+      const { routine, dueAt } = checked()
+      await comeDue(dueAt)
+      expect(runs(routine.id)).toEqual([])
+      expect(routines.get(routine.id)?.nextRunAt).toBe(dueAt)
+      precheck = () => new Promise(() => {})
+      await tick()
+      await schedules.stop()
+      routines.stop()
+      expect(prechecked.at(-1)![2].aborted).toBe(true)
+      serve()
+      routines.start()
+      precheck = async () => ({ kind: 'passed' })
+      await comeDue(dueAt + 60_000)
+      expect(runs(routine.id)).toMatchObject([{ status: 'started', dueAt }])
+    })
+
+    it('never pauses the routine for saying no, and keeps only the latest ten of those beside the real runs', async () => {
+      const { routine, dueAt } = checked({ kind: 'hourly', every: 1 })
+      await comeDue(dueAt + HOUR)
+      precheck = said(1)
+      for (let hour = 2; hour < 16; hour++) await comeDue(dueAt + hour * HOUR)
+      expect(prechecked).toHaveLength(15)
+      expect(runs(routine.id).map((run) => run.status)).toEqual([...Array.from({ length: 10 }, () => 'cancelled'), 'started'])
+      expect(routines.get(routine.id)).toMatchObject({ enabled: true, pausedReason: null })
+    })
+
+    it('pauses the routine once it could not be run ten times in a row, and counts anew once resumed', async () => {
+      precheck = unavailable
+      const { routine, dueAt } = checked({ kind: 'hourly', every: 1 })
+      for (let hour = 1; hour < 10; hour++) await comeDue(dueAt + hour * HOUR)
+      expect(routines.get(routine.id)).toMatchObject({ enabled: true })
+      await comeDue(dueAt + 10 * HOUR)
+      expect(routines.get(routine.id)).toMatchObject({ enabled: false, nextRunAt: null, pausedReason: 'routine-precheck' })
+      expect(runs(routine.id)[0]).toMatchObject({ error: 'precheck-unavailable', precheck: { problem: 'folder-missing', output: '/gone' } })
+      clock += 1
+      routines.update(routine.id, { enabled: true })
+      await comeDue(clock + HOUR)
+      expect(routines.get(routine.id)).toMatchObject({ enabled: true, pausedReason: null })
+    })
+
+    it('needs a project to run in, is kept by edits that leave it out, and goes when cleared', () => {
+      const fields = { title: 'x', schedule: { kind: 'manual' }, target: { kind: 'new', agent: 'claude', projectPaths: [], text: 'go' }, precheck: { command: 'true' } } as const
+      expect(() => routines.create({ ...fields, target: { ...fields.target, projectPaths: [] } })).toThrow(expect.objectContaining({ reason: 'routine-precheck-no-project' }))
+      const { routine } = checked()
+      expect(routines.update(routine.id, { title: '晚报' })).toMatchObject({ precheck: { command: 'gh run list' } })
+      expect(() => routines.update(routine.id, { target: { ...routine.target, projectPaths: [] } })).toThrow(expect.objectContaining({ reason: 'routine-precheck-no-project' }))
+      expect(routines.update(routine.id, { precheck: null, target: { ...routine.target, projectPaths: [] } })).not.toHaveProperty('precheck')
+    })
   })
 
   it("picks the agent with room for an 'auto' routine, the one to reset first when both are used up", () => {

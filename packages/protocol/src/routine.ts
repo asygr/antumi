@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ModelProviderId } from './model-provider-id'
 import { AttachmentId, MAX_CHAT_IMAGES } from './attachments'
 import { cronOccurrence, MAX_CRON_LENGTH, parseCron } from './cron'
+import { RoutinePrecheck } from './routine-precheck'
 import { ScheduledRun } from './schedule'
 import { AGENT_KINDS, AgentKind, MAX_TASK_REPOS } from './task'
 
@@ -116,6 +117,7 @@ export const Routine = z.object({
   lastFiredAt: z.number().nullable(),
   // Runs that finished, or could not start, which the user has not looked at.
   unread: z.number().int().nonnegative(),
+  // The latest, but for those skipped for their precheck: they are in its history alone.
   lastRun: ScheduledRun.nullable(),
   // Why core paused it by itself (its runs kept failing, ROUTINE_PAUSED_BY_FAILURES, or the agent it
   // runs can no longer run); null or absent while it runs, or once the user paused or resumed it.
@@ -127,6 +129,9 @@ export const Routine = z.object({
   // What a completed run is handed on to (feature routine-handoff): a task carrying its result to a
   // named agent or team. null or absent: the run stands on its own.
   handoff: RoutineHandoff.nullable().optional(),
+  // The command that decides whether a scheduled run goes at all (feature routine-precheck), run in
+  // the first of its projects; null or absent: every run goes.
+  precheck: RoutinePrecheck.nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number()
 })
@@ -153,7 +158,7 @@ export const RoutineList = z.array(z.unknown()).transform((routines) =>
 )
 
 // What the user may set; core keeps the rest.
-export const RoutineFields = Routine.pick({ title: true, schedule: true, target: true, enabled: true, conversationMode: true, patrol: true, handoff: true }).partial({ enabled: true })
+export const RoutineFields = Routine.pick({ title: true, schedule: true, target: true, enabled: true, conversationMode: true, patrol: true, handoff: true, precheck: true }).partial({ enabled: true })
 export type RoutineFields = z.infer<typeof RoutineFields>
 
 // Times are local to the machine core runs on, built only through the Date(y, m, d, h, mi)

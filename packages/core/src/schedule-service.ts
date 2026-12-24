@@ -4,6 +4,7 @@ import {
   conversationRunRule,
   hasReadOnlyFence,
   isWake,
+  KEPT_PRECHECK_SKIPS,
   ASK_USER_TOOL,
   MAX_WAKE_RELAYS,
   MAX_WAKES,
@@ -34,6 +35,7 @@ import {
   type RequestedTarget,
   type Routine,
   type RoutineOutcome,
+  type RoutinePrecheckResult,
   type RoutineProfileTarget,
   type ScheduleTaskBlocker,
   type Task,
@@ -74,7 +76,7 @@ const TRANSIENT = new Set(['chat-busy', 'branch-switch-busy', 'conversation-runn
 
 const SELECT = `SELECT id, target, title, agent, not_before AS notBefore, check_at AS checkAt, resets_at AS resetsAt,
   held_by AS heldBy, position, status, conversation_id AS conversationId, attempts, error, created_at AS createdAt, settled_at AS settledAt,
-  routine_id AS routineId, due_at AS dueAt, finished_at AS finishedAt, outcome, seen_at AS seenAt, result, limit_retired
+  routine_id AS routineId, due_at AS dueAt, finished_at AS finishedAt, outcome, seen_at AS seenAt, result, precheck, limit_retired
   FROM scheduled_runs`
 const OPEN = "status IN ('waiting', 'starting')"
 // A routine run the user has yet to look at: its turn ended, or it never got to start.
@@ -89,7 +91,8 @@ function row(raw: Record<string, unknown>): Row {
   const run = ScheduledRun.parse({
     ...raw,
     target: target.success ? target.data : { kind: 'task', taskId: '' },
-    status: target.success ? raw.status : 'cancelled'
+    status: target.success ? raw.status : 'cancelled',
+    precheck: typeof raw.precheck === 'string' ? JSON.parse(raw.precheck) : undefined
   })
   return { ...run, checkAt: raw.checkAt === null ? null : Number(raw.checkAt), position: Number(raw.position), limitRetired: raw.limit_retired === 1 }
 }
@@ -445,8 +448,15 @@ export class ScheduleService {
   }
 
   // An occurrence a routine let pass, and why, so the history says so.
-  recordSkippedRun(routine: Routine, dueAt: number, reason: string, agent: AgentKind): ScheduledRun | null {
-    return this.insertForRoutine(routine, dueAt, agent, 'cancelled', reason)
+  // precheck: what the routine's precheck came to, where that is why. Those may come every hour for
+  // days, so only the latest few are kept, and what the runs in between did stays to be found.
+  recordSkippedRun(routine: Routine, dueAt: number, reason: string, agent: AgentKind, precheck: RoutinePrecheckResult | null = null): ScheduledRun | null {
+    const run = this.insertForRoutine(routine, dueAt, agent, 'cancelled', reason, precheck)
+    if (run && precheck) {
+      this.db.prepare(`DELETE FROM scheduled_runs WHERE routine_id = ? AND precheck IS NOT NULL AND id NOT IN (
+        SELECT id FROM scheduled_runs WHERE routine_id = ? AND precheck IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT ?)`).run(routine.id, routine.id, KEPT_PRECHECK_SKIPS)
+    }
+    return run
   }
 
   // Whether a run of the routine still has to start, or has started and not ended: the next
@@ -475,8 +485,10 @@ export class ScheduleService {
     return this.rows('WHERE routine_id = ? AND created_at < ? ORDER BY created_at DESC, rowid DESC LIMIT ?', routineId, before ?? Number.MAX_SAFE_INTEGER, limit).map(publicRun)
   }
 
+  // Not one skipped for its precheck: the run before it, and what it waits on, is still the news.
   lastRunFor(routineId: string): ScheduledRun | null {
-    return this.runsFor(routineId, null, 1)[0] ?? null
+    const run = this.rows('WHERE routine_id = ? AND precheck IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1', routineId)[0]
+    return run ? publicRun(run) : null
   }
 
   // Runs the user has yet to look at: ended, or never started.
@@ -594,14 +606,14 @@ export class ScheduleService {
     this.db.prepare(`DELETE FROM scheduled_runs WHERE routine_id = ? AND NOT ${OPEN}`).run(routineId)
   }
 
-  private insertForRoutine(routine: Routine, dueAt: number, agent: AgentKind, status: 'waiting' | 'cancelled', error: string | null): ScheduledRun | null {
+  private insertForRoutine(routine: Routine, dueAt: number, agent: AgentKind, status: 'waiting' | 'cancelled', error: string | null, precheck: RoutinePrecheckResult | null = null): ScheduledRun | null {
     const id = randomUUID()
     const at = this.now()
     const target: ScheduledTarget = { kind: 'routine', routineId: routine.id }
     const inserted = this.db.prepare(`INSERT OR IGNORE INTO scheduled_runs
-      (id, target, title, agent, not_before, position, status, error, settled_at, routine_id, due_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(id, JSON.stringify(target), routine.title, agent, this.lastPosition() + 1, status, error, status === 'waiting' ? null : at, routine.id, dueAt, at, at)
+      (id, target, title, agent, not_before, position, status, error, settled_at, routine_id, due_at, precheck, created_at, updated_at)
+      VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, JSON.stringify(target), routine.title, agent, this.lastPosition() + 1, status, error, status === 'waiting' ? null : at, routine.id, dueAt, precheck && JSON.stringify(precheck), at, at)
       .changes === 1
     if (!inserted) return null
     if (status === 'waiting') this.announce()
