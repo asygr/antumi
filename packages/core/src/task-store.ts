@@ -706,7 +706,9 @@ export const MIGRATIONS = [
    );`,
   // The memory entries a conversation's provider session was started with (AgentMemoryNote.opened),
   // as JSON; empty on notes kept before, whose own entries say.
-  `ALTER TABLE agent_memory_notes ADD COLUMN opened TEXT;`
+  `ALTER TABLE agent_memory_notes ADD COLUMN opened TEXT;`,
+  // When that session's context was last cut (AgentMemoryNote.cutAt); empty, never.
+  `ALTER TABLE agent_memory_notes ADD COLUMN cut_at INTEGER;`
 ]
 
 

@@ -21,12 +21,13 @@ export type MemorySettings = { enabled: boolean; epoch: number; review: boolean 
 // so the same provider session is given the same text again. epoch: the one it was read at.
 // known: the entries that session knows, from its first note and what it was told since
 // (memoryChanges); opened: those of its first note alone, which its instructions keep though the
-// note is built again. Both null on a note kept before they were, whose own entries say.
+// note is built again. Both null on a note kept before they were, whose own entries say. cutAt:
+// when its context was last cut, before which even what its own agent wrote may be gone from it.
 const Known = z.array(z.object({ id: z.string(), line: z.string() }))
 export const AgentMemoryNote = z.object({
   conversationId: z.string(), providerSessionId: z.string().nullable(), epoch: z.number(), builtAt: z.number(), note: z.string(),
   known: Known.nullable().optional(),
-  opened: Known.nullable().optional()
+  opened: Known.nullable().optional(), cutAt: z.number().nullable().optional()
 })
 export type AgentMemoryNote = z.infer<typeof AgentMemoryNote>
 const knownOf = (raw: unknown): KnownMemory[] | null => {
@@ -149,14 +150,14 @@ export class AgentMemoryStore {
   }
 
   note(conversationId: string): AgentMemoryNote | null {
-    const row = this.db.prepare('SELECT conversation_id AS conversationId, provider_session_id AS providerSessionId, epoch, built_at AS builtAt, note, known, opened FROM agent_memory_notes WHERE conversation_id = ?').get(conversationId)
+    const row = this.db.prepare('SELECT conversation_id AS conversationId, provider_session_id AS providerSessionId, epoch, built_at AS builtAt, note, known, opened, cut_at AS cutAt FROM agent_memory_notes WHERE conversation_id = ?').get(conversationId)
     return row ? AgentMemoryNote.parse({ ...row, known: knownOf(row.known), opened: knownOf(row.opened) }) : null
   }
 
   saveNote(note: AgentMemoryNote): void {
-    this.db.prepare(`INSERT INTO agent_memory_notes (conversation_id, provider_session_id, epoch, built_at, note, known, opened) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(conversation_id) DO UPDATE SET provider_session_id = excluded.provider_session_id, epoch = excluded.epoch, built_at = excluded.built_at, note = excluded.note, known = excluded.known, opened = excluded.opened`)
-      .run(note.conversationId, note.providerSessionId, note.epoch, note.builtAt, note.note, note.known ? JSON.stringify(note.known) : null, note.opened ? JSON.stringify(note.opened) : null)
+    this.db.prepare(`INSERT INTO agent_memory_notes (conversation_id, provider_session_id, epoch, built_at, note, known, opened, cut_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(conversation_id) DO UPDATE SET provider_session_id = excluded.provider_session_id, epoch = excluded.epoch, built_at = excluded.built_at, note = excluded.note, known = excluded.known, opened = excluded.opened, cut_at = excluded.cut_at`)
+      .run(note.conversationId, note.providerSessionId, note.epoch, note.builtAt, note.note, note.known ? JSON.stringify(note.known) : null, note.opened ? JSON.stringify(note.opened) : null, note.cutAt ?? null)
   }
 
   // The conversation is gone; nothing reads its note again.

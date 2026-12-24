@@ -93,7 +93,7 @@ describe('AgentMemoryStore', () => {
     expect(store.note(CONVERSATION)).toBeNull()
     store.saveNote({ conversationId: CONVERSATION, providerSessionId: null, epoch: 0, builtAt: 1000, note: '<agent_memory>…' })
     store.saveNote({ conversationId: CONVERSATION, providerSessionId: 'session-2', epoch: 1, builtAt: 2000, note: '<agent_memory>new' })
-    expect(store.note(CONVERSATION)).toEqual({ conversationId: CONVERSATION, providerSessionId: 'session-2', epoch: 1, builtAt: 2000, note: '<agent_memory>new', known: null, opened: null })
+    expect(store.note(CONVERSATION)).toEqual({ conversationId: CONVERSATION, providerSessionId: 'session-2', epoch: 1, builtAt: 2000, note: '<agent_memory>new', known: null, opened: null, cutAt: null })
     // With the entries its session knows, kept beside it.
     const known = [{ id: 'abc', line: '[abc] (通用) 结论先行' }]
     store.saveNote({ conversationId: CONVERSATION, providerSessionId: 'session-2', epoch: 1, builtAt: 3000, note: '<agent_memory>new', known })

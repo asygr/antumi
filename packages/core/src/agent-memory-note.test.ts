@@ -349,6 +349,29 @@ describe('the notes an agent starts with', () => {
     expect(await say('seventh')).toBe(memoryUpdateMessage({ added: [line], removed: [] }, 'seventh'))
   })
 
+  it('tells a session again what its own agent wrote before its context was compacted, and not what it wrote after', async () => {
+    // The clock the entries are written by.
+    now = Date.now()
+    const created = await chats.create('claude', [project], false, { profile: reviewer })
+    const session = created.sessionId!
+    const say = async (text: string) => {
+      await chats.send(created.id, text)
+      await settle()
+      return daemon.written(session).flatMap((frame) => {
+        const message = typeof frame === 'object' && frame !== null && Reflect.get(frame, 'type') === 'user' ? Reflect.get(frame, 'message') : null
+        return message ? [String(Reflect.get(message, 'content'))] : []
+      }).at(-1)
+    }
+    const { memory: before } = await memories.remember(created.id, { text: '压缩前自己记的' })
+    expect(await say('first')).toBe('first')
+    now = before.createdAt
+    daemon.emit(session, { type: 'system', subtype: 'compact_boundary' })
+    await expect.poll(() => Date.now()).toBeGreaterThan(now)
+    await memories.remember(created.id, { text: '压缩后自己记的' })
+    expect(await say('second')).toBe(memoryUpdateMessage({ added: [{ id: before.id, line: memoryLine(before) }], removed: [] }, 'second'))
+    expect(await say('third')).toBe('third')
+  })
+
   it('finds a session named only once it opened, and keeps the epoch its memory was read at', async () => {
     const created = await codexOpens(chats.create('codex', [project], false, { profile: as('codex') }), 'thread-9')
     const first = told()
