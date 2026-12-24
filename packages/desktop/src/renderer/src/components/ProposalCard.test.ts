@@ -131,6 +131,24 @@ describe('a proposal changed before it is made', () => {
   })
 })
 
+describe('the form of a proposed agent', () => {
+  const open = () => {
+    if (agent.kind !== 'agent') throw new Error('an agent')
+    testCore.setState({ conversations: { [conversation.id]: conversation } })
+    editAgentProfile(TEST_HOST, agent.fields, { conversationId: conversation.id, requestId: 'r' })
+    expect(useWindow.getState().selectedConversationId).toBeNull()
+    captured.nodes = []
+    renderToStaticMarkup(createElement(AgentsView))
+    const form = captured.nodes.find(({ props }) => typeof props.onSaved === 'function' && typeof props.onCancel === 'function')
+    if (typeof form?.props.onSaved !== 'function' || typeof form.props.onCancel !== 'function') throw new Error('no form')
+    return { save: form.props.onSaved, cancel: form.props.onCancel }
+  }
+  it.each(['save', 'cancel'] as const)('goes back to the chat it was proposed in on %s', (how) => {
+    open()[how](duty)
+    expect(useWindow.getState()).toMatchObject({ section: 'conversations', selectedConversationId: conversation.id })
+  })
+})
+
 describe('a proposal in the conversation', () => {
   it('points at its card, then says in a line how it came out', () => {
     expect(line(agent)).toContain('提议创建「周报」')

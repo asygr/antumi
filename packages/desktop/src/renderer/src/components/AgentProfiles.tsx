@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker, AgentProfileDraft } from '@antumi/protocol'
 import { agentProfileTemplateSeed, type AgentProfileTemplate } from '../agent-profile-templates'
-import { useAgentGroupsSupported, useCore, useDiscussionPresetsSupported, useHostKey, usePerform } from '../core-store'
+import { openConversationTarget, useAgentGroupsSupported, useCore, useDiscussionPresetsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
 import { rememberConfigurationHost } from '../front-host'
 import { askConfirm } from '../confirm-dialog'
@@ -213,12 +213,15 @@ function ProfilesView() {
     if (drafted) saveProfileDraft(host, PROFILE_DRAFTED_KEY, null)
     if (proposal) saveProfileDraft(host, profileProposalDraftKey(proposal.requestId), null)
     useProfileEditor.of(host).setState({ view: 'list', templatesOpen: false, importOpen: false, copyFrom: null, imported: null, drafted: null })
+    // Back to the chat it was proposed in, its card as it is now.
+    if (proposal) openConversationTarget(proposal.conversationId)
   }
   // Back to the starting points, with what was written to draft from still in its box.
   const restart = () => { leave(); useProfileEditor.of(host).setState({ templatesOpen: true }) }
   const showSaved = (saved: AgentProfile) => {
     const current = useProfileEditor.of(host).getState()
     if (current.view !== 'editor' || current.editorKey !== editorKey) return
+    if (proposal && !current.profile) return leave()
     if (!current.profile) setQuery('')
     setTab('active')
     useProfileEditor.of(host).setState({ profile: saved, seed: null, template: null, copyFrom: null, imported: null, drafted: null, ...(current.drafted ? { describing: '' } : {}) })
