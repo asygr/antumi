@@ -530,7 +530,9 @@
     "holdsOtherWorktrees": "Has other worktrees inside. Clean those first",
     "channelNotConnected": "The connection is not up yet. Pair once it is.",
     "worktreeRootNotIgnored": "Add this folder to .gitignore or .git/info/exclude before using it for worktrees",
-    "worktreeRootInWorktree": "Worktrees cannot go inside another worktree"
+    "worktreeRootInWorktree": "Worktrees cannot go inside another worktree",
+    "memoryUndone": "This was already undone.",
+    "memoryHistoryNotFound": "This record is no longer kept."
   },
   "AgentCoordinator": {
     "coordinates": "Coordinates only",
@@ -953,7 +955,6 @@
     "memory": "Memory",
     "memoryOff": "Off",
     "memoryCount": "{count} {count, plural, one {entry} other {entries}}",
-    "memoryCountWaiting": "{count} kept · {waiting} to review",
     "memorySaveHint": "Changes to entries take effect at once; “Saved memories apply at once” is saved with the agent.",
     "selectAllTargets": "Select all",
     "selectNoTargets": "Clear",
@@ -7760,7 +7761,28 @@
     "noteLeft": "Left · view",
     "noteTitle": "Leave {name} a note",
     "noteHint": "It starts every later run with this. Write what should hold from now on, not this task’s details.",
-    "thisProject": "This project ({name})"
+    "thisProject": "This project ({name})",
+    "view": "View",
+    "entries": "Entries",
+    "history": "History",
+    "historyEmpty": "Nothing has changed yet. Every change shows here and can be undone for 90 days.",
+    "historyFailed": "Could not read its history: {reason}",
+    "added": "Added",
+    "dropped": "Deleted",
+    "rewrote": "Changed",
+    "showRest": "Show {count} more",
+    "acceptedByYou": "accepted by you",
+    "undo": "Undo",
+    "undone": "Undone",
+    "undoPartly": "Undone except for {count} {count, plural, one {entry} other {entries}}: {reasons}",
+    "undoNothing": "Nothing undone: {reasons}",
+    "undoFull": "Undoing this would exceed the scope’s limit, so nothing changed. Delete or merge some entries first.",
+    "undoSkip.gone": "the entry is no longer there",
+    "undoSkip.changed": "it was changed again since",
+    "undoSkip.present": "the entry is already back",
+    "undoSkip.duplicate": "the same words are already there",
+    "reviewHeld": "{count} proposals are waiting. Auto-review continues once you handle some.",
+    "clearConfirmUndoable": "Clear all of {name}’s memory? {count} {count, plural, one {entry} other {entries}} will be deleted. Those in use can be put back from History; those awaiting review cannot."
   },
   "memoryTools": {
     "save": "Save to memory",

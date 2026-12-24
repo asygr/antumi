@@ -422,6 +422,8 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
   'memory-secret': t('labels.memorySecret'),
   'memory-off': t('labels.memoryOff'),
   'memory-not-found': t('labels.memoryNotFound'),
+  'memory-undone': t('labels.memoryUndone'),
+  'memory-history-not-found': t('labels.memoryHistoryNotFound'),
   'memory-forget-held': t('labels.memoryForgetHeld'),
   'memory-project-unreadable': t('labels.memoryProjectUnreadable')
 }))

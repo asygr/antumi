@@ -30,6 +30,7 @@ import { AgentRoutePicker } from './AgentRoutePicker'
 import { ChatPicker } from './ChatPicker'
 import { modeLabel, modeOptions } from './ChatOptionsBar'
 import { AgentWechatAccess } from './AgentWechatAccess'
+import { CountBadge } from './CountBadge'
 import { InfoTip } from './InfoTip'
 import { Segmented, Toggle } from './SettingsControls'
 import { GroupedChecklist } from './GroupedChecklist'
@@ -310,7 +311,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const memory = useAgentMemories(remembering?.id ?? null)
   const waiting = memory?.memories.filter((each) => each.status === 'pending').length ?? 0
   const memoryCount = !remembering ? t('ProfileEditor.afterSaving') : !memory ? '' : !memory.enabled ? t('ProfileEditor.memoryOff')
-    : waiting > 0 ? t('ProfileEditor.memoryCountWaiting', { count: memory.memories.length - waiting, waiting }) : t('ProfileEditor.memoryCount', { count: memory.memories.length })
+    : t('ProfileEditor.memoryCount', { count: memory.memories.length - waiting })
   // What it has on its hands is read from what is saved, so an agent being made has none to show.
   const workSupported = useLastReached(useAgentWorkSupported())
   const working = workSupported ? profile : null
@@ -370,13 +371,13 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const routinesDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : routines > 0 ? t('ProfileEditor.routineCount', { count: routines }) : t('ProfileEditor.none')
   const channelsDetail = !profile ? t('ProfileEditor.afterSaving')
     : [ownedChannels.length > 0 ? t('ProfileEditor.connectionCount', { count: ownedChannels.length }) : t('ProfileEditor.none'), threadsWaiting > 0 && t('ProfileEditor.workWaiting', { count: threadsWaiting })].filter(Boolean).join(' · ')
-  const nav: Record<ProfileEditorSection, { title: string; detail: string; icon: typeof PersonIcon }> = {
+  const nav: Record<ProfileEditorSection, { title: string; detail: string; icon: typeof PersonIcon; waiting?: number }> = {
     config: { title: t('ProfileEditor.config'), detail: configDetail, icon: SlidersIcon },
     home: { title: t('AgentHome.title'), detail: homeDetail, icon: ChatIcon },
     work: { title: t('ProfileEditor.work'), detail: workDetail, icon: BoardIcon },
     routines: { title: t('ProfileEditor.routines'), detail: routinesDetail, icon: ClockIcon },
     channels: { title: t('ProfileEditor.channels'), detail: channelsDetail, icon: GroupChatIcon },
-    memory: { title: t('ProfileEditor.memory'), detail: memorySummary, icon: BookmarkIcon }
+    memory: { title: t('ProfileEditor.memory'), detail: memorySummary, icon: BookmarkIcon, waiting }
   }
   const sections = shown.map((id) => ({ id, ...nav[id] }))
   const section = creating ? 'config' : agentPageSection(shown, picked, activity)
@@ -562,7 +563,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     <div className="squad-page-body profile-editor" data-creating={creating || undefined} onKeyDown={(event) => { if (event.target instanceof HTMLElement && event.target.closest('dialog')) return; if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!busy && (draft.dirty || !profile)) event.currentTarget.querySelector('form')?.requestSubmit() } }}>
     <div className="profile-editor-layout">
       {!creating && <nav className="profile-editor-nav" aria-label={t('ProfileEditor.navigation')}>
-        {sections.map(({ id, title, detail, icon: Icon }) => <button key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><Icon /><span><strong>{title}</strong><small>{detail}</small></span></button>)}
+        {sections.map(({ id, title, detail, icon: Icon, waiting: count }) => <button key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => setSection(id)}><Icon /><span><strong>{title}{count ? <CountBadge count={count} role="img" aria-label={t('AgentMemories.callWaiting', { count })} title={t('AgentMemories.callWaiting', { count })} /> : null}</strong><small>{detail}</small></span></button>)}
       </nav>}
       <div className="profile-editor-content" data-tip-area="">
 

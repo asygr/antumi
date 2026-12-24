@@ -67,6 +67,15 @@ beforeEach(() => {
   setLocale('zh-CN')
 })
 
+it('says on an agent\'s card how many of its memory\'s entries wait, and nothing where none do or it has no memory page', () => {
+  const other = AgentProfile.parse({ ...profile, id: id(9), name: 'Writer' })
+  const waiting = () => renderToStaticMarkup(createElement(AgentsView)).match(/<button[^>]*class="agent-profile-memories"[^>]*>.*?<\/button>/g)?.map((button) => button.replace(/<[^>]*>/g, ''))
+  testCore.setState({ agentProfiles: { [profile.id]: profile, [other.id]: other }, agentMemoryPending: { [profile.id]: 3 } })
+  expect(waiting()).toEqual(['3 条记忆待确认'])
+  testCore.setState({ agentProfiles: { [profile.id]: { ...profile, audience: 'channels' } } })
+  expect(waiting()).toBeUndefined()
+})
+
 describe('agent list search boxes', () => {
   it('names the search above my agents and keeps the original empty state', () => {
     let html = renderToStaticMarkup(createElement(AgentsView))

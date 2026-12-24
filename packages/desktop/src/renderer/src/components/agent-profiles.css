@@ -28,6 +28,11 @@
 .agent-profile-engine { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; color: var(--text-muted); font-size: 12px; }
 .agent-profile-engine > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-profile-engine .agent-mark { width: 14px; height: 14px; }
+/* Entries of its memory waiting for the user: there to be found, not to call out. */
+.agent-profile-memories { display: inline-flex; align-items: center; align-self: center; gap: 4px; height: 24px; margin: 0 12px 8px; padding: 0 8px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.agent-profile-memories:hover { background: var(--fill); color: var(--text); }
+.agent-profile-memories:focus-visible { outline: 2px solid var(--focus); }
+.agent-profile-memories svg { width: 14px; height: 14px; }
 .agent-profile-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; padding: 0 12px 12px; }
 .agent-profile-card-actions .button { padding: 4px 8px; font-size: 12px; }
 .agent-profile-card-actions .tool-button { flex-shrink: 0; }

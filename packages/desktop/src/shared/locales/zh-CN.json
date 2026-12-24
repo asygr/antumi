@@ -530,7 +530,9 @@
     "holdsOtherWorktrees": "里面还有别的 worktree，请先清理它们",
     "channelNotConnected": "接入还没连上，连上后再绑定。",
     "worktreeRootNotIgnored": "请先将这个目录加入 .gitignore 或 .git/info/exclude，再用来存放 worktree",
-    "worktreeRootInWorktree": "worktree 不能放在另一个 worktree 里面"
+    "worktreeRootInWorktree": "worktree 不能放在另一个 worktree 里面",
+    "memoryUndone": "这一步已经撤回过了。",
+    "memoryHistoryNotFound": "这条历史记录已经不在了。"
   },
   "AgentCoordinator": {
     "coordinates": "只协调",
@@ -953,7 +955,6 @@
     "memory": "记忆",
     "memoryOff": "已关闭",
     "memoryCount": "{count} 条",
-    "memoryCountWaiting": "{count} 条 · {waiting} 条待确认",
     "memorySaveHint": "记忆条目的改动立即生效；「记下的直接生效」随配置保存。",
     "selectAllTargets": "全选",
     "selectNoTargets": "全不选",
@@ -7760,7 +7761,28 @@
     "noteLeft": "已留下，查看",
     "noteTitle": "给「{name}」留一条记忆",
     "noteHint": "它之后每次开始工作都会带上这一条。写今后也适用的要求，不写这次任务的内容。",
-    "thisProject": "本项目（{name}）"
+    "thisProject": "本项目（{name}）",
+    "view": "查看",
+    "entries": "条目",
+    "history": "历史",
+    "historyEmpty": "还没有改动。之后的每次改动都会列在这里，90 天内可以撤回。",
+    "historyFailed": "没能读取历史：{reason}",
+    "added": "加了",
+    "dropped": "删了",
+    "rewrote": "改了",
+    "showRest": "展开其余 {count} 条",
+    "acceptedByYou": "你接受的",
+    "undo": "撤回",
+    "undone": "已撤回",
+    "undoPartly": "其余已撤回，跳过 {count} 条：{reasons}",
+    "undoNothing": "没有撤回：{reasons}",
+    "undoFull": "撤回后会超出这个范围的上限，什么都没有改。先删掉或合并几条，再撤回。",
+    "undoSkip.gone": "这条已经不在了",
+    "undoSkip.changed": "这条之后又改过",
+    "undoSkip.present": "这条已经放回来了",
+    "undoSkip.duplicate": "同样的话已经有了",
+    "reviewHeld": "自动整理的提议已满 {count} 条，处理后才会继续整理。",
+    "clearConfirmUndoable": "清空「{name}」的全部记忆？{count} 条都会删除。生效的可以在「历史」里撤回，待确认的不能。"
   },
   "memoryTools": {
     "save": "存入记忆",

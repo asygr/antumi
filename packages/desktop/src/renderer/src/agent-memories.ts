@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect } from 'react'
-import { RpcError, memoryCapacity, memoryUse, type AgentCall, type AgentMemory, type ChatItem, type Conversation, type MemoryScope, type RpcConnection } from '@antumi/protocol'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { MAX_REVIEW_PENDING, RpcError, memoryCapacity, memoryUse, type AgentCall, type AgentMemory, type ChatItem, type Conversation, type MemoryHistoryRecord, type MemoryScope, type MemoryUndoResult, type RpcConnection } from '@antumi/protocol'
 import { changeAgentMemories, useAgentMemorySupported, useCore, watchAgentMemories, type AgentMemoryList, useHostKey } from './core-store'
 import { getLanguage, t } from './i18n'
-import { reasonText } from './labels'
+import { dayWithWeekday, reasonText } from './labels'
 import { memoryNoteProfile, memoryWrite, type MemoryStanding } from './memory-tool-presentation'
 import type { HostKey } from '../../shared/backend-location'
 
@@ -64,6 +64,69 @@ export function memoryGroups(memories: readonly AgentMemory[]): MemoryGroup[] {
     const own = active.filter((memory) => memory.project === project)
     return own.length > 0 ? [{ project, memories: own, used: memoryUse(memories, project), capacity: memoryCapacity(project) }] : []
   })
+}
+
+// Whether the review stands still for its own proposals waiting on the user, as core decides it
+// (AgentMemoryService.reviewBasis).
+export function reviewHeld(list: Pick<AgentMemoryList, 'memories' | 'enabled' | 'review'>): boolean {
+  return list.enabled && list.review === true && list.memories.filter((memory) => memory.origin === 'review' && memory.status === 'pending').length >= MAX_REVIEW_PENDING
+}
+
+// An agent's history, newest first, read again whenever its memory changes while it is shown.
+// records null until core answers; problem: why its latest reading failed.
+export function useMemoryHistory(profileId: string, limit: number): { records: MemoryHistoryRecord[] | null; problem: string | null; retry: () => void } {
+  const rpc = useCore((s) => s.rpc)
+  const [asked, setAsked] = useState(0)
+  const [read, setRead] = useState<{ records: MemoryHistoryRecord[] | null; problem: string | null }>({ records: null, problem: null })
+  useEffect(() => {
+    if (!rpc) return
+    let latest = 0
+    const load = async () => {
+      const asking = ++latest
+      try {
+        const { records } = await rpc.call('agentMemories.history', { profileId, limit })
+        if (asking === latest) setRead({ records, problem: null })
+      } catch (error) {
+        if (asking === latest) setRead((current) => ({ ...current, problem: memoryProblemText(error) }))
+      }
+    }
+    void load()
+    const off = rpc.on('agentMemories.changed', (changed) => { if (changed.profileId === profileId) void load() })
+    return () => { latest = -1; off() }
+  }, [rpc, profileId, limit, asked])
+  return { ...read, retry: () => setAsked((count) => count + 1) }
+}
+
+// The history by the day each was done, as it is read: newest first.
+export function memoryHistoryDays(records: readonly MemoryHistoryRecord[], now: number): { label: string; records: MemoryHistoryRecord[] }[] {
+  const days = new Map<string, MemoryHistoryRecord[]>()
+  for (const record of records) {
+    const day = new Date(record.at).toDateString()
+    days.set(day, [...(days.get(day) ?? []), record])
+  }
+  const today = new Date(now)
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+  return [...days].map(([day, own]) => ({
+    label: day === today.toDateString() ? t('usageFormat.thisDay') : day === yesterday.toDateString() ? t('labels.yesterday') : dayWithWeekday(new Date(day)),
+    records: own
+  }))
+}
+
+// What the user is told of an undo that did not do all of it, in one line; null when it did.
+export function undoShortfall({ record, skipped }: MemoryUndoResult): string | null {
+  if (skipped.length === 0) return null
+  const reasons = [...new Set(skipped.map(({ reason }) => t(`AgentMemories.undoSkip.${reason}`)))].join(' · ')
+  return record ? t('AgentMemories.undoPartly', { count: skipped.length, reasons }) : t('AgentMemories.undoNothing', { reasons })
+}
+
+// Takes back one action of the history; shortfall: what to say where not all of it was done.
+export async function undoAgentMemory(rpc: RpcConnection | null, id: number): Promise<{ shortfall: string | null }> {
+  if (!rpc) return { shortfall: t('coreStore.notConnectedToAntumiCore') }
+  try {
+    return { shortfall: undoShortfall(await rpc.call('agentMemories.undo', { id })) }
+  } catch (error) {
+    return { shortfall: error instanceof RpcError && error.reason === 'memory-full' ? t('AgentMemories.undoFull') : memoryProblemText(error) }
+  }
 }
 
 // Where a new entry may go: everywhere, or a project the agent already remembers something of,

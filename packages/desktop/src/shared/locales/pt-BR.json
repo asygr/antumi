@@ -530,7 +530,9 @@
     "holdsOtherWorktrees": "Há outros worktrees dentro. Limpe-os primeiro",
     "channelNotConnected": "A conexão ainda não está ativa. Vincule quando estiver.",
     "worktreeRootNotIgnored": "Adicione esta pasta ao .gitignore ou ao .git/info/exclude antes de usá-la para worktrees",
-    "worktreeRootInWorktree": "Árvores de trabalho não podem ficar dentro de outra árvore de trabalho"
+    "worktreeRootInWorktree": "Árvores de trabalho não podem ficar dentro de outra árvore de trabalho",
+    "memoryUndone": "Isto já foi desfeito.",
+    "memoryHistoryNotFound": "Este registro não existe mais."
   },
   "AgentCoordinator": {
     "coordinates": "Somente coordenadas",
@@ -953,7 +955,6 @@
     "memory": "Memória",
     "memoryOff": "Desligado",
     "memoryCount": "{count} {count, plural, one {entrada} other {entradas}}",
-    "memoryCountWaiting": "{count} mantido · {waiting} para revisar",
     "memorySaveHint": "As alterações nas entradas entram em vigor imediatamente; “Memórias salvas aplicam-se imediatamente” é salva com o agente.",
     "selectAllTargets": "Selecionar tudo",
     "selectNoTargets": "Limpar",
@@ -7760,7 +7761,28 @@
     "noteLeft": "Esquerda · visualizar",
     "noteTitle": "Deixe {name} uma nota",
     "noteHint": "Ele começa a cada execução posterior com isso. Escreva o que deve acontecer a partir de agora, não os detalhes desta tarefa.",
-    "thisProject": "Este projeto ({name})"
+    "thisProject": "Este projeto ({name})",
+    "view": "Visualização",
+    "entries": "Entradas",
+    "history": "Histórico",
+    "historyEmpty": "Nada mudou ainda. Cada alteração aparece aqui e pode ser desfeita por 90 dias.",
+    "historyFailed": "Não foi possível ler o histórico: {reason}",
+    "added": "Adicionou",
+    "dropped": "Excluiu",
+    "rewrote": "Alterou",
+    "showRest": "Mostrar mais {count}",
+    "acceptedByYou": "aceita por você",
+    "undo": "Desfazer",
+    "undone": "Desfeito",
+    "undoPartly": "Desfeito, exceto {count} {count, plural, one {entrada} other {entradas}}: {reasons}",
+    "undoNothing": "Nada foi desfeito: {reasons}",
+    "undoFull": "Desfazer isto ultrapassaria o limite do escopo, então nada mudou. Exclua ou mescle algumas entradas primeiro.",
+    "undoSkip.gone": "a entrada não existe mais",
+    "undoSkip.changed": "ela foi alterada de novo depois",
+    "undoSkip.present": "a entrada já voltou",
+    "undoSkip.duplicate": "o mesmo texto já existe",
+    "reviewHeld": "{count} propostas aguardam. A revisão automática continua quando você tratar algumas.",
+    "clearConfirmUndoable": "Limpar toda a memória de {name}? {count} {count, plural, one {entrada será excluída} other {entradas serão excluídas}}. As que estão em uso podem voltar pelo Histórico; as que aguardam revisão, não."
   },
   "memoryTools": {
     "save": "Salvar na memória",

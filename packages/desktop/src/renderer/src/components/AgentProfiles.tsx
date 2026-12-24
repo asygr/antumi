@@ -16,7 +16,7 @@ import { agentAvatarMotion } from '../avatar-motion'
 import { useJustFinished } from '../chat-motion'
 import { usePinnedAgentStatus } from '../pinned-agent-status'
 import { AgentAvatar } from './AgentAvatar'
-import { AgentIcon, ArchiveIcon, ChannelPlatformIcon, ChatIcon, CheckIcon, ChevronDownIcon, CommentAddIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderIcon, ImageIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, RevertIcon, TrashIcon } from './icons'
+import { AgentIcon, ArchiveIcon, BookmarkIcon, ChannelPlatformIcon, ChatIcon, CheckIcon, ChevronDownIcon, CommentAddIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderIcon, ImageIcon, MoreIcon, PencilIcon, PinIcon, PlusIcon, RevertIcon, TrashIcon } from './icons'
 import { useUnsavedSquad } from '../squad-unsaved'
 import { HostAway, useEditorOpen, useHostAway, useLastReached } from './HostAway'
 import { AgentsPageHeader } from './AgentsPageHeader'
@@ -29,7 +29,7 @@ import type { BatchImportResult } from './AgentMarkdownBatch'
 import { runLimited } from '../agent-markdown-batch'
 import { channelStateText } from './AgentChannels'
 import { useChannels } from '../channels'
-import { agentMode, channelPlatform, coordinates, forChannels, allowsChannels } from '@antumi/protocol'
+import { agentMode, channelOpenings, channelPlatform, coordinates, forChannels, allowsChannels } from '@antumi/protocol'
 import { useHostPreferences } from '../host-preferences'
 import { newAgentConversation, pinAgent } from '../pinned-agents'
 import { openAgentHome, useAgentHomeSupported } from '../agent-home'
@@ -134,6 +134,9 @@ function ProfilesView() {
   const pinned = useHostPreferences((state) => state.pinnedAgentIds)
   const channels = useChannels()
   const homes = useAgentHomeSupported()
+  const pendingMemories = useCore((state) => state.agentMemoryPending)
+  // One locked down on every chat platform it answers on has no memory page to lead to (AgentProfileEditor).
+  const memoriesWaiting = (item: AgentProfile) => !forChannels(item) || channels.some((channel) => channel.profileId === item.id && channelOpenings(channel).includes(true)) ? pendingMemories[item.id] ?? 0 : 0
   const canDelete = useCore((state) => state.rpc?.features.includes('agent-profile-deletion') ?? false)
   const canDeleteActive = useCore((state) => state.rpc?.features.includes('agent-profile-active-deletion') ?? false)
   const [tab, setTab] = useState<'active' | 'archived'>('active')
@@ -332,6 +335,7 @@ function ProfilesView() {
           </button>
           {!selecting && <button type="button" className="tool-button agent-profile-more" aria-label={t('AgentProfiles.moreActions')} data-tooltip={t('AgentProfiles.moreActions')} aria-haspopup="menu" aria-expanded={cardMenu?.item.id === item.id}
             onClick={(event) => { const trigger = event.currentTarget; setCardMenu(cardMenu ? null : { at: { ...menuBelow(trigger), x: trigger.getBoundingClientRect().right }, trigger, item }) }}><MoreIcon /></button>}
+          {!selecting && memoriesWaiting(item) > 0 && <button type="button" className="agent-profile-memories" onClick={() => openAgentProfile(host, item.id, 'memory')}><BookmarkIcon />{t('AgentMemories.callWaiting', { count: memoriesWaiting(item) })}</button>}
           {!selecting && <footer className="agent-profile-card-actions">
             {item.archivedAt === null && !forChannels(item) && <>
               {homes && <button type="button" className="tool-button" aria-label={t('AgentHome.title')} data-tooltip={t('AgentHome.title')} onClick={() => void openAgentHome(host, item.id)}><ChatIcon /></button>}

@@ -1,16 +1,17 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { InfoTip } from './InfoTip'
-import { MAX_MEMORY_CHARS, type AgentMemory, type AgentProfile } from '@antumi/protocol'
-import { memoryAfter, memoryCount, memoryGroups, memoryNearlyFull, memoryProjectNames, memoryReplaced, memoryScopes, repeatedClick, saveAgentMemory, useAgentMemories, useAgentMemoriesProblem, withAccepted, writingNext } from '../agent-memories'
+import { MAX_MEMORY_CHARS, MAX_REVIEW_PENDING, type AgentMemory, type AgentProfile } from '@antumi/protocol'
+import { memoryAfter, memoryCount, memoryGroups, memoryNearlyFull, memoryProjectNames, memoryReplaced, memoryScopes, repeatedClick, reviewHeld, saveAgentMemory, useAgentMemories, useAgentMemoriesProblem, withAccepted, writingNext } from '../agent-memories'
 import { askConfirm } from '../confirm-dialog'
 import { timeAgo } from '../conversation-state'
-import { changeAgentMemories, loadAgentMemories, selectConversation, useCore, useHostKey, usePerform } from '../core-store'
+import { changeAgentMemories, loadAgentMemories, selectConversation, useAgentMemoryHistorySupported, useCore, useHostKey, usePerform } from '../core-store'
 import { t } from '../i18n'
 import { MEMORY_ORIGIN_LABEL, chatDayAndTime } from '../labels'
 import { useNow } from '../usage-format'
+import { AgentMemoryHistory } from './AgentMemoryHistory'
 import { ChatPicker } from './ChatPicker'
 import { PencilIcon, PlusIcon, TrashIcon } from './icons'
-import { Toggle } from './SettingsControls'
+import { Segmented, Toggle } from './SettingsControls'
 import './agent-memories.css'
 
 // What a saved agent remembers from one run to the next (docs/ARCHITECTURE.md, 智能体记忆), in its
@@ -78,10 +79,14 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
   const headingId = useId()
   const pendingId = useId()
   const reviewId = useId()
+  const viewId = useId()
   const list = useAgentMemories(profile.id)
   const problem = useAgentMemoriesProblem(profile.id)
   const rpc = useCore((s) => s.rpc)
   const now = useNow(60_000)
+  const keepsHistory = useAgentMemoryHistorySupported()
+  const [view, setView] = useState<'entries' | 'history'>('entries')
+  const past = keepsHistory && view === 'history'
   const section = useRef<HTMLElement>(null)
   // The entry being rewritten, or 'new' for the one being added.
   const [writing, setWriting] = useState<string | null>(null)
@@ -129,7 +134,7 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
     focus(next ? `[data-memory-text="${CSS.escape(next)}"]` : '[data-memory-add]')
   })
   const clear = () => act('clear', async () => {
-    if (!await askConfirm({ message: t('AgentMemories.clearConfirm', { name: profile.name, count: memories.length }), confirm: t('AgentMemories.clear'), danger: true })) return
+    if (!await askConfirm({ message: t(keepsHistory ? 'AgentMemories.clearConfirmUndoable' : 'AgentMemories.clearConfirm', { name: profile.name, count: memories.length }), confirm: t('AgentMemories.clear'), danger: true })) return
     if (!await perform((rpc) => rpc.call('agentMemories.clear', { profileId: profile.id }))) return
     changeAgentMemories(host, profile.id, (current) => ({ ...current, memories: [] }))
     settle(null)
@@ -172,13 +177,12 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
   </li>
   return <section ref={section} className="agent-memories" aria-labelledby={headingId}>
     <div className="profile-editor-section-heading agent-memories-heading">
-      <div><h3 id={headingId}>{t('ProfileEditor.memory')}<InfoTip text={t('AgentMemories.hint')} /></h3></div>
+      <div><h3 id={headingId}>{t('ProfileEditor.memory')}<InfoTip text={t(list?.enabled === false ? 'AgentMemories.offNote' : 'AgentMemories.hint')} /></h3></div>
       <Toggle labelId={headingId} checked={list?.enabled ?? false} disabled={!list || busy !== null} onChange={(enabled) => void configure({ enabled })} />
     </div>
     {!list ? (problem
       ? <div className="agent-memories-empty agent-memories-failed" role="alert"><p>{t('AgentMemories.loadFailed', { reason: problem })}</p><button type="button" className="button" disabled={!rpc} onClick={() => { if (rpc) void loadAgentMemories(host, rpc, profile.id) }}>{t('PluginPage.retry')}</button></div>
       : <p className="agent-memories-empty muted">{t('DashboardPanel.loading')}</p>) : <>
-      {!list.enabled && <p className="profile-editor-note">{t('AgentMemories.offNote')}</p>}
       {/* A core without the review says nothing of it. */}
       {list.enabled && list.review !== undefined && <div className="agent-memories-review">
         <div><h4 id={reviewId}>{t('AgentMemories.review')}<InfoTip text={t('AgentMemories.reviewHint')} /></h4></div>
@@ -186,22 +190,33 @@ export function AgentMemories({ profile, settings }: { profile: AgentProfile; se
       </div>}
       {list.enabled && settings}
       <div className="agent-memories-actions">
-        <button type="button" className="button" data-memory-add="" disabled={writing === 'new'} onClick={() => write('new')}><PlusIcon />{t('AgentMemories.add')}</button>
-        {memories.length > 0 && <button type="button" className="button ghost" disabled={busy !== null} onClick={() => void clear()}>{t('AgentMemories.clear')}</button>}
+        {keepsHistory && <>
+          <span id={viewId} className="visually-hidden">{t('AgentMemories.view')}</span>
+          <Segmented labelId={viewId} value={view} options={[{ value: 'entries', label: t('AgentMemories.entries') }, { value: 'history', label: t('AgentMemories.history') }]} onChange={setView} />
+        </>}
+        {!past && <div>
+          <button type="button" className="button" data-memory-add="" disabled={writing === 'new'} onClick={() => write('new')}><PlusIcon />{t('AgentMemories.add')}</button>
+          {memories.length > 0 && <button type="button" className="button ghost" disabled={busy !== null} onClick={() => void clear()}>{t('AgentMemories.clear')}</button>}
+        </div>}
       </div>
-      {writing === 'new' && <MemoryForm profileId={profile.id} memory={null} scopes={memoryScopes(memories)} projectName={projectName} held={held} onDraft={(draft) => { unsaved.current = draft }} onClose={() => close('new')} />}
-      {memories.length === 0 && writing !== 'new' && <p className="agent-memories-empty">{t('AgentMemories.empty')}</p>}
-      {pending.length > 0 && <section className="agent-memory-group" data-pending="" aria-labelledby={pendingId}>
-        <header><h4 id={pendingId}>{t('AgentMemories.pending')}<InfoTip text={t('AgentMemories.pendingHint')} /></h4><span className="agent-memory-group-meta">{memoryCount(pending.length)}</span></header>
-        <ul>{pending.map(row)}</ul>
-      </section>}
-      {groups.map((group) => <section key={group.project ?? EVERYWHERE} className="agent-memory-group" aria-label={group.project === null ? t('AgentMemories.everywhere') : projectName(group.project)}>
-        <header>
-          <h4 title={group.project ?? undefined}>{group.project === null ? t('AgentMemories.everywhere') : projectName(group.project)}</h4>
-          <span className="agent-memory-group-meta" data-near={memoryNearlyFull(group) || undefined}>{t(memoryNearlyFull(group) ? 'AgentMemories.capacityNearlyFull' : 'AgentMemories.capacity', { used: memoryCount(group.used), limit: memoryCount(group.capacity) })}</span>
-        </header>
-        <ul>{group.memories.map(row)}</ul>
-      </section>)}
+      {past && <AgentMemoryHistory profileId={profile.id} projectName={projectName} />}
+      {/* Kept while the history shows, for the words typed in a form open here. */}
+      <div className="agent-memories-entries" hidden={past}>
+        {writing === 'new' && <MemoryForm profileId={profile.id} memory={null} scopes={memoryScopes(memories)} projectName={projectName} held={held} onDraft={(draft) => { unsaved.current = draft }} onClose={() => close('new')} />}
+        {memories.length === 0 && writing !== 'new' && <p className="agent-memories-empty">{t('AgentMemories.empty')}</p>}
+        {pending.length > 0 && <section className="agent-memory-group" data-pending="" aria-labelledby={pendingId}>
+          <header><h4 id={pendingId}>{t('AgentMemories.pending')}<InfoTip text={t('AgentMemories.pendingHint')} /></h4><span className="agent-memory-group-meta">{memoryCount(pending.length)}</span></header>
+          {reviewHeld(list) && <p className="agent-memory-held">{t('AgentMemories.reviewHeld', { count: MAX_REVIEW_PENDING })}</p>}
+          <ul>{pending.map(row)}</ul>
+        </section>}
+        {groups.map((group) => <section key={group.project ?? EVERYWHERE} className="agent-memory-group" aria-label={group.project === null ? t('AgentMemories.everywhere') : projectName(group.project)}>
+          <header>
+            <h4 title={group.project ?? undefined}>{group.project === null ? t('AgentMemories.everywhere') : projectName(group.project)}</h4>
+            <span className="agent-memory-group-meta" data-near={memoryNearlyFull(group) || undefined}>{t(memoryNearlyFull(group) ? 'AgentMemories.capacityNearlyFull' : 'AgentMemories.capacity', { used: memoryCount(group.used), limit: memoryCount(group.capacity) })}</span>
+          </header>
+          <ul>{group.memories.map(row)}</ul>
+        </section>)}
+      </div>
     </>}
   </section>
 }

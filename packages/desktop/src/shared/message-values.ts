@@ -522,6 +522,8 @@ export interface MessageValues {
   "labels.channelNotConnected": NoValues
   "labels.worktreeRootNotIgnored": NoValues
   "labels.worktreeRootInWorktree": NoValues
+  "labels.memoryUndone": NoValues
+  "labels.memoryHistoryNotFound": NoValues
   "AgentCoordinator.coordinates": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
@@ -932,7 +934,6 @@ export interface MessageValues {
   "ProfileEditor.memory": NoValues
   "ProfileEditor.memoryOff": NoValues
   "ProfileEditor.memoryCount": { count: number | string }
-  "ProfileEditor.memoryCountWaiting": { count: unknown; waiting: unknown }
   "ProfileEditor.memorySaveHint": NoValues
   "ProfileEditor.selectAllTargets": NoValues
   "ProfileEditor.selectNoTargets": NoValues
@@ -7104,6 +7105,27 @@ export interface MessageValues {
   "AgentMemories.noteTitle": { name: unknown }
   "AgentMemories.noteHint": NoValues
   "AgentMemories.thisProject": { name: unknown }
+  "AgentMemories.view": NoValues
+  "AgentMemories.entries": NoValues
+  "AgentMemories.history": NoValues
+  "AgentMemories.historyEmpty": NoValues
+  "AgentMemories.historyFailed": { reason: unknown }
+  "AgentMemories.added": NoValues
+  "AgentMemories.dropped": NoValues
+  "AgentMemories.rewrote": NoValues
+  "AgentMemories.showRest": { count: unknown }
+  "AgentMemories.acceptedByYou": NoValues
+  "AgentMemories.undo": NoValues
+  "AgentMemories.undone": NoValues
+  "AgentMemories.undoPartly": { count: number | string; reasons: unknown }
+  "AgentMemories.undoNothing": { reasons: unknown }
+  "AgentMemories.undoFull": NoValues
+  "AgentMemories.undoSkip.gone": NoValues
+  "AgentMemories.undoSkip.changed": NoValues
+  "AgentMemories.undoSkip.present": NoValues
+  "AgentMemories.undoSkip.duplicate": NoValues
+  "AgentMemories.reviewHeld": { count: unknown }
+  "AgentMemories.clearConfirmUndoable": { name: unknown; count: number | string }
   "memoryTools.save": NoValues
   "memoryTools.saved": NoValues
   "memoryTools.notSaved": NoValues
