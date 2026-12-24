@@ -15,6 +15,21 @@ export function homeFollows(conversation: Home, profile: Followed): boolean {
     && !((conversation.projectPaths ?? []).length === 0 && conversation.referencePaths?.length)
 }
 
+type ModelChoice = { model?: string | null | undefined; effort?: string | null | undefined }
+
+// What a home takes over of its agent's model and effort as the user edits them (null, the
+// default); null where neither changed, so what the user picked in the conversation stays. An
+// effort alone goes with the agent's own model, not with another picked here. kept: the agent as
+// the conversation has it. chosen: what it runs on now. Nothing is taken from an agent on another
+// model provider than the conversation, which stays on its own: the model is that provider's.
+export function followedModel(kept: ModelChoice, saved: ModelChoice & { modelProvider?: string | null | undefined }, chosen: ModelChoice & { modelProvider?: string | null | undefined }): { model: string | null; effort: string | null } | null {
+  const model = saved.model ?? null
+  const effort = saved.effort ?? null
+  if ((saved.modelProvider ?? null) !== (chosen.modelProvider ?? null)) return null
+  if (model !== (kept.model ?? null)) return { model, effort }
+  return effort !== (kept.effort ?? null) && (chosen.model ?? null) === model ? { model, effort } : null
+}
+
 // Whether the conversation is that agent's home now.
 export function isHome(conversation: Home & Pick<Conversation, 'id'>, profile: Followed & Pick<AgentProfile, 'homeConversationId'>): boolean {
   return profile.homeConversationId === conversation.id && homeFollows(conversation, profile)
