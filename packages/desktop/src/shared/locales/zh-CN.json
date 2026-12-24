@@ -561,7 +561,26 @@
     "worktreeRootNotIgnored": "请先将这个目录加入 .gitignore 或 .git/info/exclude，再用来存放 worktree",
     "worktreeRootInWorktree": "worktree 不能放在另一个 worktree 里面",
     "memoryUndone": "这一步已经撤回过了。",
-    "memoryHistoryNotFound": "这条历史记录已经不在了。"
+    "memoryHistoryNotFound": "这条历史记录已经不在了。",
+    "followUpOpen": "它又在做事了，去它的子会话里直接说",
+    "followUpStopped": "这项委派没有做完，请用「继续」让它接着做",
+    "followUpWorktreeStopped": "worktree 委派中断后不能接着做，请重新委派",
+    "followUpUndelivered": "它的结果还没交回主会话，等交回后再提",
+    "followUpParentGone": "主会话已不在或已归档",
+    "followUpCannotDelegate": "主会话现在不能委派",
+    "followUpMemberGone": "它的子会话已删除或归档，请重新委派",
+    "followUpAgentGone": "做这项委派的智能体已删除，请另选一个重新委派",
+    "followUpNotCallable": "主会话现在不能调用这个智能体（已归档、停用或不在允许名单里）",
+    "followUpReadOnly": "主会话现在只读，会改文件的成员不能接着做",
+    "followUpAgentReads": "这个智能体现在只读，不能接着改文件",
+    "followUpFenced": "主会话在规划或只读，这个成员不是按只读启动的，请重新委派",
+    "followUpLimit": "这项委派跟进的次数到上限了，请重新委派",
+    "followUpMoved": "主会话的项目目录变了，请重新委派",
+    "followUpWorktreeGone": "它的 worktree 已经清理，请重新委派",
+    "followUpWorktreeMerged": "它的分支已经合并，请从现在的代码重新委派",
+    "followUpWorktreeUnclear": "确认不了它的 worktree 现在的状态（分支换了，或 Git 读不出来），请重新委派",
+    "followUpQuota": "它的额度用完了，等恢复后再提",
+    "followUpFull": "派出去还没结束的活太多了，等其中一项结束后再提"
   },
   "AgentCoordinator": {
     "coordinates": "只协调",
@@ -2819,7 +2838,9 @@
     "redirectHint": "会打断成员正在做的这一步，已改的文件保留",
     "steerHint": "只插进成员正在进行的这一轮，不会另开回合",
     "notTaken": "这一轮已经结束或现在不能插话，消息没有发送",
-    "imagesNeedSteer": "图片需要通过「立刻插入」发送。移除图片后可以发送文字。"
+    "imagesNeedSteer": "图片需要通过「立刻插入」发送。移除图片后可以发送文字。",
+    "followUpPlaceholder": "它做完了。对这件事还有要求就写在这里{keys}",
+    "followUpHint": "它在这里接着做，结果照常交回主会话"
   },
   "WechatRemote": {
     "title": "微信远程",
@@ -9051,5 +9072,12 @@
     "said": "没有创建「{name}」，你回了：{text}",
     "replaced": "「{name}」已被新的提议取代",
     "closed": "「{name}」已不需要处理"
+  },
+  "AgentCallFollowUp": {
+    "ask": "接着提要求",
+    "title": "让「{name}」接着做",
+    "hint": "它会在原来的子会话里接着做，结果照常交回主会话。",
+    "placeholder": "对这件事还有什么要求？",
+    "send": "交给它"
   }
 }

@@ -561,7 +561,26 @@
     "worktreeRootNotIgnored": "Add this folder to .gitignore or .git/info/exclude before using it for worktrees",
     "worktreeRootInWorktree": "Worktrees cannot go inside another worktree",
     "memoryUndone": "This was already undone.",
-    "memoryHistoryNotFound": "This record is no longer kept."
+    "memoryHistoryNotFound": "This record is no longer kept.",
+    "followUpOpen": "It is at work again; write to it in its own conversation",
+    "followUpStopped": "This delegation did not finish. Resume it instead",
+    "followUpWorktreeStopped": "A worktree delegation that stopped cannot go on. Delegate it again",
+    "followUpUndelivered": "Its result has not reached the main conversation yet. Try again once it has",
+    "followUpParentGone": "The main conversation is gone or archived",
+    "followUpCannotDelegate": "The main conversation cannot delegate now",
+    "followUpMemberGone": "Its conversation was deleted or archived. Delegate it again",
+    "followUpAgentGone": "The agent that did it was deleted. Delegate to another",
+    "followUpNotCallable": "The main conversation may not call this agent now (archived, turned off or not on its list)",
+    "followUpReadOnly": "The main conversation is read-only now, so a member that edits files cannot go on",
+    "followUpAgentReads": "This agent is read-only now and cannot go on editing files",
+    "followUpFenced": "The main conversation is planning or read-only, and this member was not started to only read",
+    "followUpLimit": "It was asked for more as often as it may be. Delegate it again",
+    "followUpMoved": "The main conversation’s projects changed. Delegate it again",
+    "followUpWorktreeGone": "Its worktree was cleaned up. Delegate it again",
+    "followUpWorktreeMerged": "Its branch is merged. Delegate again from the code as it is now",
+    "followUpWorktreeUnclear": "How its worktree stands cannot be told (branch switched, or Git cannot read it). Delegate it again",
+    "followUpQuota": "Its quota is used up. Try again once it resets",
+    "followUpFull": "Too much is handed out already. Try again once something ends"
   },
   "AgentCoordinator": {
     "coordinates": "Coordinates only",
@@ -2819,7 +2838,9 @@
     "redirectHint": "Interrupts the step the member is on; files it changed are kept",
     "steerHint": "Goes into the turn the member is running; it never starts another",
     "notTaken": "The turn has ended or cannot take a message right now. Your message wasn’t sent.",
-    "imagesNeedSteer": "Images require Insert now. Remove the images to send text here."
+    "imagesNeedSteer": "Images require Insert now. Remove the images to send text here.",
+    "followUpPlaceholder": "It is done. Write what else it should do on this{keys}",
+    "followUpHint": "It goes on here; the result comes back to the main conversation"
   },
   "WechatRemote": {
     "title": "WeChat remote",
@@ -9051,5 +9072,12 @@
     "said": "“{name}” was not created. You said: {text}",
     "replaced": "“{name}” was replaced by a newer proposal",
     "closed": "“{name}” is no longer needed"
+  },
+  "AgentCallFollowUp": {
+    "ask": "Ask for more",
+    "title": "Ask {name} for more",
+    "hint": "It goes on in the conversation it worked in; the result comes back to the main conversation.",
+    "placeholder": "What else is there to do on this?",
+    "send": "Hand it over"
   }
 }

@@ -751,13 +751,14 @@ export class AgentProfileService {
 
   // The caller passes a word on to a member at work, as the user told it to: into the turn the
   // member runs, where the user's own message in its conversation goes, or not at all. One that is
-  // done goes on with it as its next task (followUp); answers the how-manieth, else null.
-  async steer(parentId: string, callId: string, text: string): Promise<number | null> {
+  // done goes on with it as its next task (followUp); answers the how-manieth, else null. by user:
+  // the user asks a done one for more themselves; into one at work they write in its conversation.
+  async steer(parentId: string, callId: string, text: string, by: CallerQuestionAnswerer = 'caller'): Promise<number | null> {
     return this.serially(async () => {
       if (this.closed) throw new Rejection('core-stopping')
       const call = this.store.call(callId)
       if (call.parentId !== parentId) throw new Rejection('agent-call-forbidden')
-      if (!agentCallOpen(call)) return this.followUp(call, text.trim())
+      if (!agentCallOpen(call) || by === 'user') return this.followUp(call, text.trim(), by)
       if (call.state === 'queued' || call.state === 'starting' || !this.lookup(call.conversationId)) throw new Rejection('chat-no-steer', '成员还在排队或启动，没有正在进行的回合，消息没有发送')
       const said = await withAsked(this.memory?.instructed(call.conversationId, text), text)
       if (said.references) await this.chats.steer(call.conversationId, said.text, [], undefined, said.references)
@@ -770,7 +771,7 @@ export class AgentProfileService {
   // call queues again as one taken up again does, so it waits for the directories it edits, a slot
   // and the caller's turn like any other, and its result comes back once more. What is its caller's
   // and its user's to give is weighed as it stands now, not as it was handed out.
-  private async followUp(call: AgentCall, text: string): Promise<number> {
+  private async followUp(call: AgentCall, text: string, by: CallerQuestionAnswerer): Promise<number> {
     const found = this.lookup(call.parentId)
     const parent = found && found.archivedAt == null ? found : null
     const blocker = checkFollowUpAgentCall(call, await this.followUpNow(call, parent))
@@ -782,7 +783,7 @@ export class AgentProfileService {
     await this.chats.validateStartOptions(profile.agent, { permissionMode: mode.permissionMode, model: profile.model, effort: profile.effort, serviceTier: call.serviceTier }, profile.modelProvider ?? undefined)
     if (!fenced) await this.chats.followCallerMode(call.conversationId, mode.permissionMode, mode.permissionMode === agentBypassMode(profile.agent))
     const attempt = call.attempt + 1
-    const followUps = [...(call.followUps ?? []), { text, at: Date.now(), attempt }]
+    const followUps = [...(call.followUps ?? []), { text, at: Date.now(), attempt, ...(by === 'user' ? { by } : {}) }]
     this.patch(call.id, {
       ...mode, state: 'queued', attempt, redirects: 0, followUps, resumedFrom: null, result: null, error: null, delivered: false, waiting: null, endedAt: null,
       // Read again when it ends.
@@ -1228,7 +1229,7 @@ const FOLLOW_UP_BLOCKED: Record<AgentCallFollowUpBlocker, string> = {
 function assignment(call: AgentCall): string {
   const asked = latestFollowUp(call)
   if (!asked) return call.instruction
-  return [`你之前已经完成并交回了这项委派，主会话现在对同一件事提出后续要求：\n${asked.text}`,
+  return [`你之前已经完成并交回了这项委派，${asked.by === 'user' ? '用户' : '主会话'}现在对同一件事提出后续要求：\n${asked.text}`,
     '在已有的成果上接着做，只做这项后续要求。项目文件在你交回之后可能改过：先看清当前状态（比如 git 改动），不要覆盖别人的改动。原任务如下（备查，已经完成，不要重做）：',
     call.instruction].join('\n\n')
 }
@@ -1259,7 +1260,7 @@ function worktreeNote(call: AgentCall) {
 // The result of a done call asked for more, as the caller reads it: which ask it answers.
 function followUpNote(call: AgentCall) {
   const asked = latestFollowUp(call)
-  return asked ? { followUp: { number: call.followUps?.length, asked: asked.text.slice(0, 500), instruction: call.instruction.slice(0, 500) } } : {}
+  return asked ? { followUp: { number: call.followUps?.length, asked: asked.text.slice(0, 500), ...(asked.by === 'user' ? { askedBy: '用户直接对成员提的，不是你提的' } : {}), instruction: call.instruction.slice(0, 500) } } : {}
 }
 
 // A result of a call taken up again, as the caller reads it: the task it was, when and why it had

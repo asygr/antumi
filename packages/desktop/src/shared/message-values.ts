@@ -551,6 +551,25 @@ export interface MessageValues {
   "labels.worktreeRootInWorktree": NoValues
   "labels.memoryUndone": NoValues
   "labels.memoryHistoryNotFound": NoValues
+  "labels.followUpOpen": NoValues
+  "labels.followUpStopped": NoValues
+  "labels.followUpWorktreeStopped": NoValues
+  "labels.followUpUndelivered": NoValues
+  "labels.followUpParentGone": NoValues
+  "labels.followUpCannotDelegate": NoValues
+  "labels.followUpMemberGone": NoValues
+  "labels.followUpAgentGone": NoValues
+  "labels.followUpNotCallable": NoValues
+  "labels.followUpReadOnly": NoValues
+  "labels.followUpAgentReads": NoValues
+  "labels.followUpFenced": NoValues
+  "labels.followUpLimit": NoValues
+  "labels.followUpMoved": NoValues
+  "labels.followUpWorktreeGone": NoValues
+  "labels.followUpWorktreeMerged": NoValues
+  "labels.followUpWorktreeUnclear": NoValues
+  "labels.followUpQuota": NoValues
+  "labels.followUpFull": NoValues
   "AgentCoordinator.coordinates": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
@@ -2679,6 +2698,8 @@ export interface MessageValues {
   "ManagedComposer.steerHint": NoValues
   "ManagedComposer.notTaken": NoValues
   "ManagedComposer.imagesNeedSteer": NoValues
+  "ManagedComposer.followUpPlaceholder": { keys: unknown }
+  "ManagedComposer.followUpHint": NoValues
   "WechatRemote.title": NoValues
   "WechatRemote.connection": NoValues
   "WechatRemote.description": NoValues
@@ -8320,4 +8341,9 @@ export interface MessageValues {
   "ProposalCard.said": { name: unknown; text: unknown }
   "ProposalCard.replaced": { name: unknown }
   "ProposalCard.closed": { name: unknown }
+  "AgentCallFollowUp.ask": NoValues
+  "AgentCallFollowUp.title": { name: unknown }
+  "AgentCallFollowUp.hint": NoValues
+  "AgentCallFollowUp.placeholder": NoValues
+  "AgentCallFollowUp.send": NoValues
 }

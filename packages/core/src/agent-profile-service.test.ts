@@ -1863,6 +1863,25 @@ describe('reusable agent roles and delegated work', () => {
       expect(results()).toHaveLength(2)
     })
 
+    it('takes it from the user by the same rules, and tells the member and the caller whose words they are', async () => {
+      const call = await finished(reviewer.id, 'Review the reminder change')
+      expect(await profiles.steer(parentId, call.id, ' 再看一下时区 ', 'user')).toBe(1)
+      expect(store.call(call.id).followUps).toMatchObject([{ text: '再看一下时区', attempt: 1, by: 'user' }])
+      await running(call.id)
+      expect(sent(session(call.conversationId)).at(-1)).toContain('用户现在对同一件事提出后续要求：\n再看一下时区')
+      // At work again, it is written to in its own conversation, never asked for more from outside.
+      await expect(profiles.steer(parentId, call.id, '也看夏令时', 'user')).rejects.toMatchObject({ reason: 'agent-call-follow-up-open' })
+      complete(session(call.conversationId), 'Time zones are fine')
+      await waitFor(() => results().length === 2)
+      expect(results()[1]?.text).toContain('"askedBy":"用户')
+      complete(session(parentId), 'noted')
+      profiles.tick(); delivery.tick()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      expect(results()).toHaveLength(2)
+      profiles.archive(reviewer.id, true)
+      await expect(profiles.steer(parentId, call.id, '再看', 'user')).rejects.toMatchObject({ reason: 'agent-call-follow-up-not-callable' })
+    })
+
     it('keeps the goes, questions and interruptions of one ask apart from the next', async () => {
       const call = await finished(reviewer.id, 'Review it')
       store.patchCall(call.id, { attempt: 3, redirects: 1 })

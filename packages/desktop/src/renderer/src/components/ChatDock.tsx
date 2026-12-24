@@ -14,6 +14,7 @@ import { ArchivedBar } from './ArchivedBar'
 import { ChatComposer } from './ChatComposer'
 import type { RepairPermission } from './ChatOptionsBar'
 import { ManagedComposer } from './ManagedComposer'
+import { useAgentCalls } from '../agent-calls'
 import { managedInput } from '../managed-input'
 import { archiveConversation } from './ConversationActions'
 import { ChatPinnedCommands } from './ChatPinnedCommands'
@@ -182,8 +183,9 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
   const resting = pane !== null && !pane.active
   const delegated = Boolean(conversation.parentConversationId)
   // A member at work for another conversation takes a message into its turn, or an interruption
-  // to go on from, and nothing else.
-  const managed = managedInput(conversation, Boolean(state?.steerable), useCore((s) => s.rpc?.features) ?? [])
+  // to go on from; one that is done, what else the user wants of it; and nothing else.
+  const call = useAgentCalls(conversation.agentCallId ? conversation.parentConversationId ?? null : null).calls?.find((each) => each.id === conversation.agentCallId) ?? null
+  const managed = managedInput(conversation, Boolean(state?.steerable), useCore((s) => s.rpc?.features) ?? [], call)
   // What the header offers to do with the chat goes with the composer.
   const commandsShown = !waiting && !archived && !resting && !delegated
   const composerHidden = waiting || archived || resting || managed !== null

@@ -4,7 +4,7 @@ import { SkillRef } from './skills'
 import { ModelProviderId } from './model-provider'
 import { MAX_TASK_REPOS } from './task'
 import { UsageWindow } from './usage'
-import { CallerQuestion, MAX_CALLER_QUESTIONS } from './caller-question'
+import { CallerQuestion, CallerQuestionAnswerer, MAX_CALLER_QUESTIONS } from './caller-question'
 import { ChatServiceTierId } from './chat'
 
 // The modes a developing profile may be set to work in when delegated to, least to most left to it.
@@ -193,7 +193,8 @@ export const AgentCallModeSource = z.enum(['agent', 'picked', 'caller', 'fenced'
 export type AgentCallModeSource = z.infer<typeof AgentCallModeSource>
 // A done call is asked for more at most this many times; past that a new member reads the work afresh.
 export const MAX_AGENT_CALL_FOLLOW_UPS = 10
-export const AgentCallFollowUp = z.object({ text: z.string(), at: z.number(), attempt: z.number().int().positive() })
+// by: 'user' where the user asked for it themselves; left out for the caller, as older cores do.
+export const AgentCallFollowUp = z.object({ text: z.string(), at: z.number(), attempt: z.number().int().positive(), by: CallerQuestionAnswerer.optional() })
 export type AgentCallFollowUp = z.infer<typeof AgentCallFollowUp>
 export const AgentCall = z.object({
   id: z.string().uuid(), parentId: z.string().uuid(), conversationId: z.string().uuid(),

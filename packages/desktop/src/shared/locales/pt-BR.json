@@ -561,7 +561,26 @@
     "worktreeRootNotIgnored": "Adicione esta pasta ao .gitignore ou ao .git/info/exclude antes de usá-la para worktrees",
     "worktreeRootInWorktree": "Árvores de trabalho não podem ficar dentro de outra árvore de trabalho",
     "memoryUndone": "Isto já foi desfeito.",
-    "memoryHistoryNotFound": "Este registro não existe mais."
+    "memoryHistoryNotFound": "Este registro não existe mais.",
+    "followUpOpen": "Ele está trabalhando de novo; escreva na conversa dele",
+    "followUpStopped": "Esta delegação não foi concluída. Use Retomar",
+    "followUpWorktreeStopped": "Uma delegação em worktree interrompida não pode continuar. Delegue de novo",
+    "followUpUndelivered": "O resultado ainda não chegou à conversa principal. Tente de novo depois disso",
+    "followUpParentGone": "A conversa principal não existe mais ou foi arquivada",
+    "followUpCannotDelegate": "A conversa principal não pode delegar agora",
+    "followUpMemberGone": "A conversa dele foi excluída ou arquivada. Delegue de novo",
+    "followUpAgentGone": "O agente que fez isso foi excluído. Delegue a outro",
+    "followUpNotCallable": "A conversa principal não pode chamar este agente agora (arquivado, desativado ou fora da lista)",
+    "followUpReadOnly": "A conversa principal está somente leitura; um membro que edita arquivos não pode continuar",
+    "followUpAgentReads": "Este agente agora é somente leitura e não pode continuar editando",
+    "followUpFenced": "A conversa principal está planejando ou somente leitura, e este membro não foi iniciado só para ler",
+    "followUpLimit": "Já recebeu o máximo de pedidos adicionais. Delegue de novo",
+    "followUpMoved": "Os projetos da conversa principal mudaram. Delegue de novo",
+    "followUpWorktreeGone": "O worktree dele foi limpo. Delegue de novo",
+    "followUpWorktreeMerged": "O branch dele já foi mesclado. Delegue de novo a partir do código atual",
+    "followUpWorktreeUnclear": "Não dá para saber o estado do worktree (branch trocado ou ilegível pelo Git). Delegue de novo",
+    "followUpQuota": "A cota dele acabou. Tente de novo quando for renovada",
+    "followUpFull": "Já há trabalho demais em andamento. Tente de novo quando algo terminar"
   },
   "AgentCoordinator": {
     "coordinates": "Somente coordenadas",
@@ -2819,7 +2838,9 @@
     "redirectHint": "Interrompe a etapa em que o membro está; os arquivos que ele alterou são mantidos",
     "steerHint": "Entra no turno em que o membro está em execução; nunca começa outro",
     "notTaken": "O turno terminou ou não é possível receber uma mensagem agora. Sua mensagem não foi enviada.",
-    "imagesNeedSteer": "As imagens requerem inserção agora. Remova as imagens para enviar texto aqui."
+    "imagesNeedSteer": "As imagens requerem inserção agora. Remova as imagens para enviar texto aqui.",
+    "followUpPlaceholder": "Ele terminou. Escreva o que mais deve fazer nisso{keys}",
+    "followUpHint": "Ele continua aqui; o resultado volta à conversa principal"
   },
   "WechatRemote": {
     "title": "WeChat remoto",
@@ -9051,5 +9072,12 @@
     "said": "“{name}” não foi criado. Você disse: {text}",
     "replaced": "“{name}” foi substituído por uma proposta mais nova",
     "closed": "“{name}” não é mais necessário"
+  },
+  "AgentCallFollowUp": {
+    "ask": "Pedir mais",
+    "title": "Pedir mais a {name}",
+    "hint": "Ele continua na conversa em que trabalhou; o resultado volta à conversa principal.",
+    "placeholder": "O que mais há para fazer nisso?",
+    "send": "Entregar"
   }
 }

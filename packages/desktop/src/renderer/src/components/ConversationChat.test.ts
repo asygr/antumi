@@ -112,6 +112,16 @@ describe('images in a member’s input', () => {
     saveComposerDraft(draftKey, EMPTY_DRAFT)
   })
 
+  it('takes only words for one that is done, to go on with', () => {
+    saveComposerDraft(draftKey, { ...EMPTY_DRAFT, text: '再补一条测试' })
+    const html = renderToStaticMarkup(createElement(ManagedComposer, { conversation: member, way: 'followUp' }))
+    expect(html).toContain('它做完了')
+    expect(html).toContain('结果照常交回主会话')
+    expect(html).not.toContain('type="file"')
+    expect(html).not.toContain('data-working')
+    expect(html).toContain('class="button ghost chat-steer-button">交给它</button>')
+  })
+
   it('shows the image picker and makes an image-only draft sendable as a steer', () => {
     saveComposerDraft(draftKey, { ...EMPTY_DRAFT, images: [image] })
     const html = renderToStaticMarkup(createElement(ManagedComposer, { conversation: member, way: 'steer' }))

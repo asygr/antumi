@@ -13,6 +13,7 @@ import { chatDayAndTime, timeOfDay } from '../labels'
 import { ProfileAvatar } from './AgentAvatar'
 import { ChevronRightIcon } from './icons'
 import { callDoingText, openAgentCall, useAgentCalls } from '../agent-calls'
+import { AgentCallFollowUp } from './AgentCallFollowUp'
 import { AgentCallMemoryCount, AgentCallMemoryNote } from './AgentCallMemory'
 import { AgentCallQuestions, useCallQuestions } from './AgentCallQuestions'
 import { DelegationDelivery } from './DelegationDelivery'
@@ -171,6 +172,7 @@ function AgentCallRecord({ call, conversation, shorten, expanded, deliveryPendin
         {call.error && <p className="modal-error" role="status">{call.error}</p>}
         <footer className="delegation-record-actions">
           {call.state !== 'queued' && call.state !== 'starting' && <button type="button" className="link-button" onClick={() => void openAgentCall(call)}>{t('AgentProfiles.openConversation')}</button>}
+          <AgentCallFollowUp call={call} />
           {branch && <button type="button" className="link-button" onClick={() => void copyBranch(branch)}>{copied ? t('AgentProfiles.branchCopied') : t('AgentProfiles.copyBranch')}</button>}
           {call.worktree && gitProjects && <button type="button" className="link-button" onClick={() => openGit(host, call.worktree?.source)}>{t('GitPage.openInGit')}</button>}
           {agentCallOpen(call) && <button type="button" className="link-button" disabled={cancelling} onClick={() => void cancel()}>{t('AgentProfiles.cancelCall')}</button>}

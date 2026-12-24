@@ -57,6 +57,15 @@ beforeEach(() => {
   vi.mocked(useAgentCalls).mockReturnValue({ calls: null, error: null })
 })
 
+it('offers to ask a done member for more, only once done and on a core that does', () => {
+  const asks = (patch: Partial<AgentCall>) => renderCard(patch).includes('接着提要求')
+  expect(asks({ state: 'completed', result: 'ok' })).toBe(false)
+  connect(['agent-profiles', 'agent-call-user-follow-up'])
+  expect(asks({ state: 'completed', result: 'ok' })).toBe(true)
+  expect(asks({ state: 'running' })).toBe(false)
+  expect(asks({ state: 'failed', error: 'x' })).toBe(false)
+})
+
 describe('delegation surfaces', () => {
   it('shows the selected speed on a delegation card separately from its model', () => {
     const profile = { ...call.profile, model: 'gpt-6.2-sol' }
