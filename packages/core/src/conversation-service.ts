@@ -520,6 +520,8 @@ export class ConversationService {
 
   // The questions agents leave for the user (ask_user), and what they propose the user make (antumi_propose).
   private userQuestions: Pick<UserQuestions, 'ask' | 'propose' | 'proposalKinds' | 'request' | 'asks' | 'isOpen' | 'cards' | 'respond' | 'acceptProposal' | 'passOver' | 'takenBack' | 'dismissed'> | null = null
+  // The cards of what its agent left for the user, still open.
+  userAsks(id: string): Extract<ChatItem, { kind: 'question' }>[] { return this.userQuestions?.cards(id) ?? [] }
   setUserQuestions(questions: NonNullable<ConversationService['userQuestions']>): void { this.userQuestions = questions }
 
   askUser(id: string, asked: UserQuestionsInput): { replaced: boolean } {

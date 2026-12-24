@@ -906,7 +906,6 @@
   },
   "ProfileEditor": {
     "work": "Work",
-    "workIdle": "Nothing under way",
     "none": "None",
     "homeNone": "None yet",
     "config": "Configuration",
@@ -915,7 +914,6 @@
     "routinesSaveHint": "The patrol switch takes effect at once, without saving.",
     "homeSaveHint": "Projects are saved with the form; opening or reopening takes effect at once.",
     "channelsSaveHint": "Connection changes take effect at once, without saving.",
-    "workUnderWay": "{count} under way",
     "workWaiting": "{count} waiting on you",
     "agentUnfitForConnections": "This agent’s connections cannot use it.",
     "platformNoLockdown": "This external agent cannot be locked down, so a locked connection cannot use it. Choose another agent, or set this agent’s connections to open.",
@@ -1027,14 +1025,10 @@
     "members": "Members: {names}"
   },
   "AgentWork": {
-    "handedOut": "Handed out",
     "handedOutTo": "Given to {name} · from “{title}”",
     "handedOutAsking": "Waiting on its answer",
     "empty": "Nothing on its hands. Pick it when creating a task, or @ it in a conversation.",
-    "tasks": "Tasks",
-    "calls": "Delegations under way",
     "runs": "Latest routine runs",
-    "done": "Finished tasks",
     "showAll": "Show all {count}",
     "fromChannel": "From a chat platform",
     "awaiting": "Waiting for you",
@@ -1047,7 +1041,15 @@
     "runCompleted": "Completed",
     "runFailed": "Failed",
     "runInterrupted": "Interrupted",
-    "threads": "Chat platform threads"
+    "threads": "Chat platform threads",
+    "waiting": "Waiting for you",
+    "underWay": "Under way",
+    "upcoming": "Coming up",
+    "suggestions": "Suggestions",
+    "suggestionsHint": "What its patrols noted and nobody has done. Hand one over to put the request in its input, for you to change and send.",
+    "finished": "Lately finished",
+    "wakeUp": "Wake-up",
+    "cancelWake": "Cancel the wake-up at {at}"
   },
   "AgentHome": {
     "title": "Home conversation",

@@ -906,7 +906,6 @@
   },
   "ProfileEditor": {
     "work": "工作",
-    "workIdle": "没有在做的",
     "none": "没有",
     "homeNone": "还没有",
     "config": "配置",
@@ -915,7 +914,6 @@
     "routinesSaveHint": "巡视开关立即生效，不用保存。",
     "homeSaveHint": "常驻项目要保存；打开、重开常驻会话立即生效。",
     "channelsSaveHint": "接入的改动立即生效，不用保存。",
-    "workUnderWay": "{count} 项进行中",
     "workWaiting": "{count} 项待你处理",
     "agentUnfitForConnections": "这个智能体现有的接入用不了它。",
     "platformNoLockdown": "这个外部智能体不能锁死，锁死的接入用不了它。请更换外部智能体，或把这个智能体的接入都设成放开。",
@@ -1027,14 +1025,10 @@
     "members": "成员：{names}"
   },
   "AgentWork": {
-    "handedOut": "派出去的活",
     "handedOutTo": "交给 {name} · 来自「{title}」",
     "handedOutAsking": "等它回答",
     "empty": "手上还没有事。建任务时选它执行，或在会话里 @ 它委派。",
-    "tasks": "任务",
-    "calls": "进行中的委派",
     "runs": "定时任务最近的运行",
-    "done": "已完成的任务",
     "showAll": "显示全部 {count} 个",
     "fromChannel": "来自聊天平台",
     "awaiting": "等你回复",
@@ -1047,7 +1041,15 @@
     "runCompleted": "已完成",
     "runFailed": "失败",
     "runInterrupted": "被中断",
-    "threads": "聊天平台上的对话"
+    "threads": "聊天平台上的对话",
+    "waiting": "等你",
+    "underWay": "在做",
+    "upcoming": "接下来",
+    "suggestions": "建议",
+    "suggestionsHint": "巡视记下、还没处理的事。点「交给它」会把要说的话放进它的输入框，改好再发。",
+    "finished": "最近完成",
+    "wakeUp": "叫醒",
+    "cancelWake": "取消 {at} 的叫醒"
   },
   "AgentHome": {
     "title": "常驻会话",

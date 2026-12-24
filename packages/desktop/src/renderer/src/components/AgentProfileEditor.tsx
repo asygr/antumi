@@ -23,7 +23,9 @@ import { channelAgentChoices, channelBlocker, newlyAllowed, openChannelRun, with
 import { MascotAvatar } from './AgentAvatar'
 import { AgentIcon, BoardIcon, BookmarkIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, DownloadIcon, GroupChatIcon, PencilIcon, PersonIcon, RefreshIcon, ShieldCheckIcon, SlidersIcon, WarningIcon } from './icons'
 import { Spinner } from './Spinner'
-import { hasWork, useAgentWork, useAgentWorkSupported, workCounts } from '../agent-work'
+import { agentStatus, agentWaiting, agentWorking, useAgentFacts } from '../agent-status'
+import { hasWork, useAgentWork, useAgentWorkSupported } from '../agent-work'
+import { useNow } from '../usage-format'
 import { agentPageSection, agentPageSections, type AgentPageSection } from '../agent-page-sections'
 import { conversationState } from '../conversation-state'
 import { AgentWork } from './AgentWork'
@@ -323,8 +325,9 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const working = workSupported ? profile : null
   // Read while the page is open: its work, its routines' runs and its threads on chat platforms.
   const work = useAgentWork(working?.id ?? null, true)
-  const { underWay, waiting: waitingOnUser } = work ? workCounts(work) : { underWay: 0, waiting: 0 }
-  const workSummary = [underWay > 0 && t('ProfileEditor.workUnderWay', { count: underWay }), waitingOnUser > 0 && t('ProfileEditor.workWaiting', { count: waitingOnUser })].filter(Boolean).join(' · ')
+  // The same line its card and its pinned row have.
+  const now = useNow(60_000)
+  const facts = useAgentFacts(profile)
   const threads = work?.threads ?? []
   const threadsWaiting = threads.filter((thread) => thread.awaiting).length
   // What the user lets it do, wherever it runs. An agent that only reads has no mode to be held to.
@@ -367,13 +370,14 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     home: homes, work: workSupported, routines: routineProfiles, channels: channelsSupported, memory: memoryOn
   })
   const activity = {
-    home: !toChannels && home !== null, work: work !== null && hasWork(work), routines: routines > 0,
+    home: !toChannels && home !== null, work: work !== null && profile !== null && (hasWork(work) || agentWorking(profile.id, facts).length > 0), routines: routines > 0,
     channels: ownedChannels.length > 0 || threads.length > 0
   }
   const configDetail = lockedDown ? t('ProfileEditor.platformOnly')
     : [t(fields.capability === 'develop' ? 'ProfileEditor.develops' : 'ProfileEditor.readOnly'), coordinating && t('ProfileEditor.dispatchOnly'), modeSummary].filter(Boolean).join(' · ')
   const homeDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : home ? conversationState(home).label : t('ProfileEditor.homeNone')
-  const workDetail = !working ? t('ProfileEditor.afterSaving') : workSummary || t('ProfileEditor.workIdle')
+  const workDetail = !working ? t('ProfileEditor.afterSaving') : agentStatus(working.id, facts, now).text
+  const waitingOnUser = working !== null && (waiting > 0 || agentWaiting(working.id, facts).length > 0)
   const routinesDetail = toChannels ? t('ProfileEditor.platformOnly') : !profile ? t('ProfileEditor.afterSaving') : routines > 0 ? t('ProfileEditor.routineCount', { count: routines }) : t('ProfileEditor.none')
   const channelsDetail = !profile ? t('ProfileEditor.afterSaving')
     : [ownedChannels.length > 0 ? t('ProfileEditor.connectionCount', { count: ownedChannels.length }) : t('ProfileEditor.none'), threadsWaiting > 0 && t('ProfileEditor.workWaiting', { count: threadsWaiting })].filter(Boolean).join(' · ')
@@ -386,7 +390,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     memory: { title: t('ProfileEditor.memory'), detail: memorySummary, icon: BookmarkIcon, waiting }
   }
   const sections = shown.map((id) => ({ id, ...nav[id] }))
-  const section = creating ? 'config' : agentPageSection(shown, picked, activity)
+  const section = creating ? 'config' : agentPageSection(shown, picked, activity, waitingOnUser)
   // Opened on what it has going on once that is known, then held there: work arriving while the
   // user fills in its configuration does not take the page away.
   const settled = !working || work !== null
@@ -647,7 +651,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     </div>}
     </fieldset>
   </form>
-  {!creating && workSupported && <div hidden={section !== 'work'}>{working ? <AgentWork work={work} />
+  {!creating && workSupported && <div hidden={section !== 'work'}>{working ? <AgentWork profile={working} work={work} memories={waiting} onMemory={() => setSection('memory')} />
     : <section className="profile-editor-section"><div className="profile-editor-section-heading"><h3>{t('ProfileEditor.work')}</h3></div><p className="profile-editor-note">{t('ProfileEditor.afterSaving')}</p></section>}</div>}
   {!creating && routineProfiles && <div hidden={section !== 'routines'}>
     <section className="agent-work">

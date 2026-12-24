@@ -883,7 +883,6 @@ export interface MessageValues {
   "AgentChannels.pairExpired": NoValues
   "AgentChannels.pairAgain": NoValues
   "ProfileEditor.work": NoValues
-  "ProfileEditor.workIdle": NoValues
   "ProfileEditor.none": NoValues
   "ProfileEditor.homeNone": NoValues
   "ProfileEditor.config": NoValues
@@ -892,7 +891,6 @@ export interface MessageValues {
   "ProfileEditor.routinesSaveHint": NoValues
   "ProfileEditor.homeSaveHint": NoValues
   "ProfileEditor.channelsSaveHint": NoValues
-  "ProfileEditor.workUnderWay": { count: unknown }
   "ProfileEditor.workWaiting": { count: unknown }
   "ProfileEditor.agentUnfitForConnections": NoValues
   "ProfileEditor.platformNoLockdown": NoValues
@@ -996,14 +994,10 @@ export interface MessageValues {
   "PinnedAgentSection.items": { name: unknown }
   "PinnedDiscussionSection.title": NoValues
   "PinnedDiscussionSection.members": { names: unknown }
-  "AgentWork.handedOut": NoValues
   "AgentWork.handedOutTo": { name: unknown; title: unknown }
   "AgentWork.handedOutAsking": NoValues
   "AgentWork.empty": NoValues
-  "AgentWork.tasks": NoValues
-  "AgentWork.calls": NoValues
   "AgentWork.runs": NoValues
-  "AgentWork.done": NoValues
   "AgentWork.showAll": { count: unknown }
   "AgentWork.fromChannel": NoValues
   "AgentWork.awaiting": NoValues
@@ -1017,6 +1011,14 @@ export interface MessageValues {
   "AgentWork.runFailed": NoValues
   "AgentWork.runInterrupted": NoValues
   "AgentWork.threads": NoValues
+  "AgentWork.waiting": NoValues
+  "AgentWork.underWay": NoValues
+  "AgentWork.upcoming": NoValues
+  "AgentWork.suggestions": NoValues
+  "AgentWork.suggestionsHint": NoValues
+  "AgentWork.finished": NoValues
+  "AgentWork.wakeUp": NoValues
+  "AgentWork.cancelWake": { at: unknown }
   "AgentHome.title": NoValues
   "AgentHome.hint": NoValues
   "AgentHome.none": NoValues

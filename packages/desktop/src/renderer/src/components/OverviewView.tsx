@@ -1,24 +1,22 @@
 import { SupportActions } from './ContactAuthor'
 import { getLanguage, localized, t, tr } from '../i18n'
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { RpcError, type ChatDecision } from '@antumi/protocol'
 import { quickApproval, type ActionableItem } from '../attention'
 import {
   openAttentionItem, refreshAttentionSummaries, selectConversation, selectTask, showView, keepsStats, perform,
   useOverview, useCore, usePerform, useHostKey
 } from '../core-store'
-import { type OverviewFilter, setConversationInspectorOpen, setConversationInspectorTab, setInspectorOpen, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, setSettingsOpen, setTaskInspectorTab, useWindow } from '../window-store'
+import { type OverviewFilter, setOverviewFilter, setOverviewScroll, setOverviewView, setRoutinesOpen, setSchedulesOpen, useWindow } from '../window-store'
 import { DashboardPanel } from './DashboardPanel'
 import { Segmented } from './SettingsControls'
-import { addQuote } from '../chat-quotes'
 import { getAllTodos, receiveTodos, useAllTodos, useTodoOverviewShown } from '../conversation-todos'
 import {
   classifyBatchFailures, completeOverviewTodos, filterOverviewTodos, groupTodosByProject, overviewTodos,
   pruneTodoSelection, selectableTodoTargets, selectedConversationCount, todoKey,
-  type TodoCheckOutcome, type TodoEntry, type TodoGrouping, type TodoLine, type TodoOwnerFilter, type TodoTarget, type TodoProjectGroup
+  type TodoCheckOutcome, type TodoEntry, type TodoGrouping, type TodoOwnerFilter, type TodoTarget, type TodoProjectGroup
 } from '../overview-todos'
-import { handOver, useCanHandOver } from '../todo-hand-over'
-import { TodoMarks } from './TodoMarks'
+import { KeepChecked, openTodos, TodoLineView, type TodoBatchControl } from './TodoLineView'
 import { agentLabel, agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '../labels'
 import { laterByDay, waitBreakdown, type HostRow, type OverviewRow } from '../overview'
 import { markRoutineAllSeen, runRoutineNow } from '../routines'
@@ -37,15 +35,14 @@ import { useExternalSessionsWhen } from '../external-sessions'
 import { useHostPreferences } from '../host-preferences'
 import { usePreferences } from '../preferences'
 import { useProviderProbes } from '../provider-probes'
-import { labelValue } from '../text-punctuation'
 import type { CoreState } from '../host-store'
 import { HostScope, useHostKeys, useHosts } from '../host-scope'
-import { openHostSettings, rememberConfigurationHost, useFrontHost } from '../front-host'
+import { openHostSettings, useFrontHost } from '../front-host'
 import { useMerged } from '../merged-hosts'
 import { EachHost, FrontScope, ItemScope } from './HostScopes'
 import { useInterruptedHosts } from '../host-links'
-import { useHostMarks, type HostMarks } from '../host-marks'
-import { HostMark, Mark, RowHostMark, spokenMark } from './HostMark'
+import { useHostMarks } from '../host-marks'
+import { HostMark, Mark, RowHostMark } from './HostMark'
 import { coreOf, hostOf } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
 import { useHostPlace } from '../host-place'
@@ -288,114 +285,6 @@ function Panel({ title, count, actions, children }: { title: string; count: numb
 
 function Rows({ rows, section }: { rows: HostRow[]; section: 'mine' | 'running' | 'unread' }) {
   return <ul className="overview-rows">{rows.map((row) => <HostScope key={row.key} host={row.host}><Row row={row} section={section} /></HostScope>)}</ul>
-}
-
-// Where a conversation's (or its task's) to-dos are: its chat, with the inspector on them.
-function openTodos(entry: Pick<TodoEntry, 'taskId' | 'conversationId'>): void {
-  if (entry.taskId) {
-    selectTask(entry.taskId)
-    showView('chat')
-    setInspectorOpen(true)
-    setTaskInspectorTab('todos')
-  } else {
-    selectConversation(entry.conversationId)
-    setConversationInspectorOpen(true)
-    setConversationInspectorTab('todos')
-  }
-}
-
-// Items checked off on this visit to the overview, kept on show (done) until the user leaves it.
-const KeepChecked = createContext<(itemId: string) => void>(() => {})
-
-type TodoBatchControl = {
-  active: boolean
-  busy: boolean
-  selected: ReadonlySet<string>
-  toggle: (key: string) => void
-  toggleMany: (keys: readonly string[], checked: boolean) => void
-}
-
-// One item: checked off here as in its conversation, and unchecked again while it is still on show;
-// in batch mode, selects the item instead of submitting immediately. One its agent can take on is
-// handed to it as the to-dos panel does, a quote waiting in that chat's input for the user to send.
-function TodoLineView({ entry, line, batch, markOf = () => null, showSource = false }: { entry: TodoEntry; line: TodoLine; batch: TodoBatchControl; markOf?: HostMarks['row']; showSource?: boolean }) {
-  const host = useHostKey()
-  const interrupted = useInterruptedHosts()
-  const perform = usePerform()
-  const [busy, setBusy] = useState(false)
-  const keep = useContext(KeepChecked)
-  const { done } = line.item
-  const { conversationId } = line
-  const open = () => openTodos({ taskId: entry.taskId, conversationId })
-  const itemKey = todoKey(conversationId, line.groupId, line.item.id)
-  const picked = batch.active && !done && batch.selected.has(itemKey)
-  const check = async () => {
-    if (busy) return
-    setBusy(true)
-    keep(itemKey)
-    const groups = await perform((rpc) => rpc.call('todos.check', { id: conversationId, groupId: line.groupId, itemId: line.item.id, done: !done }))
-    if (groups) receiveTodos(conversationId, groups)
-    setBusy(false)
-  }
-  const checkboxLabel = batch.active
-    ? showSource
-      ? picked ? t('OverviewView.deselectTodoItemFromSource', { value1: line.item.text, value2: entry.title }) : t('OverviewView.selectTodoItemFromSource', { value1: line.item.text, value2: entry.title })
-      : picked ? t('OverviewView.deselectTodoItem', { value1: line.item.text }) : t('OverviewView.selectTodoItem', { value1: line.item.text })
-    : showSource
-      ? done ? t('OverviewView.markIncompleteFromSource', { value1: line.item.text, value2: entry.title }) : t('OverviewView.completeTodoItemFromSource', { value1: line.item.text, value2: entry.title })
-      : labelValue(done ? t('OverviewView.markIncomplete') : t('ChatSubagents.done'), line.item.text)
-  const canHandOver = useCanHandOver(line.item)
-  const agentAction = !batch.active && canHandOver ? (
-    <span className="overview-actions overview-secondary">
-      <button type="button" className="button ghost" aria-label={labelValue(t('TodoMarks.handOver'), line.item.text)} data-tooltip={t('TodoMarks.handOverHint')}
-        onClick={() => void handOver(host, conversationId, line.groupId, line.item)}>{t('TodoMarks.handOver')}</button>
-    </span>
-  ) : !batch.active && line.item.owner === 'agent' && !done && (
-    <span className="overview-actions overview-secondary">
-      <button type="button" className="button ghost" aria-label={t('OverviewView.assignToAgent_1297', { value1: line.item.text })} data-tooltip={t('OverviewView.openConversationAndPutThisInTheComposer')}
-        onClick={() => {
-          addQuote(conversationId, null, line.item.text, t('OverviewView.pleaseHandleThisToDoAndMarkIt'))
-          open()
-        }}>{t('OverviewView.assignToAgent')}</button>
-    </span>
-  )
-  return (
-    <li className={showSource ? 'overview-todo-line overview-todo-line-sourced' : 'overview-todo-line'} data-owner={line.item.owner} data-done={done || undefined} data-selected={picked || undefined}>
-      <input
-        type="checkbox"
-        checked={batch.active ? picked : done}
-        disabled={batch.active ? done || batch.busy : busy}
-        aria-label={checkboxLabel}
-        onChange={batch.active ? () => batch.toggle(itemKey) : () => void check()}
-      />
-      {showSource ? (
-        <div className="overview-todo-body">
-          <span className="overview-todo-main"><span className="overview-todo-text">{line.item.text}</span><TodoMarks item={line.item} /></span>
-          <div className="overview-todo-source-row">
-            <button
-              type="button"
-              className="overview-todo-source"
-              aria-label={t('OverviewView.openSourceConversation', { value1: entry.title }) + spokenMark(host, markOf(host), interrupted(host))}
-              title={t('OverviewView.openSourceConversation', { value1: entry.title })}
-              onClick={open}
-            >
-              <span className="overview-todo-source-icon" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
-              <span>{entry.title}</span>
-            </button>
-            <Mark mark={markOf(host)} interrupted={interrupted(host)} />
-            <span className="overview-todo-group">{line.group}{line.note ? ` · ${line.note}` : ''}</span>
-          </div>
-        </div>
-      ) : (
-        <>
-          <span className="overview-todo-text">{line.item.text}</span>
-          <TodoMarks item={line.item} />
-          <span className="overview-todo-group">{line.group}{line.note ? ` · ${line.note}` : ''}</span>
-        </>
-      )}
-      {agentAction}
-    </li>
-  )
 }
 
 const SHOWN_TODOS = 3

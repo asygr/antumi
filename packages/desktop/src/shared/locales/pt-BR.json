@@ -906,7 +906,6 @@
   },
   "ProfileEditor": {
     "work": "Trabalhar",
-    "workIdle": "Nada em andamento",
     "none": "Nenhum",
     "homeNone": "Nenhum ainda",
     "config": "Configuração",
@@ -915,7 +914,6 @@
     "routinesSaveHint": "A opção de patrulha entra em vigor imediatamente, sem salvar.",
     "homeSaveHint": "Os projetos são salvos com o formulário; a abertura ou reabertura entra em vigor imediatamente.",
     "channelsSaveHint": "As alterações de conexão entram em vigor imediatamente, sem serem salvas.",
-    "workUnderWay": "{count} em andamento",
     "workWaiting": "{count} esperando por você",
     "agentUnfitForConnections": "As conexões deste agente não podem utilizá-lo.",
     "platformNoLockdown": "Este agente externo não pode ser bloqueado, portanto, uma conexão bloqueada não pode utilizá-lo. Escolha outro agente ou defina as conexões deste agente como abertas.",
@@ -1027,14 +1025,10 @@
     "members": "Membros: {names}"
   },
   "AgentWork": {
-    "handedOut": "Distribuído",
     "handedOutTo": "Dado a {name} · de “{title}”",
     "handedOutAsking": "Esperando sua resposta",
     "empty": "Nada em suas mãos. Escolha-o ao criar uma tarefa ou marque-o com @ em uma conversa.",
-    "tasks": "Tarefas",
-    "calls": "Delegações em andamento",
     "runs": "Últimas execuções de rotina",
-    "done": "Tarefas concluídas",
     "showAll": "Mostrar tudo {count}",
     "fromChannel": "De uma plataforma de chat",
     "awaiting": "Esperando por você",
@@ -1047,7 +1041,15 @@
     "runCompleted": "Concluído",
     "runFailed": "Fracassado",
     "runInterrupted": "Interrompido",
-    "threads": "Tópicos da plataforma de bate-papo"
+    "threads": "Tópicos da plataforma de bate-papo",
+    "waiting": "Esperando por você",
+    "underWay": "Em andamento",
+    "upcoming": "A seguir",
+    "suggestions": "Sugestões",
+    "suggestionsHint": "O que as patrulhas anotaram e ninguém fez ainda. Ao entregar um item, o pedido vai para a caixa de texto dele, para você ajustar e enviar.",
+    "finished": "Concluído recentemente",
+    "wakeUp": "Despertar",
+    "cancelWake": "Cancelar o despertar de {at}"
   },
   "AgentHome": {
     "title": "Conversa principal",

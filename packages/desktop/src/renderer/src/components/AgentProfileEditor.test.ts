@@ -111,6 +111,14 @@ it('keeps each permission with what it governs: the mode by the agent and model,
   expect(made).not.toContain('记下的直接生效')
 })
 
+it('opens on its work while something there waits on the user, saying of it what its card does', () => {
+  const asking = { ...home, profile, userQuestion: { requestId: 'ask-user:1', kind: 'question' as const, tool: null, title: '先回滚吗？', decisions: [], open: 1, async: true } }
+  testCore.setState({ agentProfiles: { [profile.id]: { ...profile, homeConversationId: HOME } }, conversations: { [HOME]: asking } })
+  openAgentProfile(TEST_HOST, profile.id)
+  expect(current(page())).toBe('工作')
+  expect(page()).toContain('<small>等你回答 · 先回滚吗？</small>')
+})
+
 it('opens on the home conversation where it has one, and says how it stands', () => {
   testCore.setState({ agentProfiles: { [profile.id]: { ...profile, homeConversationId: HOME } }, conversations: { [HOME]: home } })
   openAgentProfile(TEST_HOST, profile.id)

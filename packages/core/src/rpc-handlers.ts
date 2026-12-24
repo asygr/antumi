@@ -765,7 +765,8 @@ export function createRpcHandlers(
         conversations: conversations.list(),
         handedOut: (conversationId) => ({
           calls: profileService().calls(conversationId), teams: squadCalls?.list(conversationId) ?? [], tasks: taskCalls?.list(conversationId) ?? []
-        })
+        }),
+        asks: (conversationId) => conversations.userAsks(conversationId)
       })
     },
     'agentProfiles.finishedCalls': ({ id }) => ({ count: profileService().finishedCalls(id) }),
