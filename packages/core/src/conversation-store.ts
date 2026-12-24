@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { AgentKind, AgentProfile, BACKGROUND_ASSISTANT_PREFIX, ChatContextUse, ChatServiceTierId, Conversation, ConversationChannel, ConversationMessage, ConversationStage, ProviderRoute, TaskSource, type AgentTold } from '@antumi/protocol'
+import { AgentKind, AgentProfile, BACKGROUND_ASSISTANT_PREFIX, ChatContextUse, ChatServiceTierId, Conversation, ConversationChannel, ConversationMessage, ConversationStage, ProviderRoute, TaskSource, type AgentTold, type RenewalReason } from '@antumi/protocol'
 import { isSqliteBusy } from './sqlite-busy'
 
 const lastEnded = (column: string) => `(SELECT ${column} FROM conversation_stages
@@ -55,9 +55,11 @@ const ImportedItem = z.object({ key: z.string(), stageId: z.string().nullable(),
 export type ImportedItem = z.infer<typeof ImportedItem>
 
 // What a home conversation's provider session was told of its agent. handoff: the file its next
-// message names, where the session took the conversation over and has not heard so yet.
+// message names and why the session is new, where it has yet to hear of them.
 const AgentVersion = z.object({ print: z.string(), coordinates: z.boolean() })
-export type HomeTold = AgentTold & { providerSessionId: string | null; handoff: string | null }
+const HomeHandoff = z.object({ path: z.string(), reason: z.enum(['agent', 'provider']) satisfies z.ZodType<RenewalReason> })
+export type HomeHandoff = z.infer<typeof HomeHandoff>
+export type HomeTold = AgentTold & { providerSessionId: string | null; handoff: HomeHandoff | null }
 
 // An unreadable source is dropped rather than losing the conversation with it.
 function source(raw: unknown): TaskSource | null {
@@ -226,13 +228,13 @@ export class ConversationStore {
     const opened = parsedJson(row?.opened, AgentVersion)
     const told = parsedJson(row?.told, AgentVersion)
     if (!row || !opened || !told) return null
-    return { opened, told, lost: Boolean(row.lost), providerSessionId: row.providerSessionId === null ? null : String(row.providerSessionId), handoff: row.handoff === null ? null : String(row.handoff) }
+    return { opened, told, lost: Boolean(row.lost), providerSessionId: row.providerSessionId === null ? null : String(row.providerSessionId), handoff: parsedJson(row.handoff, HomeHandoff) }
   }
 
   setHomeTold(id: string, { providerSessionId, opened, told, lost, handoff }: HomeTold): void {
     this.db.prepare(`INSERT INTO home_agent_told (conversation_id, provider_session_id, opened, told, lost, handoff) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(conversation_id) DO UPDATE SET provider_session_id = excluded.provider_session_id, opened = excluded.opened, told = excluded.told, lost = excluded.lost, handoff = excluded.handoff`)
-      .run(id, providerSessionId, JSON.stringify(opened), JSON.stringify(told), Number(lost), handoff)
+      .run(id, providerSessionId, JSON.stringify(opened), JSON.stringify(told), Number(lost), handoff && JSON.stringify(handoff))
   }
 
   // Once, as it is created: a conversation stays on the provider it was started on.

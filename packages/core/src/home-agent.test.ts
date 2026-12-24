@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { agentUpdateMessage, hasRenewedHomeNote, parseHandoffMessage, providerEndpoint, withoutMessageNotes, type AgentProfile } from '@antumi/protocol'
+import { agentUpdateMessage, hasRenewedHomeNote, providerEndpoint, renewedHomeMessage, withoutMessageNotes, type AgentProfile } from '@antumi/protocol'
 import { AgentProfileService } from './agent-profile-service'
 import { AgentProfileStore } from './agent-profile-store'
 import { hermes } from './agents/hermes/hermes-adapter'
@@ -68,6 +68,7 @@ describe('a saved agent\'s home conversation', () => {
     await expect.poll(() => chats.agentIdle(home)).toBe(true)
     return sent().at(-1)
   }
+  const handoffIn = (message: string) => /移交文件 (\S+?)，/.exec(message)![1]!
   const update = (text: string) => agentUpdateMessage({ name: worker.name, instructions: worker.instructions }, text)
 
   beforeEach(async () => {
@@ -136,9 +137,10 @@ describe('a saved agent\'s home conversation', () => {
       expect(chats.get(home).modelProvider).toBe(there)
       expect(sent()).toEqual([])
       await reopen()
-      const carried = parseHandoffMessage((await say('second'))!)!
-      expect(carried.note).toBe('second')
-      expect(readFileSync(carried.path, 'utf8')).toContain('first')
+      const carried = (await say('second'))!
+      const file = handoffIn(carried)
+      expect(carried).toBe(renewedHomeMessage(file, 'second', 'provider'))
+      expect(readFileSync(file, 'utf8')).toContain('first')
       expect(await say('third')).toBe('third')
       await restart()
       expect([key(), daemon.spawns.at(-1)!.args.includes('--resume')]).toEqual(['key-there', true])
@@ -155,7 +157,22 @@ describe('a saved agent\'s home conversation', () => {
       expect(key()).not.toBe('key-there')
       expect(optionOf('--model')).toBe('haiku')
       expect(JSON.stringify(daemon.spawns.at(-1)!.args)).toContain('Review first.')
-      expect(parseHandoffMessage((await say('second'))!)).toMatchObject({ note: 'second' })
+      const carried = (await say('second'))!
+      expect(carried).toBe(renewedHomeMessage(handoffIn(carried), 'second', 'agent'))
+    })
+
+    it('moves a home an earlier edit left on the old one, its agent untouched since', async () => {
+      const there = await provider('there')
+      await say('first')
+      save({ modelProvider: there, model: 'there-big', effort: null })
+      // As a version that took the agent over without its provider left it.
+      conversations.setProfile(home, profiles.saved(worker.id)!)
+      expect(chats.get(home).modelProvider).toBeNull()
+      await restart()
+      expect([key(), optionOf('--model')]).toEqual(['key-there', 'there-big'])
+      expect(chats.get(home).modelProvider).toBe(there)
+      const carried = (await say('second'))!
+      expect(carried).toBe(renewedHomeMessage(handoffIn(carried), 'second', 'provider'))
     })
 
     it('keeps the model picked in the conversation while the agent\'s provider and model stay', async () => {
@@ -387,7 +404,7 @@ describe('a saved agent\'s home conversation', () => {
       const carried = await turn('second')
       expect(hasRenewedHomeNote(carried)).toBe(true)
       expect(withoutMessageNotes(carried)).toBe('second')
-      expect(readFileSync(/移交文件 (\S+?)，/.exec(carried)![1]!, 'utf8')).toContain('first')
+      expect(readFileSync(handoffIn(carried), 'utf8')).toContain('first')
       expect(await turn('third')).toBe('third')
       await chats.stop(home)
       expect(await opens('thread-2')).toBe('resumed')

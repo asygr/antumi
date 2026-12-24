@@ -23,7 +23,7 @@ import packageJson from '../package.json' with { type: 'json' }
 import { chatDeliveryStatus, chatSendAttempt } from './chat-delivery-status'
 import type { Transcript } from './agent-transcripts'
 import type { SessionHost } from './daemon-client'
-import { ConversationStore, type HomeTold } from './conversation-store'
+import { ConversationStore, type HomeHandoff, type HomeTold } from './conversation-store'
 import { agentVersion } from './agent-version'
 import { folderChanges, folderDiff, folderHead } from './conversation-changes'
 import { projectGroupPath, projectGroupPaths } from './git-workspaces'
@@ -2392,7 +2392,11 @@ export class ConversationService {
     const kept = conversation.profile
     const saved = this.homeAgent(conversation)
     if (!kept || !saved || agent !== conversation.agent) return
-    if (JSON.stringify(saved) === JSON.stringify(kept)) return
+    // Against what the conversation runs on, which only its agent picks: one left behind by an edit
+    // from before homes followed their agent's provider is moved too.
+    const provider = saved.modelProvider ?? null
+    const moved = provider !== (conversation.modelProvider ?? null)
+    if (!moved && JSON.stringify(saved) === JSON.stringify(kept)) return
     // Without a record of its own, what its session was told is the agent as kept until here.
     const session = this.store.latestStage(conversation.id, agent)?.providerSessionId
     if (session) this.store.setHomeTold(conversation.id, this.homeTold(conversation, kept, session))
@@ -2402,11 +2406,9 @@ export class ConversationService {
     if (held) this.store.setChatOptions(conversation.id, { permissionMode: held, ...(held === 'bypass' ? { allowBypass: true } : {}) })
     // Another provider is moved to as when the user switches a conversation's: this start lets go of
     // the old route and goes on from a handoff, on the agent's own model.
-    const provider = saved.modelProvider ?? null
-    const moved = provider !== (kept.modelProvider ?? null) && provider !== (conversation.modelProvider ?? null)
     if (moved) this.moveToProvider(conversation.id, agent, provider)
     const model = moved ? { model: saved.model, effort: saved.effort }
-      : followedModel(kept, saved, { ...this.store.chatOptions(conversation.id)[agent], modelProvider: conversation.modelProvider })
+      : followedModel(kept, saved, this.store.chatOptions(conversation.id)[agent] ?? {})
     if (model) this.pickModel(conversation.id, agent, model)
   }
 
@@ -2433,7 +2435,7 @@ export class ConversationService {
 
   // Its session began anew: it has the agent as the conversation does. handoff: the file its next
   // message has yet to name.
-  private homeOpened(id: string, handoff: string | null): void {
+  private homeOpened(id: string, handoff: HomeHandoff | null): void {
     const conversation = this.get(id)
     if (!conversation.profile || (!handoff && !this.homeAgent(conversation))) return
     const providerSessionId = this.store.latestStage(id, conversation.agent)?.providerSessionId ?? null
@@ -2449,14 +2451,14 @@ export class ConversationService {
   }
 
   // The file a renewed home's next message names, kept for the session that has yet to hear of it.
-  private homeHandoff(id: string): string | null {
+  private homeHandoff(id: string): HomeHandoff | null {
     const known = this.store.homeTold(id)
     return known?.handoff && known.providerSessionId === (this.store.activeStage(id)?.providerSessionId ?? null) ? known.handoff : null
   }
 
-  private homeHandedOver(id: string, handoff: string): void {
+  private homeHandedOver(id: string, path: string): void {
     const known = this.store.homeTold(id)
-    if (known?.handoff === handoff) this.store.setHomeTold(id, { ...known, handoff: null })
+    if (known?.handoff?.path === path) this.store.setHomeTold(id, { ...known, handoff: null })
   }
 
   // What its next message tells a home's session of its agent as saved now; null with nothing to.
@@ -2513,8 +2515,9 @@ export class ConversationService {
     const sameAccount = !previous || (!(isolatedHistory && agentDescriptor(agent).capabilities.isolatedHistory === 'account') && !adapter.accountScopedSessions?.(nextBackend)) || (previous.account ?? null) === (account?.id ?? null)
     const movedWorkspace = previous?.workspacePath != null && previous.workspacePath !== current.workspacePath
     const home = agent === current.agent ? this.homeAgent(current) : null
-    const renewed = Boolean(home && session.renewForInstructions && current.profile && previous?.providerSessionId
+    const outdated = Boolean(home && current.profile && previous?.providerSessionId
       && agentOutdated(this.homeTold(current, current.profile, previous.providerSessionId), agentVersion(current.profile)))
+    const renewed = outdated && session.renewForInstructions === true
     const resumable = session.nativeResume !== false && !renewed && !movedWorkspace && !(launch.moved && session.folderBound) && (lost === null || previous?.providerSessionId !== lost) && sameRoute(previous?.route, route) && sameBackend && sameAccount
     const saved = resumable && previous?.providerSessionId && (!session.preassignedId || this.store.hasProviderMessages(id, previous.providerSessionId))
       ? previous.providerSessionId : null
@@ -2566,7 +2569,7 @@ export class ConversationService {
     }
     if (launch.profile) this.store.setProfile(id, launch.profile)
     // Only now: a start that fails leaves the session before it, and what that one was told.
-    if (!saved) this.homeOpened(id, renewalWaits ? handoffPath : null)
+    if (!saved) this.homeOpened(id, renewalWaits && handoffPath ? { path: handoffPath, reason: outdated ? 'agent' : 'provider' } : null)
     return { ...started, ...(launch.profile ? { profile: launch.profile, parentConversationId: null, agentCallId: null } : {}), starting: false }
   }
 
@@ -3904,9 +3907,8 @@ export class ConversationService {
       const outdated = !said && hasAgentUpdateNote(noted)
       // A renewed home or a returning leader carries its handoff with the first message.
       const handoff = how.strict ? null : this.homeHandoff(id)
-      // Why the session is new is for one that would go by the names in the handoff.
-      const handover = handoff && (adapterOf(this.get(id).agent).session.renewForInstructions ? renewedHomeMessage : handoffMessage).bind(null, handoff)
-      const renewal = how.strict || hasRenewedHomeNote(noted) || (handoff && noted.includes(handoff)) ? null : this.renewalHandoffs.get(id) ?? handover
+      const handover = handoff && ((sent: string) => renewedHomeMessage(handoff.path, sent, handoff.reason))
+      const renewal = how.strict || hasRenewedHomeNote(noted) ? null : this.renewalHandoffs.get(id) ?? handover
       // Where what it handed out stands, when that changed since it was last told: before a turn of
       // its own, not into one running.
       const work = how.strict || (how.retry && hasWorkNote(text)) ? null : this.workNotes?.note(id) ?? null
@@ -3938,7 +3940,7 @@ export class ConversationService {
       }
       if (note) this.store.setSwitchedBranches(id, {})
       if (update && !outdated) update.told()
-      if (handoff && message.includes(handoff)) this.homeHandedOver(id, handoff)
+      if (handoff && message.includes(handoff.path)) this.homeHandedOver(id, handoff.path)
       if (renewal && this.renewalHandoffs.get(id) === renewal) this.renewalHandoffs.delete(id)
       if (work) this.workNotes?.told(id, work.signature)
       if (memory) this.agentMemory?.told?.(id, memory.known)

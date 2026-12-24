@@ -698,7 +698,7 @@ export const MIGRATIONS = [
    CREATE UNIQUE INDEX discussion_post_ref ON discussion_posts(discussion_id, ref) WHERE ref IS NOT NULL;
    CREATE INDEX discussion_pending_posts ON discussion_posts(discussion_id, updated_at) WHERE state = 'pending';`,
   // What the provider session of an agent's home conversation was told of its agent (HomeTold):
-  // the versions as JSON, and the handoff its next message still has to name.
+  // the versions, and the handoff its next message still has to name, as JSON.
   `CREATE TABLE home_agent_told (
      conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
      provider_session_id TEXT, opened TEXT NOT NULL, told TEXT NOT NULL,

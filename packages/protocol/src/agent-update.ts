@@ -46,31 +46,42 @@ export function withoutAgentUpdateNote(text: string): string {
 }
 
 // A home whose agent's session takes no newer instructions goes on in a new session once the agent
-// was edited (renewForInstructions in core): its first message says why, and where the conversation
+// was edited (renewForInstructions in core), as any does on another model provider: its first message says why, and where the conversation
 // so far was handed over, in front of what was sent, so it takes one turn and the chat shows only
 // what was sent.
-const RENEWED_PREFIX = '（Antumi 系统说明，不是用户说的话，不必回复或提起：用户在 Antumi 的智能体设置里修改了你的名字或工作指令，所以这条会话换了新的会话接着聊。之前的对话在移交文件 '
+// Which of the two the session is new for: its agent's name or instructions, or its model provider.
+export type RenewalReason = 'agent' | 'provider'
+const renewedPrefix = (change: string) => `（Antumi 系统说明，不是用户说的话，不必回复或提起：用户在 Antumi 的智能体设置里${change}，所以这条会话换了新的会话接着聊。之前的对话在移交文件 `
+const RENEWED_PREFIXES: Readonly<Record<RenewalReason, string>> = {
+  agent: renewedPrefix('修改了你的名字或工作指令'),
+  provider: renewedPrefix('更换了模型服务商')
+}
 const RENEWED_END = '，先读它了解上下文；以你这次启动时收到的指令为准，移交记录里此前的名字和说法不再适用。下面是这次要处理的消息。）'
 // How a renewal was said before, as the note of a handoff turn of its own (parseHandoffMessage
 // takes it off).
 export const RENEWED_HOME_NOTE = '（Antumi 附上的说明：用户在 Antumi 的智能体设置里修改了你的名字或工作指令，所以这条会话换了新的会话接着聊。以你这次启动时收到的指令为准，移交记录里此前的名字和说法不再适用。）'
 
-export function renewedHomeMessage(handoffPath: string, text: string): string {
-  return `${RENEWED_PREFIX}${handoffPath}${RENEWED_END}\n\n${text}`
+export function renewedHomeMessage(handoffPath: string, text: string, reason: RenewalReason = 'agent'): string {
+  return `${RENEWED_PREFIXES[reason]}${handoffPath}${RENEWED_END}\n\n${text}`
+}
+
+// Where such a note ends in the trimmed message; null for any other message.
+function renewedNoteEnd(trimmed: string): number | null {
+  const prefix = Object.values(RENEWED_PREFIXES).find((each) => trimmed.startsWith(each))
+  if (prefix === undefined) return null
+  const end = trimmed.indexOf(RENEWED_END, prefix.length)
+  return end > prefix.length && !/\s/.test(trimmed.slice(prefix.length, end)) ? end + RENEWED_END.length : null
 }
 
 export function hasRenewedHomeNote(text: string): boolean {
-  const trimmed = text.trimStart()
-  if (!trimmed.startsWith(RENEWED_PREFIX)) return false
-  const end = trimmed.indexOf(RENEWED_END, RENEWED_PREFIX.length)
-  return end > RENEWED_PREFIX.length && !/\s/.test(trimmed.slice(RENEWED_PREFIX.length, end))
+  return renewedNoteEnd(text.trimStart()) !== null
 }
 
 // What was sent after such a note; any other message whole.
 export function withoutRenewedHomeNote(text: string): string {
-  if (!hasRenewedHomeNote(text)) return text
   const trimmed = text.trimStart()
-  return trimmed.slice(trimmed.indexOf(RENEWED_END, RENEWED_PREFIX.length) + RENEWED_END.length).trimStart()
+  const end = renewedNoteEnd(trimmed)
+  return end === null ? text : trimmed.slice(end).trimStart()
 }
 
 function withoutAgentNotes(text: string): string {

@@ -48,9 +48,7 @@ describe('the model a home takes over from its agent', () => {
     ['back to the default', agent, { model: null, effort: null }, agent, { model: null, effort: null }],
     ['another effort for the same model', agent, { model: 'sonnet', effort: 'high' }, agent, { model: 'sonnet', effort: 'high' }],
     ['another effort of an agent on the default', {}, { effort: 'high' }, {}, { model: null, effort: 'high' }],
-    ['another effort while another model was picked here', agent, { model: 'sonnet', effort: 'high' }, { model: 'opus' }, null],
-    ['a model of a provider the conversation is not on', agent, { model: 'glm', effort: null, modelProvider: 'zhipu' }, agent, null],
-    ['a model of the provider both are on', agent, { model: 'glm', effort: null, modelProvider: 'zhipu' }, { ...agent, modelProvider: 'zhipu' }, { model: 'glm', effort: null }]
+    ['another effort while another model was picked here', agent, { model: 'sonnet', effort: 'high' }, { model: 'opus' }, null]
   ])('%s', (_name, kept, saved, chosen, expected) => {
     expect(followedModel(kept, saved, chosen)).toEqual(expected)
   })
