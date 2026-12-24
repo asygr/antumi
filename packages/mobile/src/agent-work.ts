@@ -1,4 +1,4 @@
-import type { AgentWork, Conversation } from '@antumi/protocol'
+import { openRequestOf, type AgentWork, type Conversation } from '@antumi/protocol'
 import { strings } from './i18n'
 
 type WorkTask = AgentWork['tasks'][number]
@@ -114,5 +114,5 @@ export function handedOutTarget(item: Pick<HandedOut, 'taskId' | 'conversationId
 // member's turn starts, ends or asks, with nothing on the board moving.
 export function handedOutKey(conversations: Readonly<Record<string, Conversation>>): string {
   return Object.values(conversations).filter((conversation) => conversation.parentConversationId)
-    .map((conversation) => [conversation.id, conversation.chat?.turn ?? '', conversation.chat?.request ? 1 : 0, conversation.archivedAt ?? ''].join(':')).sort().join(',')
+    .map((conversation) => [conversation.id, conversation.chat?.turn ?? '', openRequestOf(conversation) ? 1 : 0, conversation.archivedAt ?? ''].join(':')).sort().join(',')
 }

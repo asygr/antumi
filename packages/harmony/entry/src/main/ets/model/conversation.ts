@@ -118,7 +118,8 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     turn: turn === 'running' || turn === 'awaiting' ? turn : turn === null ? null : 'idle',
     betweenTurns: chat !== null && flagOf(chat['betweenTurns']),
     doing: doing === null ? null : textOrNull(doing['title']),
-    request: chat === null ? null : requestOf(chat['request']),
+    // A question left with ask_user is there with no agent running, when there is no chat.
+    request: (chat === null ? null : requestOf(chat['request'])) ?? requestOf(record['userQuestion']),
     lastExitCode: lastExit === null ? null : numberOrNull(lastExit['code']),
     archived: numberOrNull(record['archivedAt']) !== null,
     helper: textOrNull(record['helperOf']) !== null,
@@ -209,7 +210,7 @@ export function conversationWaiting(conversation: Conversation): boolean {
 }
 
 export function conversationAsking(conversation: Conversation): boolean {
-  return conversation.sessionId !== null && conversation.turn === 'idle' && conversation.request !== null && conversation.request.async
+  return (conversation.turn === null || (conversation.sessionId !== null && conversation.turn === 'idle')) && conversation.request !== null && conversation.request.async
 }
 
 export function conversationWorking(conversation: Conversation): boolean {
