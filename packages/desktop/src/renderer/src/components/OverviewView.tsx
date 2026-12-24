@@ -291,7 +291,7 @@ function Rows({ rows, section }: { rows: HostRow[]; section: 'mine' | 'running' 
 }
 
 // Where a conversation's (or its task's) to-dos are: its chat, with the inspector on them.
-function openTodos(entry: TodoEntry): void {
+function openTodos(entry: Pick<TodoEntry, 'taskId' | 'conversationId'>): void {
   if (entry.taskId) {
     selectTask(entry.taskId)
     showView('chat')
@@ -325,14 +325,16 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
   const [busy, setBusy] = useState(false)
   const keep = useContext(KeepChecked)
   const { done } = line.item
-  const itemKey = todoKey(entry.conversationId, line.groupId, line.item.id)
+  const { conversationId } = line
+  const open = () => openTodos({ taskId: entry.taskId, conversationId })
+  const itemKey = todoKey(conversationId, line.groupId, line.item.id)
   const picked = batch.active && !done && batch.selected.has(itemKey)
   const check = async () => {
     if (busy) return
     setBusy(true)
     keep(itemKey)
-    const groups = await perform((rpc) => rpc.call('todos.check', { id: entry.conversationId, groupId: line.groupId, itemId: line.item.id, done: !done }))
-    if (groups) receiveTodos(entry.conversationId, groups)
+    const groups = await perform((rpc) => rpc.call('todos.check', { id: conversationId, groupId: line.groupId, itemId: line.item.id, done: !done }))
+    if (groups) receiveTodos(conversationId, groups)
     setBusy(false)
   }
   const checkboxLabel = batch.active
@@ -346,14 +348,14 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
   const agentAction = !batch.active && canHandOver ? (
     <span className="overview-actions overview-secondary">
       <button type="button" className="button ghost" aria-label={labelValue(t('TodoMarks.handOver'), line.item.text)} data-tooltip={t('TodoMarks.handOverHint')}
-        onClick={() => void handOver(host, entry.conversationId, line.groupId, line.item)}>{t('TodoMarks.handOver')}</button>
+        onClick={() => void handOver(host, conversationId, line.groupId, line.item)}>{t('TodoMarks.handOver')}</button>
     </span>
   ) : !batch.active && line.item.owner === 'agent' && !done && (
     <span className="overview-actions overview-secondary">
       <button type="button" className="button ghost" aria-label={t('OverviewView.assignToAgent_1297', { value1: line.item.text })} data-tooltip={t('OverviewView.openConversationAndPutThisInTheComposer')}
         onClick={() => {
-          addQuote(entry.conversationId, null, line.item.text, t('OverviewView.pleaseHandleThisToDoAndMarkIt'))
-          openTodos(entry)
+          addQuote(conversationId, null, line.item.text, t('OverviewView.pleaseHandleThisToDoAndMarkIt'))
+          open()
         }}>{t('OverviewView.assignToAgent')}</button>
     </span>
   )
@@ -375,7 +377,7 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
               className="overview-todo-source"
               aria-label={t('OverviewView.openSourceConversation', { value1: entry.title }) + spokenMark(host, markOf(host), interrupted(host))}
               title={t('OverviewView.openSourceConversation', { value1: entry.title })}
-              onClick={() => openTodos(entry)}
+              onClick={open}
             >
               <span className="overview-todo-source-icon" aria-hidden="true"><AgentIcon agent={entry.agent} /></span>
               <span>{entry.title}</span>
@@ -419,8 +421,10 @@ function TodoGroupCheckbox({ label, openKeys, batch }: { label: string; openKeys
 }
 
 function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry: TodoEntry; now: number; batch: TodoBatchControl; expanded: boolean; onToggleExpand: () => void }) {
-  const openKeys = entry.lines.filter((line) => !line.item.done).map((line) => todoKey(entry.conversationId, line.groupId, line.item.id))
-  const shown = batch.active && expanded ? entry.lines : entry.lines.slice(0, SHOWN_TODOS)
+  const openKeys = entry.lines.filter((line) => !line.item.done).map((line) => todoKey(line.conversationId, line.groupId, line.item.id))
+  // A patrol's are in several conversations, so the rest unfold here rather than in one of them.
+  const inPlace = batch.active || entry.patrol
+  const shown = inPlace && expanded ? entry.lines : entry.lines.slice(0, SHOWN_TODOS)
   const more = entry.lines.length - SHOWN_TODOS
   return (
     <li className="overview-todo">
@@ -435,9 +439,9 @@ function TodoEntryView({ entry, now, batch, expanded, onToggleExpand }: { entry:
         </button>
       </div>
       <ul className="overview-todo-lines">
-        {shown.map((line) => <TodoLineView key={todoKey(entry.conversationId, line.groupId, line.item.id)} entry={entry} line={line} batch={batch} />)}
+        {shown.map((line) => <TodoLineView key={todoKey(line.conversationId, line.groupId, line.item.id)} entry={entry} line={line} batch={batch} />)}
       </ul>
-      {more > 0 && (batch.active
+      {more > 0 && (inPlace
         ? <button type="button" className="link-button overview-todo-more" onClick={onToggleExpand}>{expanded ? t('OverviewView.collapseItems') : t('OverviewView.expandRemainingItems', { value1: more })}</button>
         : <button type="button" className="link-button overview-todo-more" onClick={() => openTodos(entry)}>{tr('OverviewView.more_1303', { more: more })}</button>)}
     </li>
@@ -470,7 +474,7 @@ function TodoProjectGroupView({ group, now, batch, expanded, onToggleExpand }: {
         </div>
       </div>
       <ul className="overview-todo-lines">
-        {shown.map(({ key, entry, line }) => <ItemScope key={key} id={entry.conversationId}><TodoLineView entry={entry} line={line} batch={batch} markOf={marks.row} showSource /></ItemScope>)}
+        {shown.map(({ key, entry, line }) => <ItemScope key={key} id={line.conversationId}><TodoLineView entry={entry} line={line} batch={batch} markOf={marks.row} showSource /></ItemScope>)}
       </ul>
       {more > 0 && (
         <button type="button" className="link-button overview-todo-more" onClick={onToggleExpand}>
@@ -597,7 +601,9 @@ export function OverviewView() {
     return activity?.workers ?? []
   }), [data.running, tasks, conversations, runs, getLanguage()])
   // What is left to do across conversations: not waiting on anyone, so apart from 等我.
-  const todos = overviewTodos(allTodos, conversations, tasks, now, withArchived, kept)
+  const routines = useHosts((s) => s.routines)
+  const patrols = new Map(routines.flatMap(({ value }) => value.filter((routine) => routine.patrol).map((routine) => [routine.id, routine.title] as const)))
+  const todos = overviewTodos(allTodos, conversations, tasks, now, withArchived, kept, patrols)
   const projects = useMergedProjects()
   const filteredTodoEntries = filterOverviewTodos(todos.entries, todoOwner)
   const filteredTodoCount = filteredTodoEntries.reduce((sum, entry) => sum + entry.mine + entry.agents, 0)
@@ -825,12 +831,12 @@ export function OverviewView() {
           <>
             <ul className="overview-todos">
               {visibleTodos.map((entry) => (
-                <ItemScope key={entry.conversationId} id={entry.conversationId}><TodoEntryView
+                <ItemScope key={entry.key} id={entry.conversationId}><TodoEntryView
                   entry={entry}
                   now={now}
                   batch={todoBatch}
-                  expanded={expandedTodoGroups.has(`conversation:${entry.conversationId}`)}
-                  onToggleExpand={() => toggleExpandedTodoGroup(`conversation:${entry.conversationId}`)}
+                  expanded={expandedTodoGroups.has(`conversation:${entry.key}`)}
+                  onToggleExpand={() => toggleExpandedTodoGroup(`conversation:${entry.key}`)}
                 /></ItemScope>
               ))}
             </ul>
@@ -847,7 +853,7 @@ export function OverviewView() {
           setWithArchived(next)
           setBatchNotice(null)
           if (!next) {
-            const visible = overviewTodos(allTodos, conversations, tasks, now, false, kept)
+            const visible = overviewTodos(allTodos, conversations, tasks, now, false, kept, patrols)
             setSelectedTodos((current) => pruneTodoSelection(current, selectableTodoTargets(filterOverviewTodos(visible.entries, todoOwner))))
           }
         }}>{t(withArchived ? 'OverviewView.hideArchivedItems' : 'OverviewView.includeArchivedItems', { count: todos.archived })}</button>}
