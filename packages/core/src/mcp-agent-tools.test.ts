@@ -354,13 +354,15 @@ describe('agent delegation MCP', () => {
     const redirected = { id: callId, parentId: id, conversationId: '00000004-0000-4000-8000-000000000000', profile, instruction: 'Build it', permissionMode: 'ask', readOnly: false,
       state: 'queued', result: null, error: null, delivered: false, attempt: 1, redirects: 1, createdAt: 0, updatedAt: 0 }
     let refuse: string | null = null
+    let refusal = 'chat-no-steer'
+    let followUp: number | undefined
     const client = createRpcClient((text) => {
       const frame = z.object({ id: z.number(), method: z.string(), params: z.unknown() }).parse(JSON.parse(text))
       sent.push(frame)
       const refused = frame.method === 'agentCalls.steer' && refuse
       queueMicrotask(() => client.receive(JSON.stringify(refused
-        ? { jsonrpc: '2.0', id: frame.id, error: { code: -32000, message: refused, data: { reason: 'chat-no-steer' } } }
-        : { jsonrpc: '2.0', id: frame.id, result: frame.method === 'agentCalls.steer' ? { ok: true } : redirected })))
+        ? { jsonrpc: '2.0', id: frame.id, error: { code: -32000, message: refused, data: { reason: refusal } } }
+        : { jsonrpc: '2.0', id: frame.id, result: frame.method === 'agentCalls.steer' ? { ok: true, ...(followUp ? { followUp } : {}) } : redirected })))
     })
     const features = ['agent-profiles', 'managed-steer', 'agent-call-redirect']
     const rpc: RpcConnection = { ...client, features, close: () => {}, closed: new Promise(() => {}) }
@@ -386,6 +388,18 @@ describe('agent delegation MCP', () => {
     expect(JSON.parse(interrupted.content[0]!.text)).toMatchObject({ id: callId, state: 'queued', attempt: 1, redirects: 1 })
     expect(sent.at(-1)).toEqual(expect.objectContaining({ method: 'agentCalls.redirect', params: { id, callId, note: '别动 generated 目录' } }))
     expect((await able.run({ callId, text: '   ' })).isError).toBe(true)
+
+    // On a core that asks a done member for more, the tool says when to, and what became of it.
+    const asking = steer(agentToolsOverCore(async (action) => action(rpc), id, [...features, 'agent-call-follow-up']))!
+    expect(asking.spec.description).toContain('后续要求')
+    expect(able.spec.description).not.toContain('后续要求')
+    refuse = null
+    followUp = 2
+    expect(JSON.parse((await asking.run({ callId, text: '补上测试' })).content[0]!.text)).toMatchObject({ ok: true, followUp: 2 })
+    refuse = '这项委派的分支已经合并，请从现在的代码重新委派'
+    refusal = 'agent-call-follow-up-worktree-merged'
+    expect((await asking.run({ callId, text: '补上测试' })).content[0]!.text).toBe(refuse)
+    refusal = 'chat-no-steer'
 
     // A core that steers but has no one-step interruption offers none; an older one has no tool at all.
     const steerOnly = steer(agentToolsOverCore(async (action) => action(rpc), id, ['agent-profiles', 'managed-steer']))!

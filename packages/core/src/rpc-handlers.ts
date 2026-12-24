@@ -796,7 +796,7 @@ export function createRpcHandlers(
     'agentCalls.resumeCheck': ({ id, callId }) => profileService().resumeCheck(id, callId),
     'agentCalls.resume': ({ id, callId, note }) => profileService().resume(id, callId, note),
     'agentCalls.redirect': ({ id, callId, note }) => profileService().redirect(id, callId, note),
-    'agentCalls.steer': async ({ id, callId, text }) => { await profileService().steer(id, callId, text); return OK },
+    'agentCalls.steer': async ({ id, callId, text }) => { const followUp = await profileService().steer(id, callId, text); return { ...OK, ...(followUp ? { followUp } : {}) } },
     // One answer tool for both: a task call's question is answered as a member's is.
     'agentCalls.reply': ({ id, callId, questionId, answer, by }, connection) => {
       // A phone answers as the user, never as the caller's agent.
