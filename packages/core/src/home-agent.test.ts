@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { agentUpdateMessage, hasRenewedHomeNote, providerEndpoint, renewedHomeMessage, withoutMessageNotes, type AgentProfile } from '@antumi/protocol'
+import { agentUpdateMessage, hasRenewedHomeNote, providerEndpoint, renewedHomeMessage, routineRunsNote, withoutMessageNotes, type AgentProfile, type RoutineRunNote } from '@antumi/protocol'
 import { AgentProfileService } from './agent-profile-service'
 import { AgentProfileStore } from './agent-profile-store'
 import { hermes } from './agents/hermes/hermes-adapter'
@@ -14,6 +14,7 @@ import { ConversationStore } from './conversation-store'
 import { CredentialStore } from './credential-store'
 import { fakeChatDaemon } from './fake-chat-agent'
 import { ModelProviderStore } from './model-providers'
+import { HomeRunNotes } from './home-run-notes'
 import { ProjectRegistry } from './project-registry'
 import { TaskStore } from './task-store'
 
@@ -26,6 +27,7 @@ describe('a saved agent\'s home conversation', () => {
   let chats: ConversationService
   let profiles: AgentProfileService
   let providers: ModelProviderStore
+  let runNotes: HomeRunNotes
   let worker: AgentProfile
   let home: string
   const optionOf = (name: string) => {
@@ -44,6 +46,8 @@ describe('a saved agent\'s home conversation', () => {
     profiles = new AgentProfileService(new AgentProfileStore(path.join(root, 'antumi.db')), chats, { profile: () => {}, call: () => {} })
     chats.setProfiles((id) => profiles.saved(id))
     chats.setModelProviders(providers)
+    runNotes = new HomeRunNotes(path.join(root, 'antumi.db'), (id, note) => chats.placeRunNote(id, note))
+    chats.setRunNotes(runNotes)
     daemon.deliver = (event) => {
       if (event.event === 'data') chats.handleData(event)
       else if (event.event === 'exit') chats.handleExit(event.sessionId, event.exitCode)
@@ -55,6 +59,7 @@ describe('a saved agent\'s home conversation', () => {
   }
   const reopen = async () => {
     await profiles.close()
+    runNotes.close()
     serve()
     await chats.reconcile((await daemon.request('list', {})).sessions)
   }
@@ -86,7 +91,7 @@ describe('a saved agent\'s home conversation', () => {
     await chats.continue(home)
   })
   afterEach(async () => {
-    await profiles.close(); projects.close(); conversations.close(); tasks.close()
+    await profiles.close(); runNotes.close(); projects.close(); conversations.close(); tasks.close()
     rmSync(root, { recursive: true, force: true })
   })
 
@@ -113,6 +118,102 @@ describe('a saved agent\'s home conversation', () => {
     save({ effort: 'medium' })
     await restart()
     expect([optionOf('--model'), optionOf('--effort')]).toEqual(['default', 'high'])
+  })
+
+  describe('with routines\' results noted in it', () => {
+    const note = (n: number): RoutineRunNote => ({ runId: `run-${n}`, title: `巡检 ${n}`, at: n * 60_000, outcome: 'completed', result: `结果 ${n}`, error: null, conversationId: null })
+    const shown = (id = home) => chats.chatPage(id).items.flatMap((item) => item.kind === 'notice' && item.routineRun ? [item.routineRun.runId] : [])
+    const compact = () => daemon.emit(chats.get(home).sessionId!, { type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 100_000 } })
+
+    it('shows each at once, starting nothing, and tells the agent once ahead of the next message', async () => {
+      await say('first')
+      const before = chats.get(home)
+      runNotes.add(home, note(1))
+      runNotes.add(home, note(1))
+      runNotes.add(home, note(2))
+      expect(shown()).toEqual(['run-1', 'run-2'])
+      expect(sent()).toHaveLength(1)
+      expect(chats.get(home)).toMatchObject({ chat: { turn: 'idle' }, lastTurn: before.lastTurn, updatedAt: before.updatedAt, chatOptions: before.chatOptions })
+      expect(await say('second')).toBe(`${routineRunsNote([note(1), note(2)])}second`)
+      expect(chats.chatPage(home).items.findLast((item) => item.kind === 'user')).toMatchObject({ text: expect.stringMatching(/second$/) })
+      expect(await say('third')).toBe('third')
+    })
+
+    it('neither loses nor repeats one over a restart of core, its agent let go or not', async () => {
+      await say('first')
+      await chats.stop(home)
+      runNotes.add(home, note(1))
+      expect(shown()).toEqual(['run-1'])
+      await reopen()
+      expect(shown()).toEqual(['run-1'])
+      await chats.continue(home)
+      expect(await say('second')).toBe(`${routineRunsNote([note(1)])}second`)
+      await reopen()
+      expect(await say('third')).toBe('third')
+    })
+
+    it('is told again of one whose message was taken back from the queue, and not of one still waiting there', async () => {
+      const { reply } = daemon
+      daemon.reply = () => {}
+      await chats.send(home, 'first')
+      runNotes.add(home, note(1))
+      await chats.send(home, 'second', [], true, false, 'queued-1')
+      compact()
+      await chats.send(home, 'third', [], true, false, 'queued-2')
+      const waiting = () => chats['chats'].queuedMessages(home).map((entry) => entry.text)
+      expect(waiting()).toEqual([`${routineRunsNote([note(1)])}second`, 'third'])
+      chats.cancelQueued(home)
+      await chats.send(home, 'fourth', [], true)
+      expect(waiting()).toEqual([`${routineRunsNote([note(1)])}fourth`])
+      daemon.reply = reply
+    })
+
+    it('tells the latest again once its context was compacted', async () => {
+      await say('first')
+      for (let n = 1; n <= 12; n++) runNotes.add(home, note(n))
+      const told = await say('second')
+      expect(told).toContain('更早的还有 2 条')
+      compact()
+      const again = await say('third')
+      expect(again).toBe(`${routineRunsNote(Array.from({ length: 10 }, (_, index) => note(index + 3)))}third`)
+      expect(await say('fourth')).toBe('fourth')
+    })
+
+    it('shows again one that went with the messages the user took back, and tells the agent again', async () => {
+      await say('first')
+      runNotes.add(home, note(1))
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      await say('second')
+      runNotes.add(home, note(2))
+      const item = chats.chatPage(home).items.findLast((each) => each.kind === 'user')!
+      await chats.rewind(home, item.stageId, item.id, 'second, edited')
+      await expect.poll(() => sent().at(-1)).toBe(`${routineRunsNote([note(1), note(2)])}second, edited`)
+      expect(shown()).toEqual(['run-1', 'run-2'])
+    })
+
+    it('keeps the latest fifty', async () => {
+      await say('first')
+      for (let n = 1; n <= 52; n++) runNotes.add(home, note(n))
+      expect(await say('second')).toContain('有 50 条定时任务的结果')
+    })
+
+    it('shows one that came before the home was ever started once it is, and leaves them behind in a home put away', async () => {
+      const fresh = await profiles.resetHome(worker.id)
+      home = fresh.id
+      runNotes.add(home, note(1))
+      expect(shown()).toEqual([])
+      await chats.continue(home)
+      expect(await say('first')).toBe(`${routineRunsNote([note(1)])}first`)
+      const { items } = chats.chatPage(home)
+      expect(items.findIndex((item) => item.kind === 'notice')).toBeLessThan(items.findIndex((item) => item.kind === 'user'))
+      runNotes.add(home, note(2))
+      const next = await profiles.resetHome(worker.id)
+      expect(shown(home)).toEqual(['run-1', 'run-2'])
+      home = next.id
+      await chats.continue(home)
+      expect(await say('hello')).toBe('hello')
+      expect(shown()).toEqual([])
+    })
   })
 
   describe('once its agent runs on another model provider', () => {

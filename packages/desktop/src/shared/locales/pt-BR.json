@@ -137,6 +137,9 @@
     "intoHome": "Conversa principal",
     "intoNewHint": "Cada execução abre uma conversa própria.",
     "intoHomeHint": "Cada execução vai para a conversa principal de “{name}”, em seus projetos, e aguarda sua vez enquanto o agente está ocupado nela.",
+    "noteHome": "Registrar cada resultado na conversa principal",
+    "noteHomeHint": "O resultado de cada execução aparece lá, e o agente fica sabendo dele na sua próxima mensagem. O restante da execução fica na própria conversa.",
+    "noteHomeLater": "Este agente ainda não tem uma conversa principal. Os resultados serão registrados quando houver uma.",
     "intoHomeAllowed": "As execuções têm todas as permissões, e a conversa principal permanece nesse modo até que você o altere nela. Para que o agente pare e espere por você, defina um modo de permissão na configuração do agente.",
     "handoff": "Entregue após cada execução",
     "handoffEnable": "Quando uma execução terminar bem, entregue seu resultado como uma tarefa a um agente ou equipe escolhida",
@@ -199,6 +202,13 @@
     "next": "Próximo: {value1}",
     "runsUnattendedInModeNothingRunsWhileThe": "Funciona sem supervisão no modo “{value1}”, {settings, select, explained {<link>ver Configurações</link>} other {<link>alterar nas configurações</link>}}. Nada funciona enquanto o computador está suspenso; apenas a última execução perdida é recuperada após acordar.",
     "create": "Criar"
+  },
+  "RoutineRunNotice": {
+    "completed": "Concluída {at}",
+    "failed": "Falhou {at}",
+    "interrupted": "Interrompida {at}",
+    "notStarted": "Não foi possível iniciar {at}",
+    "open": "Abrir execução"
   },
   "routines": {
     "agentGone": "Agent não existe mais",

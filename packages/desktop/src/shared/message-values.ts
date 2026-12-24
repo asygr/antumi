@@ -132,6 +132,9 @@ export interface MessageValues {
   "RoutineEditor.intoHome": NoValues
   "RoutineEditor.intoNewHint": NoValues
   "RoutineEditor.intoHomeHint": { name: unknown }
+  "RoutineEditor.noteHome": NoValues
+  "RoutineEditor.noteHomeHint": NoValues
+  "RoutineEditor.noteHomeLater": NoValues
   "RoutineEditor.intoHomeAllowed": NoValues
   "RoutineEditor.handoff": NoValues
   "RoutineEditor.handoffEnable": NoValues
@@ -194,6 +197,11 @@ export interface MessageValues {
   "RoutineEditor.next": { value1: unknown }
   "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe": { value1: unknown; settings: string; link: MessageTag }
   "RoutineEditor.create": NoValues
+  "RoutineRunNotice.completed": { at: unknown }
+  "RoutineRunNotice.failed": { at: unknown }
+  "RoutineRunNotice.interrupted": { at: unknown }
+  "RoutineRunNotice.notStarted": { at: unknown }
+  "RoutineRunNotice.open": NoValues
   "routines.agentGone": NoValues
   "routines.skippedPreviousRunAwaiting": NoValues
   "routines.pausedByFailuresNotice": { count: unknown }

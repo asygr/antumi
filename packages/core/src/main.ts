@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -86,6 +86,7 @@ import { GitFavoriteStore } from './git-favorite-store'
 import { joinLinks, TaskStore } from './task-store'
 import { UsageLimitResumes } from './usage-limit-resume'
 import { ScheduleService } from './schedule-service'
+import { HomeRunNotes } from './home-run-notes'
 import { runPrecheck } from './routine-precheck'
 import { RoutineService, routineSummary } from './routine-service'
 import { UsageService } from './usage-service'
@@ -820,6 +821,8 @@ const automation = new UsageAutomation(paths.database, {
 })
 // Speaks for the scheduler on the usage-limit cards; built after it, called only once runs change.
 const limits = new UsageLimitResumes(schedules, conversations, standingUsage, notifyChatItems, Date.now, (agent, spent) => accounts.switchFrom(agent, spent, usage.list(), Date.now()))
+const homeRunNotes = new HomeRunNotes(paths.database, (id, note) => conversations.placeRunNote(id, note))
+conversations.setRunNotes(homeRunNotes)
 // Makes the scheduler's runs for what comes due; built after it, called only from its passes.
 const routines = new RoutineService(paths.database, {
   schedules,
@@ -833,6 +836,11 @@ const routines = new RoutineService(paths.database, {
     start: (id, unattended) => service.start(id, undefined, unattended)
   },
   unattendedMode: () => chatSettings.current().unattendedMode,
+  noteHome: (profileId, note) => {
+    const profile = profiles.saved(profileId)
+    const home = profile?.homeConversationId ? conversationsStore.get(profile.homeConversationId) : null
+    if (profile && home && isHome(home, profile)) homeRunNotes.add(home.id, note)
+  },
   squads: { get: (id) => squads.get(id) },
   // Work handed out as a board task or to a team: whose it is, and whether any of it waits on the user.
   handedOut: {
@@ -1848,6 +1856,7 @@ async function shutdown(): Promise<void> {
   await sourceUpdates?.close()
   sourceUpdateStore.close()
   store.close()
+  homeRunNotes.close()
   conversationsStore.close()
   runs.close()
   turns.close()

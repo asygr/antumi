@@ -441,7 +441,7 @@ export class ScheduleService {
     // Quota resumes are needed to attribute a recovered turn to its routine until it settles, and
     // wake-ups to tell what a run waiting to be handed on came to.
     this.db.prepare(`DELETE FROM scheduled_runs WHERE NOT ${OPEN} AND routine_id IS NULL AND NOT EXISTS (
-      SELECT 1 FROM scheduled_runs AS run WHERE run.handed_off = 1 AND run.id = json_extract(scheduled_runs.target, '$.routineRunId')
+      SELECT 1 FROM scheduled_runs AS run WHERE (run.handed_off = 1 OR run.home_noted = 1) AND run.id = json_extract(scheduled_runs.target, '$.routineRunId')
     ) AND NOT EXISTS (
       SELECT 1 FROM scheduled_runs AS run WHERE run.routine_id IS NOT NULL AND run.status IN ('starting', 'started')
         AND (run.finished_at IS NULL OR run.outcome = 'awaiting')
@@ -580,6 +580,20 @@ export class ScheduleService {
   pendingHandoffs(): ScheduledRun[] {
     return this.rows(`WHERE routine_id IS NOT NULL AND status = 'started' AND finished_at IS NOT NULL
       AND outcome = 'completed' AND handed_off = 1`).map(publicRun)
+  }
+
+  // The same for runs to be noted in their agent's home conversation, however they ended, one that
+  // never started included: registered as the run ends, and seen to once, noted or not.
+  registerHomeNote(id: string): boolean {
+    return this.db.prepare('UPDATE scheduled_runs SET home_noted = 1 WHERE id = ? AND home_noted = 0').run(id).changes === 1
+  }
+
+  settleHomeNote(id: string): void {
+    this.db.prepare('UPDATE scheduled_runs SET home_noted = 2 WHERE id = ?').run(id)
+  }
+
+  pendingHomeNotes(): ScheduledRun[] {
+    return this.rows("WHERE home_noted = 1 AND (status = 'failed' OR (status = 'started' AND finished_at IS NOT NULL AND outcome <> 'awaiting'))").map(publicRun)
   }
 
   // Looking at a run sent into an agent's home conversation is looking at every run that ended

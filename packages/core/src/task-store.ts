@@ -747,7 +747,18 @@ export const MIGRATIONS = [
   // user a question and so is told of. And patrols still told either earlier prompt go by the one of now.
   `ALTER TABLE scheduled_runs ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0;
    UPDATE routines SET target = json_set(target, '$.text', ${quoted(PATROL_PROMPT)})
-     WHERE patrol = 1 AND json_extract(target, '$.text') IN (${quoted(FIRST_PATROL_PROMPT)}, ${quoted(SECOND_PATROL_PROMPT)});`
+     WHERE patrol = 1 AND json_extract(target, '$.text') IN (${quoted(FIRST_PATROL_PROMPT)}, ${quoted(SECOND_PATROL_PROMPT)});`,
+  // How routines' runs came out, noted in the home conversations of their agents (HomeRunNotes):
+  // note, a RoutineRunNote as JSON; stage_id and shown_at, where and when its notice went, empty until
+  // there is a stage to show it in; told_ref, the message that told the agent, empty until one has.
+  // And how far a run is with it, as handed_off: 1 to be noted once it is done, 2 seen to.
+  `CREATE TABLE home_run_notes (
+     run_id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+     note TEXT NOT NULL, stage_id TEXT, shown_at INTEGER, told_ref TEXT
+   );
+   CREATE INDEX home_run_notes_conversation ON home_run_notes (conversation_id);
+   ALTER TABLE scheduled_runs ADD COLUMN home_noted INTEGER NOT NULL DEFAULT 0;
+   CREATE INDEX scheduled_runs_home_noted ON scheduled_runs (home_noted) WHERE home_noted = 1;`
 ]
 
 

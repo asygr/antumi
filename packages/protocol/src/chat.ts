@@ -1,3 +1,4 @@
+import { RoutineRunNote } from './routine-run-note'
 import { WorkFailureReason } from './work-failure'
 import { AgentProxySettings } from './agent-proxy'
 import { z } from 'zod'
@@ -534,7 +535,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
       // The turn is still running, silent: retrying stops it first.
       stop: z.boolean().optional(),
       sync: z.boolean().optional()
-    }).nullable().optional()
+    }).nullable().optional(),
+    // How a routine's run came out, put into the home conversation of the agent it ran as (feature
+    // routine-home-notes). text says the same, for a client that reads no more of it.
+    routineRun: RoutineRunNote.optional().catch(undefined)
   }),
   // The turn before it (turn:<ref> for limit:<ref>) failed because the account's usage limit was
   // reached. The agent's words come from the stage; what is done about it is core's, kept apart.

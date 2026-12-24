@@ -189,6 +189,7 @@ describe('the tools an agent is handed', () => {
     const tools = await fullToolList('/home/someone/.antumi/sessions/one.previews')
     expect(tools.length).toBeGreaterThanOrEqual(70)
     expect(Buffer.byteLength(JSON.stringify(tools))).toBeLessThanOrEqual(MAX_TOOL_LIST_BYTES)
+    expect(JSON.stringify(tools.find((tool) => tool.name === 'antumi_routine_update'))).toContain('"noteHome"')
     for (const tool of tools) {
       const text = JSON.stringify(tool)
       expect(Buffer.byteLength(text), tool.name).toBeLessThanOrEqual(MAX_TOOL_BYTES)

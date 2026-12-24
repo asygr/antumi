@@ -22,6 +22,7 @@ import {
   RoutinePrecheck,
   RoutineSchedule,
   RoutineTarget,
+  runExcerpt,
   takesWork,
   type AgentKind,
   type AgentProfile,
@@ -30,6 +31,7 @@ import {
   type ChatItem,
   type Conversation,
   type RoutineFields,
+  type RoutineRunNote,
   CRON_PREVIEW_COUNT,
   type CronPreview,
   type RoutineSummary,
@@ -69,7 +71,7 @@ const PROFILE_BLOCKED: Record<RoutineProfileBlocker, string> = {
 export type RoutineDeps = {
   schedules: Pick<ScheduleService,
     'insertRoutineRun' | 'recordSkippedRun' | 'hasBlockingRun' | 'unfinishedRoutineRuns' | 'runsFor' | 'lastRunFor' | 'unreadCount'
-    | 'markFinished' | 'markSeen' | 'markConversationSeen' | 'markAllSeen' | 'cancelRoutineRuns' | 'deleteRoutineRuns' | 'runNow' | 'openFor' | 'find' | 'routineRunForTurn' | 'routineRunsIn' | 'reopenAwaiting' | 'saidNothing' | 'speakUp' | 'registerHandoff' | 'unregisterHandoff' | 'handoffLink' | 'pendingHandoffs' | 'runForLimit' | 'wakesFor' | 'wakeForTurn' | 'kick'>
+    | 'markFinished' | 'markSeen' | 'markConversationSeen' | 'markAllSeen' | 'cancelRoutineRuns' | 'deleteRoutineRuns' | 'runNow' | 'openFor' | 'find' | 'routineRunForTurn' | 'routineRunsIn' | 'reopenAwaiting' | 'saidNothing' | 'speakUp' | 'registerHandoff' | 'unregisterHandoff' | 'handoffLink' | 'pendingHandoffs' | 'registerHomeNote' | 'settleHomeNote' | 'pendingHomeNotes' | 'runForLimit' | 'wakesFor' | 'wakeForTurn' | 'kick'>
   conversations: Pick<ConversationService, 'get' | 'chatPage' | 'clearRoutine' | 'listAll' | 'agentIdle' | 'turnReply' | 'turnQuiet' | 'activeTurnRef' | 'sourceDeliveryReceipt'>
   usage: { list(): AgentUsage[] }
   // The saved agents a routine may run, each as it is now; without them no routine runs one.
@@ -83,6 +85,9 @@ export type RoutineDeps = {
     start(id: string, unattended: UnattendedMode): Promise<Task>
   }
   unattendedMode?: () => UnattendedMode
+  // Puts how a run came out into the home conversation of the agent it ran as, where it has one now
+  // (RoutineProfileTarget.noteHome).
+  noteHome?: (profileId: string, note: RoutineRunNote) => void
   squads?: { get(id: string): Squad | null }
   // The tasks and teams a conversation handed out: which one a task's or a team's conversation
   // works for, and whether any of a conversation's waits on the user. A run waits on them as on its members.
@@ -205,7 +210,7 @@ export class RoutineService {
   update(id: string, patch: Partial<RoutineFields>): Routine {
     const current = this.found(id)
     const conversationMode = patch.conversationMode ?? current.conversationMode ?? 'new'
-    const { title, schedule, target } = this.check({ title: current.title, schedule: current.schedule, target: current.target, ...patch })
+    const { title, schedule, target } = this.check({ title: current.title, schedule: current.schedule, target: current.target, ...patch }, current.target)
     // A handoff only when the patch names one; the one kept is left as it was, even if its target
     // has since gone, for the run to find that out and skip the handoff.
     const handoff = patch.handoff !== undefined ? this.checkHandoff(patch.handoff) ?? null : current.handoff ?? null
@@ -472,6 +477,8 @@ export class RoutineService {
   // after the scheduler is done. One that failed may be the failure too many.
   runChanged(run: ScheduledRun): void {
     if (run.routineId && routineRunVerdict(run) === 'failed') this.pauseIfFailing(run.routineId)
+    // Any other end goes through finishTurn or reconcile.
+    if (run.status === 'failed' && !run.seenAt) this.toNoteHome(run.id)
     this.announce()
   }
 
@@ -503,6 +510,7 @@ export class RoutineService {
       const conversation = this.conversation(conversationId)
       if (!conversation) {
         this.deps.schedules.markFinished(run.id, 'interrupted', this.now(), 'conversation-not-found')
+        this.toNoteHome(run.id)
         continue
       }
       if ((conversation.chat && conversation.chat.turn !== 'idle') || this.memberWaits(conversationId)) continue
@@ -511,7 +519,10 @@ export class RoutineService {
       const items = this.deps.conversations.chatPage(conversation.id).items
       const ended = items.findLast((item) => item.kind === 'turn' && this.turnOf(conversation.id, run, item))
       if (ended?.kind === 'turn') this.finishTurn(run.id, ended, turnReply(items, ended), quietTurn(items, ended))
-      else if (!conversation.sessionId) this.deps.schedules.markFinished(run.id, 'interrupted', this.now(), 'agent-lost')
+      else if (!conversation.sessionId) {
+        this.deps.schedules.markFinished(run.id, 'interrupted', this.now(), 'agent-lost')
+        this.toNoteHome(run.id)
+      }
     }
   }
 
@@ -551,6 +562,7 @@ export class RoutineService {
     const silent = settling && !since ? this.leavesAsked(settling) ? 'asks' : 'quiet' : null
     const changed = this.deps.schedules.markFinished(id, turn.state, turn.at, turn.state === 'completed' ? null : turn.error,
       silent ? null : (since?.reply ?? reply).slice(0, RESULT_CHARS) || null, silent)
+    if (changed) this.toNoteHome(id)
     if (!changed || turn.state !== 'completed') return
     // Register at the moment the run settles well, and only if the routine names a handoff now.
     // A handoff turned on later must not pick this run up from history (feature routine-handoff).
@@ -559,6 +571,41 @@ export class RoutineService {
     // Only a fresh registration hands on now. A run settled again after a member waited on it is
     // already registered (1) or done (2); retryHandoffs handles the former, the link guards both.
     if (this.deps.schedules.registerHandoff(id)) this.handoff(id)
+  }
+
+  // A run that just ended is noted in its agent's home, if its routine says so now. As with a
+  // handoff, one turned on later picks up no earlier run.
+  private toNoteHome(id: string): void {
+    const run = this.deps.schedules.find(id)
+    const target = run?.routineId ? this.get(run.routineId)?.target : null
+    if (!run || target?.kind !== 'profile' || !target.noteHome) return
+    if (this.deps.schedules.registerHomeNote(id)) this.noteHome(run)
+  }
+
+  // Once what it left open is over. Nothing is noted of one that had nothing to say, nor for an
+  // agent with no home conversation then.
+  private noteHome(run: ScheduledRun): void {
+    if (run.outcome === 'awaiting') return
+    const concluded = this.conclusion(run)
+    if (!concluded) return
+    const target = run.routineId ? this.get(run.routineId)?.target : null
+    const failed = run.status === 'failed'
+    const completed = !failed && run.outcome === 'completed'
+    if (target?.kind === 'profile' && target.noteHome && !(completed && concluded.result === null)) {
+      const profileId = (run.conversationId ? this.conversation(run.conversationId)?.profile?.id : null) ?? target.profileId
+      try {
+        this.deps.noteHome?.(profileId, {
+          runId: run.id, title: run.title, at: run.finishedAt ?? run.settledAt ?? this.now(),
+          outcome: failed ? 'not-started' : run.outcome ?? 'completed', result: runExcerpt(concluded.result ?? ''),
+          error: completed ? null : run.error, conversationId: run.conversationId
+        })
+      } catch (error) {
+        // Tried again at the next pass, as a handoff is.
+        this.warnHandoff(run.id, `[antumi-core] run ${run.id} could not be noted in its agent's home:`, error)
+        return
+      }
+    }
+    this.deps.schedules.settleHomeNote(run.id)
   }
 
   // A completed run's result becomes a task for the named agent or team: the run's reply is the
@@ -685,8 +732,9 @@ export class RoutineService {
   // Handoffs that did not go through are tried again every pass: a run registered at settle time
   // whose task could not be made — the target was archived, or core stopped in between — is handed
   // on once the way is clear, instead of its result being lost for good. So is one that waited for
-  // what the run left open (handoffResult).
+  // what the run left open (conclusion), and so are the runs still to be noted in a home.
   private retryHandoffs(conversationId?: string): void {
+    for (const run of this.deps.schedules.pendingHomeNotes()) if (!conversationId || run.conversationId === conversationId) this.noteHome(run)
     for (const run of this.deps.schedules.pendingHandoffs()) if (!conversationId || run.conversationId === conversationId) this.handoff(run.id)
   }
 
@@ -718,7 +766,7 @@ export class RoutineService {
     if (blocker) throw new Rejection(blocker, PROFILE_BLOCKED[blocker])
   }
 
-  private check(fields: RoutineFields): Pick<RoutineFields, 'title' | 'schedule' | 'target'> {
+  private check(fields: RoutineFields, before?: RoutineTarget): Pick<RoutineFields, 'title' | 'schedule' | 'target'> {
     const title = fields.title.trim()
     if (!title) throw new Rejection('invalid-params', 'a routine needs a title')
     if (!isValidSchedule(fields.schedule)) throw new Rejection('routine-invalid-schedule', 'the schedule names no time')
@@ -726,7 +774,9 @@ export class RoutineService {
     if (!target.text && !target.images?.length) throw new Rejection('routine-no-prompt', 'a routine needs an instruction or images')
     if (target.kind === 'profile') {
       this.checkProfile({ target })
-      return { title, schedule: fields.schedule, target }
+      const { noteHome = before?.kind === 'profile' && before.noteHome, ...rest } = target
+      // One sent into the home is there already.
+      return { title, schedule: fields.schedule, target: { ...rest, ...(noteHome && target.into === 'new' ? { noteHome: true } : {}) } }
     }
     if (target.agent !== 'auto') checkUnattended(target.agent)
     // The agent picked at start chooses its own model.

@@ -8640,6 +8640,26 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-notice-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .chat-notice-text[data-open] { white-space: pre-wrap; overflow-wrap: anywhere; cursor: auto; }
 
+/* How a routine's run came out, noted in its agent's home conversation. */
+.chat-routine-run {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--chat-font-small, 12px);
+}
+.chat-routine-run-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-routine-run-head > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--text-muted); }
+.chat-routine-run-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.chat-routine-run-state { flex-shrink: 0; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chat-routine-run-state:is([data-outcome='failed'], [data-outcome='not-started']) { color: var(--danger); }
+.chat-routine-run-head > .link-button { flex-shrink: 0; margin-left: auto; }
+.chat-routine-run > p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+/* The start of it: the run has the rest. */
+.chat-routine-run-result { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; white-space: pre-line; }
+
 /* A mark across the conversation, such as where its context was compacted. */
 .chat-divider {
   display: flex;

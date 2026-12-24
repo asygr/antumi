@@ -34,7 +34,7 @@ import { ProjectPicker, projectNames } from './ProjectPicker'
 import { useSettingsLink } from './SchedulePicker'
 import { Segmented } from './SettingsControls'
 import { useOccludesBrowser } from '../browser-occlusion'
-import { useAgentHomeSupported } from '../agent-home'
+import { agentHome, useAgentHomeSupported } from '../agent-home'
 
 type Kind = RoutineSchedule['kind']
 const KIND_OPTIONS: readonly { value: Kind; label: string }[] = localized(() => ([
@@ -109,6 +109,11 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
   const homes = useLastReached(useAgentHomeSupported())
   const [into, setInto] = useState<'new' | 'home'>(start.into)
   const home = profile !== null && homes && into === 'home'
+  // A run with a conversation of its own may be noted in the agent's home (feature routine-home-notes).
+  const notesSupported = features?.includes('routine-home-notes') ?? false
+  const hasHome = useCore((s) => profile !== null && agentHome(profile, s.conversations) !== null)
+  const [noteHome, setNoteHome] = useState(start.noteHome)
+  const notesHome = noteHome ?? hasHome
   const reads = readOnly
   const [agent, setAgent] = useState<RoutineAgent>(start.agent)
   const [projectPaths, setProjectPaths] = useState<string[]>(() => [...start.projectPaths])
@@ -245,7 +250,8 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
         projectPaths: home ? [] : projectPaths,
         text: text.trim(),
         ...(attached.images.length ? { images: attached.images.map((image) => image.id) } : {}),
-        ...(reads && profile.capability === 'develop' ? { readOnly: true } : {})
+        ...(reads && profile.capability === 'develop' ? { readOnly: true } : {}),
+        ...(notesSupported && !home ? { noteHome: notesHome } : {})
       } : {
         kind: 'new',
         agent,
@@ -276,7 +282,7 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
     setBusy(true)
     try {
       const draft: RoutineDraft = {
-        title, text, images: attached.images, conversationMode, profileId, readOnly, into, agent, projectPaths, modelProvider, model: chosenModel, effort: chosenEffort,
+        title, text, images: attached.images, conversationMode, profileId, readOnly, into, noteHome, agent, projectPaths, modelProvider, model: chosenModel, effort: chosenEffort,
         kind, time, days, every, minute, expression, handoffOn, handoffTarget, handoffAutoStart, handoffInstruction, precheckCommand, precheckTimeout
       }
       const there = await moveRoutine(host, next, draft, runnerWith(null), (missing) => projectNames(host, missing))
@@ -399,6 +405,10 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
               {home ? t('RoutineEditor.intoHomeHint', { name: profile.name }) : t('RoutineEditor.intoNewHint')}
               {home && run?.kind === 'allowed' && agentMode(profile) === null && ` ${t('RoutineEditor.intoHomeAllowed')}`}
             </span>
+            {notesSupported && !home && (
+              <label className="routine-editor-reads"><input type="checkbox" checked={notesHome} disabled={busy} onChange={(event) => setNoteHome(event.target.checked)} />{t('RoutineEditor.noteHome')}</label>
+            )}
+            {notesSupported && !home && notesHome && <span className="muted routine-editor-note">{hasHome ? t('RoutineEditor.noteHomeHint') : t('RoutineEditor.noteHomeLater')}</span>}
           </div>
         )}
 

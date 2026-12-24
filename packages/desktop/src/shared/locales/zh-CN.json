@@ -137,6 +137,9 @@
     "intoHome": "常驻会话",
     "intoNewHint": "每次运行开一条新会话。",
     "intoHomeHint": "每次运行发到「{name}」的常驻会话，在常驻会话的项目里；它正在忙就排在后面。",
+    "noteHome": "把结果抄送到它的常驻会话",
+    "noteHomeHint": "每次运行的结果会在常驻会话里留一条，你下次发消息时它也就知道了；运行的过程仍留在各自的会话里。",
+    "noteHomeLater": "这个智能体还没有常驻会话，有了之后才会抄送。",
     "intoHomeAllowed": "运行按全部放行，常驻会话之后留在这一档，可以在会话里改回。想让它停下等你，在智能体的「配置」里设权限模式。",
     "handoff": "执行后移交",
     "handoffEnable": "运行成功后，把运行结果移交任务给指定的智能体或团队",
@@ -199,6 +202,13 @@
     "next": "下次：{value1}",
     "runsUnattendedInModeNothingRunsWhileThe": "以「{value1}」无人值守运行，{settings, select, explained {<link>设置里有说明</link>} other {<link>在设置里改</link>}}。电脑睡着时到点不会运行，醒来后只补最近错过的一次。",
     "create": "创建"
+  },
+  "RoutineRunNotice": {
+    "completed": "{at} 完成",
+    "failed": "{at} 失败",
+    "interrupted": "{at} 中断",
+    "notStarted": "{at} 没能开始",
+    "open": "打开运行"
   },
   "routines": {
     "agentGone": "智能体已不存在",

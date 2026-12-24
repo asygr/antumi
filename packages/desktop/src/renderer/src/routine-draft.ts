@@ -30,6 +30,8 @@ export type RoutineDraft = {
   profileId: string | null
   readOnly: boolean
   into: 'new' | 'home'
+  // Whether its runs are noted in the agent's home; null, not touched on a new routine: where there is one.
+  noteHome: boolean | null
   agent: RoutineAgent
   projectPaths: readonly string[]
   modelProvider: string | null
@@ -69,6 +71,7 @@ export function routineDraft(host: HostKey, baseline: Routine | RoutineFields | 
     profileId: saved?.profileId ?? null,
     readOnly: saved?.readOnly === true,
     into: saved?.into ?? 'new',
+    noteHome: baseline === null ? null : saved?.noteHome === true,
     agent,
     projectPaths: target?.projectPaths ?? [],
     modelProvider: baseline === null && agent !== 'auto' ? useHostPreferences.of(host).getState().defaultProviders[agent] ?? null : bare?.modelProvider ?? null,

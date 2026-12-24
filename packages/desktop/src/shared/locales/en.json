@@ -137,6 +137,9 @@
     "intoHome": "Its home conversation",
     "intoNewHint": "Every run opens a conversation of its own.",
     "intoHomeHint": "Every run goes into the home conversation of “{name}”, in its projects, and waits its turn while the agent is busy there.",
+    "noteHome": "Note each result in its home conversation",
+    "noteHomeHint": "You see how each run came out there, and the agent knows of it with your next message. The rest of the run stays in its own conversation.",
+    "noteHomeLater": "This agent has no home conversation yet. Results are noted there once it has one.",
     "intoHomeAllowed": "Runs are allowed everything, and the home conversation stays in that mode afterwards until you change it there. To have it stop and wait for you, set a permission mode in the agent’s configuration.",
     "handoff": "Hand off after each run",
     "handoffEnable": "When a run ends well, hand its result on as a task to a chosen agent or team",
@@ -199,6 +202,13 @@
     "next": "Next: {value1}",
     "runsUnattendedInModeNothingRunsWhileThe": "Runs unattended in “{value1}” mode, {settings, select, explained {<link>see Settings</link>} other {<link>change in settings</link>}}. Nothing runs while the computer sleeps; only the latest missed run is made up after waking.",
     "create": "Create"
+  },
+  "RoutineRunNotice": {
+    "completed": "Completed {at}",
+    "failed": "Failed {at}",
+    "interrupted": "Interrupted {at}",
+    "notStarted": "Could not start {at}",
+    "open": "Open run"
   },
   "routines": {
     "agentGone": "Agent no longer exists",

@@ -406,8 +406,9 @@ function foldable(block: ChatBlock): boolean {
     case 'approval':
       return !isPlanApproval(item)
     case 'notice':
-      // Where the context was compacted stays a mark in the conversation.
-      return item.level === 'info' && !isCompaction(item.text)
+      // Where the context was compacted stays a mark in the conversation, and a routine's result that
+      // came in meanwhile is no work of this turn's.
+      return item.level === 'info' && !isCompaction(item.text) && !item.routineRun
     default:
       return false
   }

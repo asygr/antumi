@@ -85,6 +85,7 @@ import { ChatActivityStep } from './ChatActivityStep'
 import { StartReportButton } from './StartReportButton'
 import { ProblemDetail } from './ProblemDetail'
 import { PluginChatCard } from './PluginChatCard'
+import { RoutineRunNotice } from './RoutineRunNotice'
 import { colon } from '../text-punctuation'
 
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>
@@ -626,7 +627,7 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
       )
     }
     case 'notice':
-      return <ChatNotice conversationId={conversationId} item={item} />
+      return item.routineRun ? <RoutineRunNotice run={item.routineRun} /> : <ChatNotice conversationId={conversationId} item={item} />
     case 'todos':
       return <ChatTodosLine item={item} />
     case 'usageLimit':

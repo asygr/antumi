@@ -64,6 +64,24 @@ it('shows a reply with nothing to say as a line, not the agent\'s word for it', 
   expect(html).not.toContain('NO_REPLY')
 })
 
+describe('a routine\'s run noted in its agent\'s home', () => {
+  const run = { ...conversation, id: '33333333-3333-4333-8333-333333333333' }
+  const noted: ChatItem = {
+    kind: 'notice', id: 'routine-run:r', stageId: 'first', at: 2, revision: 1, level: 'info', text: '旧客户端看到的文字',
+    routineRun: { runId: 'r', title: '夜间巡检', at: 0, outcome: 'completed', result: '两个检查没过', error: null, conversationId: run.id }
+  }
+
+  it('shows which it was, how its result begins and the way to it, while its conversation is there', () => {
+    useChat.setState({ [conversation.id]: { items: [next, noted], before: null } }, true)
+    testCore.setState({ conversations: { [run.id]: run } })
+    const html = render()
+    for (const text of ['夜间巡检', '完成', '两个检查没过', '打开运行']) expect(html).toContain(text)
+    expect(html).not.toContain('旧客户端看到的文字')
+    testCore.setState({ conversations: {} })
+    expect(render()).not.toContain('打开运行')
+  })
+})
+
 describe('a conversation locked down for a chat platform', () => {
   const channel = { channelId: '22222222-2222-4222-8222-222222222222', platform: 'feishu' as const, asker: 'ou_1', place: 'oc_1' }
 

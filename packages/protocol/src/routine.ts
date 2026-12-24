@@ -66,6 +66,10 @@ const ProfileTarget = z.object({
   profileId: z.string().uuid(),
   into: z.enum(['new', 'home']),
   readOnly: z.boolean().optional(),
+  // Of a run with a conversation of its own (feature routine-home-notes): how it came out is noted in
+  // the agent's home conversation, where there is one then. Off where left out; an edit that leaves
+  // it out, as an older client's does, keeps it as it is.
+  noteHome: z.boolean().optional(),
   projectPaths: z.array(z.string().trim().min(1)).max(MAX_TASK_REPOS),
   text: z.string().trim().max(100000),
   images: z.array(AttachmentId).max(MAX_CHAT_IMAGES).optional()

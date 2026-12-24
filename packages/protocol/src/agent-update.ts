@@ -1,6 +1,7 @@
 import { withoutBranchSwitchNote } from './branch-switch'
 import { withoutDelegationWritingNote } from './delegation-writing'
 import { withoutWorkNote } from './handed-out-work'
+import { withoutRoutineRunsNote } from './routine-run-note'
 import { withoutUserQuestionNote } from './user-question'
 import { withoutMemoryUpdateNote } from './memory-update'
 import { parseScheduledRun, type ScheduledRunMessage } from './scheduled-run-note'
@@ -87,7 +88,7 @@ export function withoutRenewedHomeNote(text: string): string {
 
 function withoutAgentNotes(text: string): string {
   // An answer's own note is the innermost; that of questions put aside comes first of all.
-  return withoutUserQuestionNote(withoutBranchSwitchNote(withoutRenewedHomeNote(withoutAgentUpdateNote(withoutDelegationWritingNote(withoutMemoryUpdateNote(withoutWorkNote(withoutUserQuestionNote(text))))))))
+  return withoutUserQuestionNote(withoutBranchSwitchNote(withoutRenewedHomeNote(withoutAgentUpdateNote(withoutDelegationWritingNote(withoutMemoryUpdateNote(withoutWorkNote(withoutRoutineRunsNote(withoutUserQuestionNote(text)))))))))
 }
 
 // A message as its sender wrote it, without the notes core put before it for its agent.
