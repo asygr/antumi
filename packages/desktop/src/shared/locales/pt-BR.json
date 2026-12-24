@@ -6212,6 +6212,13 @@
     "oneItemPerLine": "Um item por linha",
     "locateInChat": "Localizar no bate-papo"
   },
+  "TodoMarks": {
+    "openLink": "Abrir a página de “{text}”",
+    "handOver": "Passar para ele",
+    "handOverHint": "Passar para ele: coloca o que dizer no campo de mensagem do agente, para você ajustar e enviar",
+    "handedOver": "Passado ao agente",
+    "doneByAgent": "Marcado pelo agente: não se aplica mais"
+  },
   "TranslateButton": {
     "translatedBy": "Traduzido por {value1}",
     "translatedByThisAgentSDefaultModel": "Traduzido por este modelo padrão de Agent",

@@ -6212,6 +6212,13 @@
     "oneItemPerLine": "每行一项",
     "locateInChat": "定位到聊天位置"
   },
+  "TodoMarks": {
+    "openLink": "打开「{text}」对应的网页",
+    "handOver": "交给它",
+    "handOverHint": "交给它：把要说的话放进输入框，你改好再发",
+    "handedOver": "已交出",
+    "doneByAgent": "智能体勾掉的，已不成立"
+  },
   "TranslateButton": {
     "translatedBy": "由 {value1} 翻译",
     "translatedByThisAgentSDefaultModel": "由这个 Agent 的默认模型翻译",

@@ -4,6 +4,7 @@ import type { StateCreator } from 'zustand'
 import { Conversation, Task, createRpcClient, type Routine, type RpcConnection, type ScheduledRun } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { useQuotes } from '../chat-quotes'
+import { takeComposerInsertions } from '../composer-insertions'
 import { receiveTodos, useAllTodos } from '../conversation-todos'
 import { OverviewEntry } from './OverviewEntry'
 import { OverviewView } from './OverviewView'
@@ -222,6 +223,24 @@ describe('overview page', () => {
     click('交给 Agent：补测试')
     expect(useQuotes(id(1))).toEqual([expect.objectContaining({ text: '补测试', note: '请处理这一项待办，做完后在待办里把它勾掉。' })])
     expect(useWindow.getState()).toMatchObject({ selectedConversationId: id(1), conversationInspectorOpen: true, conversationInspectorTab: 'todos' })
+  })
+
+  it('hands over a to-do that says what to ask, in place of quoting it, and opens the page it is about', async () => {
+    const { sent, rpc } = connect()
+    testCore.setState({ rpc: { ...rpc, features: ['todo-overview', 'todo-asks'] }, conversations: { [id(1)]: chat() } })
+    receiveTodos(id(1), [{ id: 'g', title: '巡视', note: null, createdAt: now, updatedAt: now, items: [
+      { id: 'a', text: 'PR 的检查挂了', owner: 'agent', done: false, createdAt: now, doneAt: null, ask: '看看 PR 12 的检查为什么挂了', link: 'https://github.com/acme/web/pull/12', handedAt: now }
+    ] }])
+    const markup = render()
+    expect(markup).toContain('href="https://github.com/acme/web/pull/12"')
+    expect(markup).toContain('已交出')
+    expect(markup).not.toContain('交给 Agent')
+    click('交给它：PR 的检查挂了')
+    await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ method: 'todos.handOver', params: { id: id(1), groupId: 'g', itemId: 'a' } }))
+    expect(takeComposerInsertions(id(1))).toEqual([{ text: '看看 PR 12 的检查为什么挂了', images: [] }])
+    // A core from before keeps no such thing.
+    testCore.setState({ rpc: { ...rpc, features: ['todo-overview'] } })
+    expect(render()).not.toContain('交给它')
   })
 
   it('shows six to-do conversations and folds the rest', () => {

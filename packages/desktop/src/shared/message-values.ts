@@ -5708,6 +5708,11 @@ export interface MessageValues {
   "TodoPanel.items": NoValues
   "TodoPanel.oneItemPerLine": NoValues
   "TodoPanel.locateInChat": NoValues
+  "TodoMarks.openLink": { text: unknown }
+  "TodoMarks.handOver": NoValues
+  "TodoMarks.handOverHint": NoValues
+  "TodoMarks.handedOver": NoValues
+  "TodoMarks.doneByAgent": NoValues
   "TranslateButton.translatedBy": { value1: unknown }
   "TranslateButton.translatedByThisAgentSDefaultModel": NoValues
   "TranslateButton.viewTranslation": { by: unknown }

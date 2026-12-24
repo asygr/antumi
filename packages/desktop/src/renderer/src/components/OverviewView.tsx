@@ -17,6 +17,8 @@ import {
   pruneTodoSelection, selectableTodoTargets, selectedConversationCount, todoKey,
   type TodoCheckOutcome, type TodoEntry, type TodoGrouping, type TodoLine, type TodoOwnerFilter, type TodoTarget, type TodoProjectGroup
 } from '../overview-todos'
+import { handOver, useCanHandOver } from '../todo-hand-over'
+import { TodoMarks } from './TodoMarks'
 import { agentLabel, agoText, chatDayAndTime, dayWithWeekday, timeOfDay } from '../labels'
 import { laterByDay, waitBreakdown, type HostRow, type OverviewRow } from '../overview'
 import { markRoutineAllSeen, runRoutineNow } from '../routines'
@@ -340,7 +342,13 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
     : showSource
       ? done ? t('OverviewView.markIncompleteFromSource', { value1: line.item.text, value2: entry.title }) : t('OverviewView.completeTodoItemFromSource', { value1: line.item.text, value2: entry.title })
       : labelValue(done ? t('OverviewView.markIncomplete') : t('ChatSubagents.done'), line.item.text)
-  const agentAction = !batch.active && line.item.owner === 'agent' && !done && (
+  const canHandOver = useCanHandOver(line.item)
+  const agentAction = !batch.active && canHandOver ? (
+    <span className="overview-actions overview-secondary">
+      <button type="button" className="button ghost" aria-label={labelValue(t('TodoMarks.handOver'), line.item.text)} data-tooltip={t('TodoMarks.handOverHint')}
+        onClick={() => void handOver(host, entry.conversationId, line.groupId, line.item)}>{t('TodoMarks.handOver')}</button>
+    </span>
+  ) : !batch.active && line.item.owner === 'agent' && !done && (
     <span className="overview-actions overview-secondary">
       <button type="button" className="button ghost" aria-label={t('OverviewView.assignToAgent_1297', { value1: line.item.text })} data-tooltip={t('OverviewView.openConversationAndPutThisInTheComposer')}
         onClick={() => {
@@ -360,7 +368,7 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
       />
       {showSource ? (
         <div className="overview-todo-body">
-          <span className="overview-todo-text">{line.item.text}</span>
+          <span className="overview-todo-main"><span className="overview-todo-text">{line.item.text}</span><TodoMarks item={line.item} /></span>
           <div className="overview-todo-source-row">
             <button
               type="button"
@@ -379,6 +387,7 @@ function TodoLineView({ entry, line, batch, markOf = () => null, showSource = fa
       ) : (
         <>
           <span className="overview-todo-text">{line.item.text}</span>
+          <TodoMarks item={line.item} />
           <span className="overview-todo-group">{line.group}{line.note ? ` · ${line.note}` : ''}</span>
         </>
       )}

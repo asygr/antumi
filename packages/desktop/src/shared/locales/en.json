@@ -6212,6 +6212,13 @@
     "oneItemPerLine": "One item per line",
     "locateInChat": "Locate in chat"
   },
+  "TodoMarks": {
+    "openLink": "Open the page for “{text}”",
+    "handOver": "Hand it over",
+    "handOverHint": "Hand it over: puts what to say in the agent’s composer, for you to change and send",
+    "handedOver": "Handed over",
+    "doneByAgent": "Ticked off by the agent: no longer applies"
+  },
   "TranslateButton": {
     "translatedBy": "Translated by {value1}",
     "translatedByThisAgentSDefaultModel": "Translated by this Agent's default model",
