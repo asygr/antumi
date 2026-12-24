@@ -712,7 +712,7 @@ Claude Code 以 `claude -p --input-format stream-json --output-format stream-jso
   - 每条会话留最近 50 条记录。它们跟着会话走，常驻会话重开后不带过去。
 - **没有要说的就不提醒**（feature `quiet-runs`）：由 Antumi 发起、没人在等回复的一轮，最后的回复只有 `NO_REPLY` 就算安静。只有两种：定时任务的运行，和智能体用 `wake_me` 约的叫醒引出的一轮（撞用量上限后的续跑跟着算；`ScheduleService.onItsOwn`）。用户发的消息、用户自己建的会话预约、委派和团队成员、聊天平台的会话里出现它，就是普通文字；用户在这一轮中途插过话的也是。
   - 怎么认由纯函数 `isQuietReply` 定：前后空白、反引号、代码块、句末标点都容得下，有别的字就不算。约定写在消息最后单独一段（`QUIET_RUN_NOTE`），不接在开头的说明里：旧客户端靠开头那段认出定时任务的消息，变了就会整段显示出来。事项自动化还在管的会话不说这句，也不认。
-  - 回合结束时 core 判定一次（`ChatHost.markQuiet`），把回复标上 `quiet` 写进日志，客户端显示成一行说明；`Conversation.lastTurn.quiet` 让桌面通知、手机推送、webhook 和未读都略过（`conversationFinished`），微信也不发。
+  - 回合结束时 core 判定一次（`ChatHost.markQuiet`），把回复标上 `quiet` 写进日志，客户端显示成一行说明；回复还在流出、到此为止只可能是这个标记的（`mayBecomeQuietReply`），桌面端先不显示，等它变成别的内容或这一轮结束（`heldReplies`，只看带着 `QUIET_RUN_NOTE` 的那一轮）。`Conversation.lastTurn.quiet` 让桌面通知、手机推送、webhook 和未读都略过（`conversationFinished`），微信也不发。
   - 安静的运行仍是 `completed`，带 `ScheduledRun.quiet`，结果留空，直接算看过，不移交。留着没答的问题就照常提醒，标记不压过它。
   - 安静的运行又约了叫醒，而叫醒那一轮有话说或失败了，这次运行就不再安静，按那一轮的结果重新提醒（`ScheduleService.speakUp`）；反过来，运行说了话、叫醒没有要说的，移交的是运行说的。
 - **预检**（feature `routine-precheck`）：定时任务可以带一条命令（`Routine.precheck`，长度上限同项目命令，超时默认 60 秒、最长 600 秒）。按时间表到点时（睡过头后的补跑也算）core 先在它的第一个项目目录里跑这条命令，退出码为 0 才建运行；手动运行、插件和手机触发的「立即运行」都不跑。没有项目的（包括发到常驻会话的）不能设，保存时拒绝（`routine-precheck-no-project`）。命令和项目的 `setup`、`check` 走同一条路：交给 daemon，由用户的登录 shell 执行（`TerminalService.runQuietly`），core 只等结果；不同的是走管道而不是 PTY，标准输入一开始就关上，不占终端标签页。超时或不再需要时停掉整个进程组，两秒后还在就强制结束。预检在调度的那一轮之外跑，不耽误别的定时任务；跑完之前这一次一直算到点，所以 core 中途重启、daemon 暂时不在都会在下一轮重跑，上一个 core 留下的进程在重连 daemon 时结束。期间暂停、删除、改时间、改命令或改第一个项目，结果作废。

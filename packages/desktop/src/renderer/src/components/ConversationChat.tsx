@@ -9,6 +9,7 @@ import { jumpToEntry } from '../chat-jump'
 import { replyExcerpt } from '../sent-messages'
 import { focusChatInput } from '../helper-conversations'
 import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { heldReplies } from '../quiet-turn'
 import { agentDescriptor, antigravityProviderError, BACKGROUND_ASSISTANT_PREFIX, CODEX_IMAGE_GENERATION, cursorProviderError, isBrowserTool, isLocked, isPlanApproval, proposalOf, isPreviewTool, chatReferencesIn, parseHandoffMessage, scheduledRunIn, toolImagePath, type AgentKind, type ChatItem, type Conversation, type ConversationStage } from '@antumi/protocol'
 import { ChatBrowserTabs, firstBrowserCall, shouldOpenBrowser, useWatchBrowserTabs } from '../browser-state'
 import { ChatBrowserCard, ChatBrowserRun, ChatShotCard } from './ChatBrowserCard'
@@ -1028,9 +1029,11 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     const limited = new Set(items.flatMap((item) =>
       item.kind === 'usageLimit' ? [itemKey({ stageId: item.stageId, id: item.id.replace(/^limit:/, 'turn:') })] : []))
     const limitWords = new Set(items.flatMap((item) => (item.kind === 'usageLimit' && item.message ? [`${item.stageId}\n${item.message.trim()}`] : [])))
+    const held = heldReplies(items)
     return timeline(stages, items, redoneAt).flatMap((entry): TimelineEntry[] => {
       if (entry.kind !== 'item') return [entry]
       const { item } = entry
+      if (held.has(item)) return []
       if (plans.has(itemKey(item))) return []
       if (item.kind === 'assistant' && limitWords.has(`${item.stageId}\n${item.text.trim()}`)) return []
       return item.kind === 'turn' && limited.has(itemKey(item)) ? [{ kind: 'item', item: { ...item, error: null } }] : [entry]

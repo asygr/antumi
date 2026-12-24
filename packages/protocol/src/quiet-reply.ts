@@ -12,3 +12,14 @@ export function isQuietReply(text: string): boolean {
   const reply = text.trim()
   return MARKED.test(FENCED.exec(reply)?.[1] ?? reply)
 }
+
+const BEFORE = /^(?:```[^\n`]*(?:\n|$))?[`*"'“”「」\s]*/
+const AFTER = /^[`*"'“”「」。.!！…\s]*$/
+
+// Whether a reply still being written may yet turn out to say only that: all there is of it so far
+// is how the mark begins, or the mark itself. Nothing said yet may too.
+export function mayBecomeQuietReply(text: string): boolean {
+  const said = text.trimStart().replace(BEFORE, '')
+  const mark = said.slice(0, QUIET_REPLY.length).toUpperCase()
+  return QUIET_REPLY.startsWith(mark) && AFTER.test(said.slice(QUIET_REPLY.length))
+}

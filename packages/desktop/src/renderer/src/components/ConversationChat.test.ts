@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { createRpcClient, handoffMessage, type ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
+import { createRpcClient, handoffMessage, scheduledRunMessage, UNATTENDED_NOTE, type ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { useInitialMessages } from '../initial-messages'
@@ -62,6 +62,15 @@ it('shows a reply with nothing to say as a line, not the agent\'s word for it', 
   const html = render()
   expect(html).toContain('没有要告诉你的')
   expect(html).not.toContain('NO_REPLY')
+})
+
+it('holds back a run\'s reply while it may yet be only that word, and shows it once it says more', () => {
+  const run = message('run', scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '晨报', true))
+  const saying = (text: string): ChatItem => ({ kind: 'assistant', id: 'a', stageId: 'first', at: 2, revision: 1, text, streaming: true })
+  const shown = (text: string) => { useChat.setState({ [conversation.id]: { items: [run, saying(text)], before: null } }, true); return render() }
+  expect(shown('NO_REP')).not.toContain('class="chat-assistant"')
+  expect(shown('NO_REPLY')).not.toContain('class="chat-assistant"')
+  expect(shown('No changes to CI')).toContain('No changes to CI')
 })
 
 describe('a routine\'s run noted in its agent\'s home', () => {

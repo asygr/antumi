@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { scheduledRunIn, withoutMessageNotes } from './agent-update'
 import { workNoteMessage } from './handed-out-work'
-import { LOOK_ONLY_NOTE, QUIET_RUN_NOTE, WAKE_NOTE, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, parseScheduledRun, scheduledRunMessage } from './scheduled-run-note'
+import { LOOK_ONLY_NOTE, mayEndQuietly, QUIET_RUN_NOTE, WAKE_NOTE, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE, parseScheduledRun, scheduledRunMessage } from './scheduled-run-note'
 
 describe('scheduled run messages', () => {
   it('names the routine before the note and gives both back, with what the run asked', () => {
@@ -23,6 +23,7 @@ describe('scheduled run messages', () => {
 
   it('ends with how to say there is nothing to say where it may, and gives back the words alone', () => {
     const message = scheduledRunMessage(UNATTENDED_NOTE + LOOK_ONLY_NOTE, '看一圈', '晨报', true)
+    expect([mayEndQuietly(message), mayEndQuietly(scheduledRunMessage(UNATTENDED_NOTE, '看一圈'))]).toEqual([true, false])
     expect(message.endsWith(`看一圈\n\n${QUIET_RUN_NOTE}`)).toBe(true)
     expect(parseScheduledRun(message)).toEqual({ routine: '晨报', note: UNATTENDED_NOTE + LOOK_ONLY_NOTE + QUIET_RUN_NOTE, text: '看一圈' })
     // Pictures alone.

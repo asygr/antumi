@@ -48,3 +48,6 @@ export function parseScheduledRun(message: string): ScheduledRunMessage | null {
   if (after && !after.startsWith('\n\n')) return null
   return { routine, note: quiet ? `${note}${QUIET_RUN_NOTE}` : note, text: after.trimStart(), ...(said === WAKE_NOTE ? { wake: true as const } : {}) }
 }
+
+// Whether the turn the message began may end with nothing to say (quiet-reply.ts).
+export const mayEndQuietly = (message: string): boolean => message.trimEnd().endsWith(QUIET_RUN_NOTE)
