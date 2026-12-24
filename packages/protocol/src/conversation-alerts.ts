@@ -32,7 +32,7 @@ export function conversationFinished(before: Conversation, conversation: Convers
   if (conversation.delegation?.open) return false
   if (conversation.lastTurn !== undefined) {
     const turn = conversation.lastTurn
-    return turn?.state === 'completed' && (turn.stageId !== before.lastTurn?.stageId || turn.id !== before.lastTurn?.id)
+    return turn?.state === 'completed' && !turn.quiet && (turn.stageId !== before.lastTurn?.stageId || turn.id !== before.lastTurn?.id)
   }
   return (before.chat?.turn === 'running' || before.chat?.turn === 'awaiting') &&
     !conversationWorking(conversation) && conversation.chat?.turn === 'idle'

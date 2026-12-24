@@ -55,6 +55,15 @@ it('offers copy without a turn time or fork on a background reply', () => {
   expect(html).not.toContain('chat-message-time')
 })
 
+it('shows a reply with nothing to say as a line, not the agent\'s word for it', () => {
+  const reply: ChatItem = { kind: 'assistant', id: 'a', stageId: 'first', at: 2, revision: 2, text: 'NO_REPLY', streaming: false, quiet: true }
+  const turn: ChatItem = { kind: 'turn', id: 'turn:next', stageId: 'first', revision: 1, at: 3, state: 'completed', error: null, durationMs: 1000, usage: null }
+  useChat.setState({ [conversation.id]: { items: [next, reply, turn], before: null } }, true)
+  const html = render()
+  expect(html).toContain('没有要告诉你的')
+  expect(html).not.toContain('NO_REPLY')
+})
+
 describe('a conversation locked down for a chat platform', () => {
   const channel = { channelId: '22222222-2222-4222-8222-222222222222', platform: 'feishu' as const, asker: 'ou_1', place: 'oc_1' }
 

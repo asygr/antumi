@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { scheduledRunIn, AgentProfile, agentMode, heldMode, nextOccurrence, RoutineHandoff, scheduledRunMessage, Squad, Task, type AgentKind, type AgentPermissions, type AgentUsage, type Conversation, type Routine, type RoutineFields, type RoutineProfileTarget, type UnattendedMode } from '@antumi/protocol'
+import { scheduledRunIn, AgentProfile, agentMode, heldMode, nextOccurrence, RoutineHandoff, scheduledRunMessage, Squad, Task, type AgentKind, type AgentPermissions, type AgentUsage, type Conversation, type Routine, type RoutineFields, type RoutineProfileTarget, type ScheduledRun, type UnattendedMode } from '@antumi/protocol'
 import { LOOK_ONLY_NOTE, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
 import { UNATTENDED_DENIAL, UNATTENDED_QUESTION } from './unattended-answer'
 import { memoriesIn, memoryFixture, REMEMBERED } from './memory-fixtures'
@@ -303,7 +303,7 @@ describe('RoutineService', () => {
     const conversation = conversations.get(run!.id)
     expect(conversation).toMatchObject({ routineId: routine.id, titleLocked: true, agent: 'claude' })
     expect(conversation.title.startsWith('日报 · ')).toBe(true)
-    expect(userTexts(run!.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报')])
+    expect(userTexts(run!.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报', true)])
     expect(routines.get(routine.id)).toMatchObject({ nextRunAt: dueAt + DAY, lastFiredAt: dueAt, unread: 1, lastRun: expect.objectContaining({ id: run!.id }) })
     expect(emitted.at(-1)?.[0]?.unread).toBe(1)
 
@@ -340,8 +340,8 @@ describe('RoutineService', () => {
     expect(conversations.get(first.conversationId!).sessionId).not.toBe(sessionId)
     expect(daemon.spawns.at(-1)?.args).toContain('--resume')
     expect(userTexts(first.conversationId!)).toEqual([
-      scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报'),
-      scheduledRunMessage(UNATTENDED_NOTE, '比较昨天的日报', '日报')
+      scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报', true),
+      scheduledRunMessage(UNATTENDED_NOTE, '比较昨天的日报', '日报', true)
     ])
   })
 
@@ -700,6 +700,121 @@ describe('RoutineService', () => {
     await settle()
     await tick()
     expect(runs(routine.id)[0]).toMatchObject({ outcome: 'completed' })
+  })
+
+  describe('one with nothing to say', () => {
+    const HANDOFF = { kind: 'agent', agent: 'codex' } as const
+    let project: string
+    // What the agent answers each message with, in turn; the last one from then on.
+    function answers(...replies: (string | { text: string; before?: (id: string) => void; failed?: true })[]): void {
+      let at = 0
+      daemon.reply = (sessionId) => {
+        const next = replies[Math.min(at++, replies.length - 1)]!
+        const { text, before = () => {}, failed = undefined } = typeof next === 'string' ? { text: next } : next
+        before(conversations.listAll().find((each) => each.sessionId === sessionId)!.id)
+        daemon.emit(sessionId, { type: 'assistant', uuid: `uuid-${at}`, message: { id: `msg-${at}`, content: [{ type: 'text', text }] }, parent_tool_use_id: null })
+        daemon.emit(sessionId, { type: 'result', subtype: failed ? 'error_during_execution' : 'success', is_error: Boolean(failed), result: text, terminal_reason: 'completed', duration_ms: 5 })
+      }
+    }
+    async function ran(): Promise<{ routine: Routine; run: () => ScheduledRun }> {
+      const { routine, dueAt } = dailySoon({ projectPaths: [project] }, HANDOFF)
+      clock = dueAt
+      await tick()
+      await tick()
+      return { routine, run: () => routines.runs(routine.id, null, 1)[0]! }
+    }
+    const books = (id: string) => { conversations.wakeMe(id, { after_minutes: 5, note: '看 CI' }) }
+    const wakes = async () => { clock += 5 * 60_000; await tick(); await tick() }
+    const lastReply = (id: string) => conversations.chatPage(id).items.findLast((item) => item.kind === 'assistant')
+
+    beforeEach(() => {
+      project = path.join(realpathSync(root), 'quiet-project')
+      mkdirSync(project)
+    })
+
+    it('ends well with nothing to look at, tell of or hand on, over a restart too', async () => {
+      answers('`NO_REPLY`。')
+      const { routine, run } = await ran()
+      expect(run()).toMatchObject({ outcome: 'completed', quiet: true, result: null })
+      expect(routines.get(routine.id)?.unread).toBe(0)
+      expect(conversations.get(run().id).lastTurn).toMatchObject({ state: 'completed', quiet: true })
+      expect(lastReply(run().id)).toMatchObject({ quiet: true })
+      await conversations.stop(run().id)
+      expect(lastReply(run().id)).toMatchObject({ quiet: true })
+      expect(handedTasks).toEqual([])
+      expect(schedules.pendingHandoffs()).toEqual([])
+    })
+
+    it('is told of as ever where it says anything beside that', async () => {
+      answers('NO_REPLY，不过 CI 挂了')
+      const { routine, run } = await ran()
+      expect(run().quiet).toBeUndefined()
+      expect(run().result).toBe('NO_REPLY，不过 CI 挂了')
+      expect(routines.get(routine.id)?.unread).toBe(1)
+      expect(handedTasks).toHaveLength(1)
+    })
+
+    it('is told of while it leaves the user a question, and has nothing to hand on once that is put aside', async () => {
+      answers({ text: 'NO_REPLY', before: (id) => conversations.askUser(id, { questions: [{ question: '修哪几个？' }] }) })
+      const { routine, run } = await ran()
+      expect(run()).toMatchObject({ outcome: 'awaiting' })
+      expect(run().quiet).toBeUndefined()
+      expect(routines.get(routine.id)?.unread).toBe(1)
+      expect(conversations.get(run().id).lastTurn?.quiet).toBeUndefined()
+      expect(lastReply(run().id)).toMatchObject({ quiet: true })
+      await conversations.respond(run().id, conversations.get(run().id).userQuestion!.requestId, { decision: 'deny' })
+      await tick()
+      expect(handedTasks).toEqual([])
+      expect(schedules.pendingHandoffs()).toEqual([])
+    })
+
+    it('is told of once its own wake-up finds something, which is what it hands on', async () => {
+      answers({ text: 'NO_REPLY', before: books }, 'CI 挂了')
+      const { routine, run } = await ran()
+      expect(run()).toMatchObject({ quiet: true })
+      expect(handedTasks).toEqual([])
+      await wakes()
+      expect(run()).toMatchObject({ outcome: 'completed', result: 'CI 挂了', seenAt: null })
+      expect(run().quiet).toBeUndefined()
+      expect(routines.get(routine.id)?.unread).toBe(1)
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('CI 挂了')
+    })
+
+    it('stays so through a wake-up with nothing to say, and reads as failed where that one failed', async () => {
+      answers({ text: 'NO_REPLY', before: books }, { text: 'NO_REPLY', before: books }, { text: '连不上', failed: true })
+      const { routine, run } = await ran()
+      await wakes()
+      expect(run()).toMatchObject({ outcome: 'completed', quiet: true })
+      expect(routines.get(routine.id)?.unread).toBe(0)
+      await wakes()
+      expect(run()).toMatchObject({ outcome: 'failed', seenAt: null })
+      expect(routines.get(routine.id)?.unread).toBe(1)
+      expect(handedTasks).toEqual([])
+    })
+
+    it('hands on what it said first where only its wake-up had nothing to add', async () => {
+      answers({ text: '已经部署，稍后再看', before: books }, 'NO_REPLY')
+      await ran()
+      await wakes()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('已经部署，稍后再看')
+    })
+
+    it('is a word like any other in a turn the user began or put a word into', async () => {
+      answers('NO_REPLY')
+      const chat = await conversations.create('claude', [])
+      await conversations.send(chat.id, '有事吗')
+      await settle()
+      expect(conversations.get(chat.id).lastTurn).toMatchObject({ state: 'completed' })
+      expect(conversations.get(chat.id).lastTurn?.quiet).toBeUndefined()
+      expect(lastReply(chat.id)).not.toHaveProperty('quiet')
+      // The user's own schedule is theirs to hear of.
+      schedules.create({ kind: 'conversation', conversationId: chat.id, text: '再看看' }, null)
+      await tick()
+      expect(userTexts(chat.id).at(-1)).not.toContain('NO_REPLY')
+      expect(conversations.get(chat.id).lastTurn?.quiet).toBeUndefined()
+    })
   })
 
   it('holds what the agent asks the user for them a while, then has it assume and go on', async () => {
@@ -1579,7 +1694,7 @@ describe('RoutineService', () => {
       expect(conversations.get(run!.id)).toMatchObject({ routineId: routine.id, profile: { id: profile.id }, chatOptions: { permissionMode: 'bypass' } })
       expect(conversations.allowsBypass(run!.id)).toBe(true)
       expect(conversations.isUnattended(run!.id)).toBe(true)
-      expect(userTexts(run!.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '巡视')])
+      expect(userTexts(run!.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '巡视', true)])
       // Its instructions go with the start, as in any conversation of the agent's.
       expect(JSON.stringify(daemon.spawns.at(-1)!.args)).toContain('先看失败的检查')
       expect(conversations.chatPage(run!.id).items.find((item) => item.kind === 'approval')).toMatchObject({ resolution: 'allowed' })
@@ -1598,7 +1713,7 @@ describe('RoutineService', () => {
       const [run] = runs(routine.id)
       expect(modeOf()).toBe('acceptEdits')
       expect(conversations.allowsBypass(run!.id)).toBe(false)
-      expect(userTexts(run!.id)).toEqual([scheduledRunMessage(UNATTENDED_WAITS_NOTE, '看一圈', '巡视')])
+      expect(userTexts(run!.id)).toEqual([scheduledRunMessage(UNATTENDED_WAITS_NOTE, '看一圈', '巡视', true)])
       // Nothing is answered for them: the request stays open and the run is theirs to look at.
       const approval = conversations.chatPage(run!.id).items.find((item) => item.kind === 'approval')
       if (approval?.kind !== 'approval') throw new Error('the agent asked nothing')
@@ -1633,7 +1748,7 @@ describe('RoutineService', () => {
         expect(conversations.get(run!.id), profile.name).toMatchObject({ profile: { id: profile.id }, chatOptions: { permissionMode: 'bypass' } })
         expect(conversations.get(run!.id).readOnlyByInstruction ?? false, profile.name).toBe(profile.capability === 'readOnly')
         expect(conversations.allowsBypass(run!.id)).toBe(true)
-        expect(userTexts(run!.id), profile.name).toEqual([scheduledRunMessage(UNATTENDED_NOTE + LOOK_ONLY_NOTE, '看一圈', '巡视')])
+        expect(userTexts(run!.id), profile.name).toEqual([scheduledRunMessage(UNATTENDED_NOTE + LOOK_ONLY_NOTE, '看一圈', '巡视', true)])
         expect(conversations.chatPage(run!.id).items.find((item) => item.kind === 'approval'), profile.name).toMatchObject({ resolution: 'allowed' })
         daemon.emit(conversations.get(run!.id).sessionId!, { type: 'result', subtype: 'success', is_error: false, result: '看完了', duration_ms: 20 })
         await settle()
@@ -1666,7 +1781,7 @@ describe('RoutineService', () => {
         clock = dueAt
         await tick()
         const home = saved.get(profile.id)!.homeConversationId!
-        expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_NOTE + LOOK_ONLY_NOTE, '看一圈', '只看')])
+        expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_NOTE + LOOK_ONLY_NOTE, '看一圈', '只看', true)])
         expect(conversations.get(home).workspaceReadOnly ?? false).toBe(false)
       })
 
@@ -1696,7 +1811,7 @@ describe('RoutineService', () => {
         expect(conversations.get(home)).toMatchObject({ profile: { id: profile.id }, chatOptions: { permissionMode: 'bypass' } })
         expect(conversations.get(home).routineId ?? null).toBeNull()
         expect(conversations.isUnattended(home)).toBe(true)
-        expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '晨报')])
+        expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '晨报', true)])
 
         clock = dueAt + DAY
         await tick()
@@ -1728,7 +1843,7 @@ describe('RoutineService', () => {
         expect(runs(routine.id)[0]).toMatchObject({ finishedAt: null })
         daemon.emit(session, done)
         await vi.waitFor(() => expect(runs(routine.id)[0]).toMatchObject({ outcome: 'completed' }))
-        expect(userTexts(home.id)).toEqual(['先聊着', scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '晨报')])
+        expect(userTexts(home.id)).toEqual(['先聊着', scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '晨报', true)])
       })
 
       it('waits for the user there in the mode they hold the agent to, the run theirs to look at', async () => {
@@ -1739,7 +1854,7 @@ describe('RoutineService', () => {
         await tick()
         const home = saved.get(profile.id)!.homeConversationId!
         expect(modeOf()).toBe('acceptEdits')
-        expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_WAITS_NOTE, '看一圈', '晨报')])
+        expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_WAITS_NOTE, '看一圈', '晨报', true)])
         expect(conversations.chatPage(home).items.find((item) => item.kind === 'approval')).toMatchObject({ resolution: null })
         expect(runs(routine.id)[0]).toMatchObject({ status: 'started', conversationId: home, outcome: 'awaiting' })
         clock = dueAt + DAY

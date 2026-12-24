@@ -1182,7 +1182,7 @@ describe('ScheduleService', () => {
       const conversation = conversations.get(made.id)
       expect(conversation).toMatchObject({ id: made.id, routineId: ROUTINE_ID, titleLocked: true, agent: 'claude' })
       expect(conversation.title.startsWith('日报 · ')).toBe(true)
-      expect(userTexts(made.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报')])
+      expect(userTexts(made.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报', true)])
       expect(rows()).toEqual([expect.objectContaining({ id: made.id, status: 'started', conversationId: made.id, finishedAt: null })])
       expect(heard.map((each) => each.status)).toContain('started')
       // The list keeps the run while it is open only; once started it is the routine's history.
@@ -1212,7 +1212,7 @@ describe('ScheduleService', () => {
       await due()
       expect(rows()[0]).toMatchObject({ status: 'started', conversationId: made.id })
       expect(store.list().map((each) => each.id)).toEqual([made.id])
-      expect(userTexts(made.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报')])
+      expect(userTexts(made.id)).toEqual([scheduledRunMessage(UNATTENDED_NOTE, '写今天的日报', '日报', true)])
     })
 
     it('blocks the next occurrence while a run is open or at work, skipped records notwithstanding', async () => {
@@ -1444,7 +1444,7 @@ describe('ScheduleService', () => {
   })
 
   describe("an agent's wake-ups for its own conversation", () => {
-    const wakeText = (note: string) => scheduledRunMessage(WAKE_NOTE, note)
+    const wakeText = (note: string) => scheduledRunMessage(WAKE_NOTE, note, null, true)
     const asks = (id: string) => daemon.emit(id, {
       type: 'control_request', request_id: 'ask-1',
       request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'rm -rf build' }, tool_use_id: 'toolu_ask-1' }
@@ -1495,6 +1495,22 @@ describe('ScheduleService', () => {
       expect(conversations.isUnattended(chat.id)).toBe(true)
       // Told of as any conversation that comes to wait on the user is.
       expect(conversationAlert(before, conversations.get(chat.id), () => false)).toBe('waiting')
+    })
+
+    it('tells nobody of a wake-up with nothing to say, and says how to say so', async () => {
+      const chat = await chatIn('ask')
+      const { wake } = conversations.wakeMe(chat.id, { after_minutes: 1, note: '看 CI' })
+      const before = conversations.get(chat.id)
+      daemon.reply = (id) => {
+        daemon.emit(id, { type: 'assistant', uuid: 'u1', message: { id: 'm1', content: [{ type: 'text', text: 'NO_REPLY' }] }, parent_tool_use_id: null })
+        daemon.emit(id, { type: 'result', subtype: 'success', is_error: false, result: 'NO_REPLY', terminal_reason: 'completed', duration_ms: 5 })
+      }
+      clock += 60_000
+      await due()
+      expect(run(wake.id)).toMatchObject({ status: 'started' })
+      const after = conversations.get(chat.id)
+      expect(after.lastTurn).toMatchObject({ state: 'completed', quiet: true })
+      expect(conversationAlert(before, after, () => false)).toBeNull()
     })
 
     it('approves no plan waiting for the user, and goes after them', async () => {

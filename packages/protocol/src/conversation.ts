@@ -62,7 +62,8 @@ export const Conversation = z.object({
   // A live exit announcement may mark that the last turn already supplied a failure notice.
   lastExit: z.object({ code: z.number().int().nullable(), at: z.number() }).nullable().optional(),
   // Null until this core observes a live turn settle. Older cores omit it.
-  lastTurn: z.object({ stageId: z.string(), id: z.string(), state: ChatTurnState }).nullable().optional(),
+  // quiet: it came to nothing the user needs to hear (quiet-reply.ts), so nobody is told of it.
+  lastTurn: z.object({ stageId: z.string(), id: z.string(), state: ChatTurnState, quiet: z.boolean().optional() }).nullable().optional(),
   delegationDelivery: z.object({
     batchId: z.string().uuid(),
     callIds: z.array(z.string()),

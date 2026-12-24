@@ -486,6 +486,8 @@ export class ConversationService {
         this.agentMemory?.named(stage.conversationId, providerSessionId)
       },
       compacted: (stage) => this.contextCut(stage.conversationId),
+      unanswered: ({ conversationId }, turnId) => !this.automaticInvestigation?.unattended?.(conversationId) && this.wakes?.onItsOwn(conversationId, turnId)
+        ? { asks: this.userQuestions?.request(conversationId) != null } : null,
       activity: (conversationId) => {
         const current = this.store.get(conversationId)
         if (current) this.changed(current)
@@ -539,7 +541,7 @@ export class ConversationService {
   // The wake-ups agents book for their own conversations (wake_me), kept by the scheduler.
   private wakes: {
     wake(id: string, input: WakeInput, ref: string | null): Wake; wakes(id: string): Wake[]; cancelWake(id: string, wakeId: string): void
-    waking(id: string): boolean; wakeCalledOffAt(id: string): number | null
+    waking(id: string): boolean; wakeCalledOffAt(id: string): number | null; onItsOwn(id: string, turnId: string): boolean
   } | null = null
   setWakes(wakes: NonNullable<ConversationService['wakes']>): void { this.wakes = wakes }
 
@@ -3980,6 +3982,7 @@ export class ConversationService {
   // Whether such a message may still change which of the conversation's turns is its last.
   steerUnsettled(id: string): boolean { return this.chats.steerUnsettled(id) }
   turnReply(id: string, turn: { stageId: string; id: string }): string { return this.chats.turnReply(id, turn) }
+  turnQuiet(id: string, turn: { stageId: string; id: string }): boolean { return this.chats.turnQuiet(id, turn) }
   activeTurnRef(id: string): string | null { return this.chats.activeTurnRef(id) }
 
   // strict: into the running turn or not at all. writing: the members editing the directories it
@@ -4087,6 +4090,9 @@ export class ConversationService {
     await this.leaveChangedSignIn(id)
     const run: UnattendedRun = held ? heldRun({ ...held, permission }) : { mode, permission }
     const note = `${held?.wake ? WAKE_NOTE : held?.waits ? UNATTENDED_WAITS_NOTE : UNATTENDED_NOTE}${lookOnly ? LOOK_ONLY_NOTE : ''}`
+    // One the user booked here themselves they wait to hear of, and an automatic investigation's
+    // rules read what its agent says.
+    const mayBeQuiet = (routine !== undefined || held?.wake === true) && !this.automaticInvestigation?.unattended?.(id)
     const plan = idleOnly || held?.waits ? null : this.waitingPlan(conversation)
     if (plan) {
       const rollback = this.installUnattended(id, run)
@@ -4096,7 +4102,7 @@ export class ConversationService {
         // stage was started allowing it.
         await this.chats.setOption(id, 'permissionMode', permission)
         if (text || images.length) {
-          const message = scheduledRunMessage(note, text, routine)
+          const message = scheduledRunMessage(note, text, routine, mayBeQuiet)
           await this.send(id, message, images, true, false, ref, chatReferencesFor(text, message, references))
         }
       } catch (error) { rollback(); throw error }
@@ -4124,7 +4130,7 @@ export class ConversationService {
       if (!held?.wake) this.store.setChatOptions(id, { permissionMode: permission, ...(mode === 'bypass' && !held && agentDescriptor(conversation.agent).capabilities.bypass ? { allowBypass: true } : {}) })
       await ready()
     }
-    const message = scheduledRunMessage(note, text || (images.length ? '' : SCHEDULED_GO_TEXT), routine)
+    const message = scheduledRunMessage(note, text || (images.length ? '' : SCHEDULED_GO_TEXT), routine, mayBeQuiet)
     const pending = this.scheduledPrompts.get(id) ?? new Map<string, UnattendedRun>()
     // An automatic investigation keeps its own rules, which also refuse what a read-only one may not do.
     if (!held?.wake || !this.automaticInvestigation?.unattended?.(id)) pending.set(ref, run)

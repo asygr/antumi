@@ -219,6 +219,7 @@ export interface MessageValues {
   "routines.skippedPreviousRunUnfinished": NoValues
   "routines.cancelled": { value1: unknown }
   "routines.completed": { at: unknown; late: unknown }
+  "routines.completedQuiet": { at: unknown; late: unknown }
   "routines.failed": { value1: unknown; late: unknown }
   "routines.interrupted": { value1: unknown }
   "routines.interrupted_2626": NoValues
@@ -1551,6 +1552,7 @@ export interface MessageValues {
   "ConversationChat.expandFullText": NoValues
   "ConversationChat.firstMessageNotSent": { value1: unknown }
   "ConversationChat.contextCompacted": NoValues
+  "ConversationChat.nothingToSay": NoValues
   "ConversationChat.stopping": NoValues
   "ConversationChat.stopAndRetry": NoValues
   "ConversationChat.reconnecting": NoValues

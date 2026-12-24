@@ -76,11 +76,16 @@ const TRANSIENT = new Set(['chat-busy', 'branch-switch-busy', 'conversation-runn
 
 const SELECT = `SELECT id, target, title, agent, not_before AS notBefore, check_at AS checkAt, resets_at AS resetsAt,
   held_by AS heldBy, position, status, conversation_id AS conversationId, attempts, error, created_at AS createdAt, settled_at AS settledAt,
-  routine_id AS routineId, due_at AS dueAt, finished_at AS finishedAt, outcome, seen_at AS seenAt, result, precheck, limit_retired
+  routine_id AS routineId, due_at AS dueAt, finished_at AS finishedAt, outcome, seen_at AS seenAt, result, quiet, precheck, limit_retired
   FROM scheduled_runs`
 const OPEN = "status IN ('waiting', 'starting')"
 // A routine run the user has yet to look at: its turn ended, or it never got to start.
 const UNREAD = "seen_at IS NULL AND (finished_at IS NOT NULL OR status = 'failed')"
+
+// What a run that had nothing to say is kept as (ScheduledRun.quiet): told of all the same where it
+// left the user a question.
+const QUIET = 1
+const QUIET_BUT_ASKS = 2
 
 type Row = LimitRun & { position: number }
 // A run as the usage-limit card reads it: with when core looks at it next.
@@ -90,6 +95,7 @@ function row(raw: Record<string, unknown>): Row {
   const target = ScheduledTarget.safeParse(JSON.parse(String(raw.target)))
   const run = ScheduledRun.parse({
     ...raw,
+    quiet: raw.quiet === QUIET ? true : undefined,
     target: target.success ? target.data : { kind: 'task', taskId: '' },
     status: target.success ? raw.status : 'cancelled',
     precheck: typeof raw.precheck === 'string' ? JSON.parse(raw.precheck) : undefined
@@ -298,6 +304,13 @@ export class ScheduleService {
     return run && isWake(run) ? run : null
   }
 
+  // Whether Antumi began the turn by itself, with nobody waiting for its answer: a routine's run, or
+  // a wake-up its agent booked, not what the user scheduled here.
+  onItsOwn(conversationId: string, turnId: string): boolean {
+    const run = this.startedBy(conversationId, turnId)
+    return run !== null && (run.routineId != null || isWake(run))
+  }
+
   cancelWake(conversationId: string, id: string): void {
     if (!this.wakes(conversationId).some((each) => each.id === id)) throw new Rejection('wake-not-found', '这条会话没有这个还没到点的叫醒')
     this.cancel(id)
@@ -500,11 +513,27 @@ export class ScheduleService {
   // How a routine run's turn ended. Only a run not yet settled, or settled on a question, takes
   // it: a turn replayed from the log changes nothing, and an answered question's outcome is the
   // user's to look at again. A turn may end before the start that sent it has been written down.
-  markFinished(id: string, outcome: RoutineOutcome, at: number, error: string | null = null, result: string | null = null): boolean {
+  // quiet: it had nothing to say, so there is nothing for the user to look at, unless it asks them.
+  markFinished(id: string, outcome: RoutineOutcome, at: number, error: string | null = null, result: string | null = null, quiet: 'quiet' | 'asks' | null = null): boolean {
     const changed = this.db.prepare(`UPDATE scheduled_runs
-      SET finished_at = ?, outcome = ?, error = COALESCE(?, error), result = COALESCE(?, result), seen_at = CASE WHEN outcome = 'awaiting' AND ? <> 'awaiting' THEN NULL ELSE seen_at END, updated_at = ?
+      SET finished_at = ?, outcome = ?, error = COALESCE(?, error), result = COALESCE(?, result), quiet = ?,
+        seen_at = CASE WHEN ? THEN ? WHEN outcome = 'awaiting' AND ? <> 'awaiting' THEN NULL ELSE seen_at END, updated_at = ?
       WHERE id = ? AND routine_id IS NOT NULL AND status IN ('starting', 'started') AND (finished_at IS NULL OR outcome = 'awaiting')`)
-      .run(at, outcome, error, result, outcome, this.now(), id).changes === 1
+      .run(at, outcome, error, result, quiet === 'quiet' ? QUIET : quiet === 'asks' ? QUIET_BUT_ASKS : 0, Number(quiet === 'quiet'), at, outcome, this.now(), id).changes === 1
+    if (changed) this.deps.routines.runChanged(publicRun(this.found(id)))
+    return changed
+  }
+
+  // Whether the run's own turn had nothing to say, told of or not.
+  saidNothing(id: string): boolean {
+    return Number(this.db.prepare('SELECT quiet FROM scheduled_runs WHERE id = ?').get(id)?.quiet ?? 0) !== 0
+  }
+
+  // A run that had nothing to say has, after all, by a wake-up its agent booked: told of as one that
+  // ended then.
+  speakUp(id: string, outcome: 'completed' | 'failed', at: number, error: string | null, result: string | null): boolean {
+    const changed = this.db.prepare(`UPDATE scheduled_runs SET quiet = 0, outcome = ?, finished_at = ?, error = ?, result = ?, seen_at = NULL, updated_at = ?
+      WHERE id = ? AND quiet = ${QUIET} AND outcome = 'completed'`).run(outcome, at, error, result, this.now(), id).changes === 1
     if (changed) this.deps.routines.runChanged(publicRun(this.found(id)))
     return changed
   }
@@ -512,7 +541,7 @@ export class ScheduleService {
   // A run settled by its turn waits on the user again: a member it delegated to asks for them.
   // Told of as new, as a run that comes to wait is; settled again once the member goes on.
   reopenAwaiting(id: string): boolean {
-    const changed = this.db.prepare(`UPDATE scheduled_runs SET outcome = 'awaiting', seen_at = NULL, updated_at = ?
+    const changed = this.db.prepare(`UPDATE scheduled_runs SET outcome = 'awaiting', quiet = 0, seen_at = NULL, updated_at = ?
       WHERE id = ? AND routine_id IS NOT NULL AND status = 'started' AND finished_at IS NOT NULL AND outcome IN ('completed', 'failed')`)
       .run(this.now(), id).changes === 1
     if (changed) this.deps.routines.runChanged(publicRun(this.found(id)))

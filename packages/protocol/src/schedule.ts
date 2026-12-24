@@ -98,6 +98,9 @@ export const ScheduledRun = z.object({
   seenAt: z.number().nullable().optional(),
   // The last reply in this run, for its history when the conversation holds many runs.
   result: z.string().nullable().optional(),
+  // It ended well with nothing the user needs to hear (feature quiet-runs): not told of, nor handed
+  // on. False once a wake-up its agent booked had something to say after all.
+  quiet: z.boolean().optional(),
   // What its precheck came to, on a run skipped for it (feature routine-precheck).
   precheck: RoutinePrecheckResult.nullable().catch(null).optional()
 })

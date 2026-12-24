@@ -408,7 +408,9 @@ export const ChatItem = z.discriminatedUnion('kind', [
   // steer: sent into a running turn rather than starting one; the agent took it mid-way.
   // plugin: the plugin that sent it (a plugin's id), added as core hands it out; absent for the user's own.
   Base.extend({ kind: z.literal('user'), text: z.string(), images: z.array(ChatImage).default([]), steer: z.boolean().optional(), references: z.array(ChatReference).optional(), delivery: z.enum(['submitted', 'undelivered']).optional(), plugin: z.string().max(120).optional() }),
-  Base.extend({ kind: z.literal('assistant'), text: z.string(), streaming: z.boolean() }),
+  // quiet: the last reply of a turn nobody waited on, which only says there is nothing to say
+  // (quiet-reply.ts): shown as a line saying so. Older cores leave it out.
+  Base.extend({ kind: z.literal('assistant'), text: z.string(), streaming: z.boolean(), quiet: z.boolean().optional() }),
   Base.extend({ kind: z.literal('reasoning'), text: z.string(), streaming: z.boolean() }),
   Base.extend({
     kind: z.literal('tool'),

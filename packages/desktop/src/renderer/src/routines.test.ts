@@ -124,6 +124,18 @@ describe('routineNoticesBetween', () => {
   })
 })
 
+describe('a run with nothing to say', () => {
+  const quiet = routine({ lastRun: run({ quiet: true, seenAt: 1 }) })
+  it('reads so in the history and is not told of', () => {
+    expect(runOutcomeText(quiet.lastRun!, at(2026, 10, 4, 12))).toBe('09:05 完成，没有要说的')
+    expect(routineNoticesBetween([routine({ lastRun: run({ finishedAt: null, outcome: null }) })], [quiet])).toEqual([])
+  })
+
+  it('is told of once a wake-up its agent booked had something to say', () => {
+    expect(routineNoticesBetween([quiet], [routine({ lastRun: run({}) })])[0]?.body).toBe('做完了')
+  })
+})
+
 describe('a run skipped for its precheck', () => {
   const skipped = (error: string, precheck?: Partial<NonNullable<ScheduledRun['precheck']>>) =>
     run({ status: 'cancelled', error, conversationId: null, finishedAt: null, outcome: null, ...(precheck ? { precheck: { exitCode: null, timedOut: false, output: '', ...precheck } } : {}) })

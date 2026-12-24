@@ -3,7 +3,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
 import { databaseSchemaChecks } from './database-schema'
 import { Rejection } from './rejection'
-import { FIRST_PATROL_PROMPT, PATROL_PROMPT, SourceSnapshot, Task, TaskAttempt, TaskChannelSource, TaskImage, TaskLaunchOptions, TaskPlan, TaskSource, TaskStart, type TaskStatus } from '@antumi/protocol'
+import { FIRST_PATROL_PROMPT, PATROL_PROMPT, SECOND_PATROL_PROMPT, SourceSnapshot, Task, TaskAttempt, TaskChannelSource, TaskImage, TaskLaunchOptions, TaskPlan, TaskSource, TaskStart, type TaskStatus } from '@antumi/protocol'
 
 const TASK_AUTO_RUN_MIGRATION = 'ALTER TABLE tasks ADD COLUMN auto_run INTEGER NOT NULL DEFAULT 0;'
 
@@ -737,12 +737,17 @@ export const MIGRATIONS = [
   // runs not to write down again; kept for TODO_REMOVED_MS.
   `CREATE TABLE todo_dismissals (routine_id TEXT NOT NULL, matter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (routine_id, matter));`,
   // A patrol still told what the switch first told it goes by the prompt of now; one the user edited stays.
-  `UPDATE routines SET target = json_set(target, '$.text', ${quoted(PATROL_PROMPT)})
+  `UPDATE routines SET target = json_set(target, '$.text', ${quoted(SECOND_PATROL_PROMPT)})
      WHERE patrol = 1 AND json_extract(target, '$.text') = ${quoted(FIRST_PATROL_PROMPT)};`,
   // The command a routine's scheduled runs wait on (Routine.precheck, JSON), and what it came to on a
   // run skipped for it (ScheduledRun.precheck, JSON).
   `ALTER TABLE routines ADD COLUMN precheck TEXT;
-   ALTER TABLE scheduled_runs ADD COLUMN precheck TEXT;`
+   ALTER TABLE scheduled_runs ADD COLUMN precheck TEXT;`,
+  // A run that said there was nothing to say (ScheduledRun.quiet): 1, or 2 where it also left the
+  // user a question and so is told of. And patrols still told either earlier prompt go by the one of now.
+  `ALTER TABLE scheduled_runs ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0;
+   UPDATE routines SET target = json_set(target, '$.text', ${quoted(PATROL_PROMPT)})
+     WHERE patrol = 1 AND json_extract(target, '$.text') IN (${quoted(FIRST_PATROL_PROMPT)}, ${quoted(SECOND_PATROL_PROMPT)});`
 ]
 
 

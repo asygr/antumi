@@ -571,6 +571,8 @@ function AssistantReply({ conversationId, item, completedAt, ending, blockKey }:
   const carried = useContext(CarriedReplies).has(blockKey)
   const translated = useTranslated(conversationId, blockKey, text, (completedAt !== undefined || carried) && !item.streaming, box)
   const { shown } = translated
+  // The agent's word for that is Antumi's own.
+  if (item.quiet) return <div className="chat-turn" data-message-id={item.id}>{[t('ConversationChat.nothingToSay'), endingText].filter(Boolean).join(' · ')}</div>
   return (
     <div ref={box} className="chat-assistant" data-message-id={item.id} data-streaming={item.streaming || undefined} data-translated={shown !== text || undefined}>
       {shown && <ChatMarkdown text={shown} highlight={!item.streaming} runnable={!item.streaming} visualization={visualization} conversationId={conversationId} />}

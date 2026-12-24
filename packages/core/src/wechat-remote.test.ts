@@ -32,6 +32,7 @@ describe('WeChat remote control', () => {
   let service: WechatRemoteService
   let conversations: Conversation[]
   let pending: Approval | Question | null
+  let said: ChatItem[]
   let tool: Extract<ChatItem, { kind: 'tool' }> | null
   let calls: Call[]
   let failure: IlinkResult | null
@@ -67,7 +68,7 @@ describe('WeChat remote control', () => {
         if (!conversation) throw Error('conversation missing')
         return conversation
       },
-      items: () => [tool, pending].filter((item) => item !== null),
+      items: () => [tool, pending, ...said].filter((item) => item !== null),
       pendingRequest: (id, stage, request) => id === FIRST && stage === pending?.stageId && request === pending?.requestId ? pending : null,
       replyOf: (_id, ref) => ref.startsWith('wechat-') ? 'private-token final text' : `reply to ${ref}`,
       sentRef: () => false,
@@ -112,6 +113,7 @@ describe('WeChat remote control', () => {
     }))
     gate = null
     pending = null
+    said = []
     tool = null
     calls = []
     failure = null
@@ -551,6 +553,20 @@ describe('WeChat remote control', () => {
     await vi.waitFor(() => expect(sent().slice(before)).toEqual(['reply to schedule:run', 'Antumi 中的对话已完成。', 'reply to agent-result:call', '对话运行失败，请在 Antumi 中查看。']))
     await service.setNotification('completed', false)
     service.observe(home.id, [turn('schedule:muted')])
+    expect(store.nextReply(now)).toBeNull()
+  })
+
+  it('posts nothing of a turn with nothing to say', async () => {
+    await pair()
+    const bound = calls.length
+    await service.bindAgent(AGENT)
+    const home = homeOf(AGENT)
+    home.sessionId = 'session'
+    await publish([packet('111', '/status')], 'cursor-111', bound)
+    await vi.waitFor(() => expect(sent()).toContain('对话空闲，可以发送消息。'))
+    const ended = turn('schedule:run')
+    said = [{ id: 'reply', stageId: ended.stageId, revision: 2, at: now, kind: 'assistant', text: 'NO_REPLY', streaming: false, quiet: true }, ended]
+    service.observe(home.id, [ended])
     expect(store.nextReply(now)).toBeNull()
   })
 

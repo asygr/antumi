@@ -1,14 +1,14 @@
 import { stripAnsi } from './ansi-text'
 import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { agentDescriptor, isUserQuestion, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, CONTEXT_COMPACTED, isAntumiRequest, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
+import { agentDescriptor, isUserQuestion, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, CONTEXT_COMPACTED, isAntumiRequest, isQuietReply, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
 import type { AttachmentStore } from './attachment-store'
 import { NO_FILES_TO_REWIND, QUESTION_REPLY_PREFIX, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage } from './chat-driver'
 import { ChatLog, type LoggedRecord } from './chat-log'
 import { ChatStageSnapshot, summarize, type StageSummary } from './chat-stage-snapshot'
 import { stderrExcerpt, type ChatStartSnapshot } from './chat-start-report'
 import { canRestoreChatQueueEntry, chatDeliveryStatus } from './chat-delivery-status'
-import { clip, turnReply } from './chat-items'
+import { clip, turnReply, turnReplyItem, userSteered } from './chat-items'
 import type { ToolVerdict } from './plugin-before-tool'
 import { pluginDenial } from './plugin-tool-call'
 import type { AntumiAsk, AntumiResolution } from './antumi-requests'
@@ -62,6 +62,9 @@ export type ChatSink = {
   activity(conversationId: string): void
   // The agent compacted its context just now; not told of one the stage's log already held.
   compacted?(stage: ChatStage): void
+  // Whether nobody waits on the answer of this turn, so that it may have nothing to say
+  // (isQuietReply): asks, where a question is left for the user, which they are told of all the same.
+  unanswered?(stage: ChatStage, turnId: string): { asks: boolean } | null
   // How far the stage's output has been read, for picking up after a restart.
   offset(stageId: string, end: number): void
   // The agent's account limits, as it reported them while running.
@@ -418,6 +421,11 @@ export class ChatHost {
   turnReply(conversationId: string, turn: { stageId: string; id: string }): string {
     const live = this.liveOf(conversationId)
     return live?.stageId === turn.stageId ? turnReply(live.driver.items.list(), turn) : ''
+  }
+  // Whether that reply only said there is nothing to say, where it may (ChatSink.unanswered).
+  turnQuiet(conversationId: string, turn: { stageId: string; id: string }): boolean {
+    const live = this.liveOf(conversationId)
+    return live?.stageId === turn.stageId && turnReplyItem(live.driver.items.list(), turn)?.quiet === true
   }
 
   activeTurnRef(conversationId: string): string | null {
@@ -1325,6 +1333,18 @@ export class ChatHost {
     live.requestExpiry = { at: next, timer }
   }
 
+  // Marks the reply of a turn that ended with nothing to say, in the log too, for clients to show it
+  // as that. Returns whether nobody is to be told of the turn: not where it left something asked.
+  private markQuiet(live: Live, turnId: string): boolean {
+    const items = live.driver.items.list()
+    const turn = { stageId: live.stageId, id: turnId }
+    const reply = turnReplyItem(items, turn)
+    const unanswered = reply && isQuietReply(reply.text) && !userSteered(items, turn) ? this.sink.unanswered?.(live, turnId) : null
+    if (!reply || !unanswered) return false
+    this.record(live, { dir: 'item', at: this.now(), item: { ...reply, quiet: true, revision: reply.revision + 1 } })
+    return !unanswered.asks && asksOf(live.driver).length === 0
+  }
+
   private flush(live: Live): void {
     this.expireRequests(live)
     const changed = live.driver.items.drain()
@@ -1338,7 +1358,7 @@ export class ChatHost {
       }
       if (item.kind !== 'turn' || live.settledTurns.has(item.id)) continue
       live.settledTurns.add(item.id)
-      live.lastTurn = { stageId: item.stageId, id: item.id, state: item.state }
+      live.lastTurn = { stageId: item.stageId, id: item.id, state: item.state, ...(item.state === 'completed' && this.markQuiet(live, item.id) ? { quiet: true } : {}) }
       // A usage limit has its own card, from which core goes on by itself: not a failure to tell of.
       if (item.state === 'failed' && !live.driver.items.get(`limit:${item.id.replace(/^turn:/, '')}`)) failedTurns.push(item)
     }

@@ -109,7 +109,7 @@ export function runOutcomeText(run: ScheduledRun, now: number): string {
       const at = scheduleTime(run.finishedAt ?? run.settledAt ?? now, now)
       switch (run.outcome) {
         case 'completed':
-          return t('routines.completed', { at: at, late: late })
+          return t(run.quiet ? 'routines.completedQuiet' : 'routines.completed', { at: at, late: late })
         case 'failed':
           return t('routines.failed', { value1: reasonText(run.error ?? '', run.error ?? t('DiscussionView.unknownReason')), late: late })
         case 'interrupted':
@@ -146,7 +146,7 @@ function outcomeNotice(run: ScheduledRun): string | null {
   if (run.status !== 'started' || run.finishedAt == null) return null
   switch (run.outcome) {
     case 'completed':
-      return t('routines.done')
+      return run.quiet ? null : t('routines.done')
     case 'failed':
       return t('routines.failed_2630', { value1: reasonText(run.error ?? '', run.error ?? t('DiscussionView.unknownReason')) })
     case 'interrupted':
@@ -180,6 +180,8 @@ export function routineNoticesBetween(prev: readonly Routine[], next: readonly R
     // A question it left (ask_user) being answered ends no run: that reads as awaiting with the end it had.
     const settledNow = was?.id !== run.id || (was.finishedAt == null && run.finishedAt != null) || (was.status !== 'failed' && run.status === 'failed')
       || (was.outcome === 'awaiting' && run.outcome !== 'awaiting' && was.finishedAt !== run.finishedAt)
+      // A wake-up of its agent's had something to say after all.
+      || Boolean(was.quiet && !run.quiet)
     if (!settledNow) return []
     const body = outcomeNotice(run)
     if (!body) return []

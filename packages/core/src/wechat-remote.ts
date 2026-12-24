@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 import { WECHAT_MAX_CONVERSATIONS, WechatRemoteNotifications, canBindWechatAgent, canBindWechatConversation, isAntumiRequest, isCommandTool, isHome, isTerminalRunTool, isHostApproval, isPlanApproval, type AgentProfile, type ChatItem, type Conversation, type WechatRemoteNotification, type WechatRemoteStatus } from '@antumi/protocol'
 import type { ChatAnswer } from './chat-driver'
+import { turnReplyItem } from './chat-items'
 import { redact, withoutMachinePaths } from './channel-output'
 import type { CredentialStore } from './credential-store'
 import { Rejection } from './rejection'
@@ -731,7 +732,7 @@ export class WechatRemoteService {
 
   private turn(run: Running, item: Turn): void {
     const id = run.binding.conversation
-    if (!id) return
+    if (!id || (item.state === 'completed' && turnReplyItem(this.options.items(id), item)?.quiet)) return
     const ref = item.id.startsWith('turn:') ? item.id.slice(5) : ''
     const ours = ref.startsWith('wechat-') && this.store.isWaiting(ref)
     // In an agent's home, what it said with nobody at the desktop to start it goes out in full.
