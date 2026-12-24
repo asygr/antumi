@@ -121,6 +121,15 @@ export class AgentMemoryStore {
     return this.get(id)
   }
 
+  // How many entries wait for the user: of one agent, and of every one that has any.
+  pendingCount(profileId: string): number {
+    return Number(this.db.prepare("SELECT count(*) AS count FROM agent_memories WHERE profile_id = ? AND status = 'pending'").get(profileId)?.count ?? 0)
+  }
+
+  pendingCounts(): Record<string, number> {
+    return Object.fromEntries(this.db.prepare("SELECT profile_id AS id, count(*) AS count FROM agent_memories WHERE status = 'pending' GROUP BY profile_id").all().map((row) => [String(row.id), Number(row.count)]))
+  }
+
   // The entries that read as an undo left them.
   restored(profileId: string): Set<string> {
     return new Set(this.db.prepare('SELECT id FROM agent_memories WHERE profile_id = ? AND restored = 1').all(profileId).map((row) => String(row.id)))

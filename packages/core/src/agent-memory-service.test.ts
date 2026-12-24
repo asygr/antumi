@@ -37,6 +37,7 @@ describe('a saved agent\'s memory', () => {
   let deps: MemoryDeps
   let reviewer: AgentProfile
   let changed: string[]
+  let waiting: number[]
   let outside: Set<string>
   let runs: Map<string, { taskId: string; leaderConversationId: string | null }>
   let callers: Map<string, string>
@@ -64,13 +65,13 @@ describe('a saved agent\'s memory', () => {
     chats = new ConversationService(conversations, fakeChatDaemon(), path.join(root, 'sessions'), () => {}, registry, new AttachmentStore(path.join(root, 'attachments')))
     profiles = new AgentProfileService(new AgentProfileStore(db), chats, { profile: () => {}, call: () => {} })
     store = new AgentMemoryStore(db)
-    changed = []; outside = new Set(); runs = new Map(); callers = new Map(); unreadable = []
+    changed = []; waiting = []; outside = new Set(); runs = new Map(); callers = new Map(); unreadable = []
     deps = {
       chats, profiles,
       taskFromOutside: (taskId) => outside.has(taskId),
       squadRun: (id) => runs.get(id) ?? null,
       teamCaller: (taskId) => callers.get(taskId) ?? null,
-      changed: (profileId) => changed.push(profileId),
+      changed: (profileId, pending) => { changed.push(profileId); waiting.push(pending) },
       unreadable: (directory) => unreadable.push(directory),
       // No folder here is a repository unless a test makes one.
       mainCheckout: async () => null
@@ -1007,6 +1008,24 @@ describe('a saved agent\'s memory', () => {
       await expect(memories.save(unknown, 'x', null)).rejects.toMatchObject({ reason: 'profile-not-found' })
     })
   })
+  it('says how many entries wait in each agent\'s memory, and with every change how many wait now', async () => {
+    const other = profiles.save({ name: 'Writer', agent: 'claude', capability: 'readOnly' })
+    await memories.save(other.id, '结论先行', null)
+    expect(memories.pendingCounts()).toEqual({})
+    waiting = []
+    const id = asReviewer()
+    memories.readOutside(id)
+    const first = (await memories.remember(id, { text: '用 pnpm' })).memory
+    const second = (await memories.remember(id, { text: '先跑测试' })).memory
+    expect(memories.pendingCounts()).toEqual({ [reviewer.id]: 2 })
+    memories.accept(first.id)
+    memories.remove(second.id)
+    await memories.remember(id, { text: '还有一条' })
+    memories.clear(reviewer.id)
+    expect(waiting).toEqual([1, 2, 1, 0, 1, 0])
+    expect(memories.pendingCounts()).toEqual({})
+  })
+
   describe('what was done to it', () => {
     // Newest first, each as who, what kind, and its entries' words before and after.
     const past = () => memories.history(reviewer.id).map((each) => [each.origin, each.kind, ...each.changes.map((change) => `${change.before?.text ?? ''}>${change.after?.text ?? ''}`)].join(' '))

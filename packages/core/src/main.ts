@@ -906,7 +906,7 @@ const memories = new AgentMemoryService(memoryStore, {
   },
   squadRun: (id) => squads.runOf(id),
   teamCaller: (taskId) => squadCalls?.callerOf(taskId) ?? null,
-  changed: (profileId) => server?.broadcast('agentMemories.changed', { profileId }),
+  changed: (profileId, pending) => server?.broadcast('agentMemories.changed', { profileId, pending }),
   unreadable: (directory, reason) => console.error(`[antumi-core] agent memory: ${directory} is given no project entries: ${reason}`)
 })
 browser.onPageServed((conversationId) => memories.readOutside(conversationId))

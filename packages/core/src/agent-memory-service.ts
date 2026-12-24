@@ -26,7 +26,8 @@ export type MemoryDeps = {
   // The conversation that called the team working on the task (SquadCall.parentId); null for a
   // task no conversation handed to a team.
   teamCaller(taskId: string): string | null
-  changed(profileId: string): void
+  // pending: how many of its entries wait for the user now.
+  changed(profileId: string, pending: number): void
   // Git could not say which repository a conversation's project is in, so its agent goes without
   // that project's entries.
   unreadable?: (directory: string, reason: string) => void
@@ -193,7 +194,7 @@ export class AgentMemoryService {
     const memory = this.store.get(id)
     this.drop(memory, 'user', null)
     if (memory.origin === 'review' && memory.status === 'pending') this.store.dismiss(memory.profileId, memory.text)
-    this.deps.changed(memory.profileId)
+    this.announce(memory.profileId)
   }
 
   // A waiting entry put to use, if its scope has room for it once the entry it was written to
@@ -210,7 +211,7 @@ export class AgentMemoryService {
       this.log(memory.profileId, { kind: 'accept', origin: memory.origin, source: memory.source, changes: [came(entry), ...(replaced ? went(replaced) : [])] })
       return entry
     })
-    this.deps.changed(memory.profileId)
+    this.announce(memory.profileId)
     return accepted
   }
 
@@ -223,8 +224,11 @@ export class AgentMemoryService {
       this.store.clear(profileId)
       this.log(profileId, { kind: 'clear', origin: 'user', source: null, changes, cleared: 1 })
     })
-    this.deps.changed(profileId)
+    this.announce(profileId)
   }
+
+  // How many entries wait for the user, by agent.
+  pendingCounts(): Record<string, number> { return this.store.pendingCounts() }
 
   // ---- what was done to it, which only the user reads and undoes
 
@@ -258,7 +262,7 @@ export class AgentMemoryService {
       this.store.markUndone(id)
       return this.log(profileId, { kind: 'undo', origin: 'user', source: null, changes, undoes: id, cleared: -record.cleared })
     })
-    this.deps.changed(profileId)
+    this.announce(profileId)
     return { record: undone, skipped: plan.skipped }
   }
 
@@ -271,7 +275,7 @@ export class AgentMemoryService {
     this.profile(profileId)
     if (settings.enabled !== undefined) this.store.setEnabled(profileId, settings.enabled)
     if (settings.review !== undefined) this.store.setReview(profileId, settings.review)
-    this.deps.changed(profileId)
+    this.announce(profileId)
   }
 
   // ---- as the review proposes entries from what the user said
@@ -371,7 +375,7 @@ export class AgentMemoryService {
       throw new Rejection('memory-forget-held', '这次运行里不能删除已经生效的记忆（没有人看着、任务来自外部、这次运行、它的上级或它派出的委派读过外部内容（内置浏览器里的网页，或别的会话、任务里来自外部的记录），或记忆在这之后被清空过）；等用户确认的那些可以删。确实该删的，在回复里告诉用户：用户可以在这个智能体的「记忆」页里删掉它')
     }
     this.drop(memory, 'agent', writtenIn(conversation))
-    this.deps.changed(profileId)
+    this.announce(profileId)
     return memory
   }
 
@@ -438,6 +442,8 @@ export class AgentMemoryService {
   dropNote(conversationId: string): void { this.store.dropNote(conversationId) }
 
   // ---- the rules of a write
+
+  private announce(profileId: string): void { this.deps.changed(profileId, this.store.pendingCount(profileId)) }
 
   private profile(id: string): AgentProfile {
     const profile = this.deps.profiles.saved(id)
@@ -562,7 +568,7 @@ export class AgentMemoryService {
   private write(profileId: string, entry: Entry, replacing: AgentMemory | null): MemoryWrite {
     this.profile(profileId)
     const { write, touched } = this.store.transact(() => this.written(profileId, entry, replacing))
-    if (touched) this.deps.changed(profileId)
+    if (touched) this.announce(profileId)
     return write
   }
 
