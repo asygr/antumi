@@ -1,6 +1,6 @@
 import { t } from './i18n'
 import { reasonText, sourceProblemText } from './labels'
-import { conversationWaiting, type Conversation } from '@antumi/protocol'
+import { conversationAsking, conversationWaiting, type Conversation } from '@antumi/protocol'
 
 // `idle` is nothing going on and nothing to answer: the mark says it alone where there is no room for words.
 export type ConversationState = { label: string; running: boolean; failed: boolean; idle?: true; detail: string | null }
@@ -58,7 +58,7 @@ export function conversationState(conversation: Conversation): ConversationState
   if (sessionId && chat?.turn === 'running') return { label: t('ConversationList.running'), running: true, failed: false, detail: null }
   if (conversation.delegation?.open) return { label: t('AgentProfiles.delegating'), running: true, failed: false, detail: t('AgentProfiles.calls') }
   // A question the agent asked in passing, still open after its turn.
-  if (sessionId && chat?.turn === 'idle' && chat.request?.async) return { label: t('ChatWorking.waitingForYourAnswer'), running: false, failed: false, detail: t('conversationState.agentHasAQuestionForYouAnswerIn') }
+  if (conversationAsking(conversation)) return { label: t('ChatWorking.waitingForYourAnswer'), running: false, failed: false, detail: t('conversationState.agentHasAQuestionForYouAnswerIn') }
   if (!sessionId && lastExit?.code) return { label: t('SettingsPage.unexpectedExit'), running: false, failed: true, detail: t('attention.agentExitedUnexpectedlyCodeSendAMessageTo', { value1: lastExit.code }) }
   return { label: t('SquadWorkPanel.idle'), running: false, failed: false, idle: true, detail: t('conversationState.sendAMessageToContinue') }
 }

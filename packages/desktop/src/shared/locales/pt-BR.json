@@ -2088,6 +2088,7 @@
     "agentSteer": "Passar para o membro delegado",
     "agentReply": "Responder ao membro delegado",
     "agentAskCaller": "Perguntar ao chamador",
+    "askUser": "Perguntar ao usuário",
     "taskDispatch": "Distribuir uma tarefa",
     "taskStatus": "Verificar tarefas distribuídas",
     "taskMessage": "Acompanhar uma tarefa",
@@ -4202,6 +4203,9 @@
     "answeredQuestions": "Respondido {count} {count, plural, one {pergunta} other {perguntas}}",
     "answeredQuestion": "Pergunta respondida",
     "answeredWithoutSelectingOptions": "Respondido sem selecionar opções",
+    "questionDismissed": "Pergunta fechada sem resposta",
+    "questionReplaced": "Substituída por uma pergunta mais recente",
+    "questionNoLongerNeeded": "Não precisa mais de resposta",
     "skippedQuestions": "Ignorado {count} {count, plural, one {pergunta} other {perguntas}}",
     "skippedQuestion": "Pergunta ignorada",
     "customAnswer": "Resposta personalizada"

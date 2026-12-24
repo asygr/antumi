@@ -2088,6 +2088,7 @@
     "agentSteer": "Pass on to delegated member",
     "agentReply": "Answer delegated member",
     "agentAskCaller": "Ask the caller",
+    "askUser": "Ask the user",
     "taskDispatch": "Hand out a task",
     "taskStatus": "Check handed-out tasks",
     "taskMessage": "Follow up on a task",
@@ -4202,6 +4203,9 @@
     "answeredQuestions": "Answered {count} {count, plural, one {question} other {questions}}",
     "answeredQuestion": "Answered question",
     "answeredWithoutSelectingOptions": "Answered without selecting options",
+    "questionDismissed": "Question closed without an answer",
+    "questionReplaced": "Replaced by a newer question",
+    "questionNoLongerNeeded": "No longer needs an answer",
     "skippedQuestions": "Skipped {count} {count, plural, one {question} other {questions}}",
     "skippedQuestion": "Skipped question",
     "customAnswer": "Custom answer"

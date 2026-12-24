@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { AgentProfile, Conversation, Routine, Task, TaskCall } from '@antumi/protocol'
+import { conversationAsking, openRequestOf, type AgentProfile, type Conversation, type Routine, type Task, type TaskCall } from '@antumi/protocol'
 import { agentHome, useAgentHomeSupported } from './agent-home'
 import { conversationGlyph, conversationState } from './conversation-state'
 import { useCore } from './core-store'
@@ -22,6 +22,8 @@ type Facts = {
 
 const ownConversations = (profileId: string, conversations: readonly Conversation[]) =>
   conversations.filter((conversation) => conversation.profile?.id === profileId && conversation.archivedAt == null)
+// Held up on the user, or done with its turn and a question of its left open.
+const asksUser = (conversation: Conversation) => conversationGlyph(conversation, false) === 'awaiting' || conversationAsking(conversation)
 const givenTasks = (profileId: string, tasks: Facts['tasks']) =>
   Object.values(tasks).filter((task): task is Task => task?.profileId === profileId)
 
@@ -33,7 +35,7 @@ export function pinnedAgentStatus(profileId: string, facts: Facts): PinnedAgentS
   const own = ownConversations(profileId, facts.conversations)
   const glyphs = own.map((conversation) => conversationGlyph(conversation, false))
   const tasks = givenTasks(profileId, facts.tasks)
-  const awaiting = glyphs.includes('awaiting')
+  const awaiting = own.some(asksUser)
     || tasks.some((task) => task.status === 'running' && task.awaitingInput)
     || tasksWaitingOnYou(facts.handedOut).length > 0 || tasksToReview(facts.handedOut, facts.tasks).length > 0
   const unread = own.some((conversation) => facts.unseen[conversation.id])
@@ -56,13 +58,13 @@ export function pinnedAgentSummary(profileId: string, facts: Facts): PinnedAgent
   const taskOf = new Map(tasks.flatMap((task) => task.conversationId ? [[task.conversationId, task] as const] : []))
   const named = (conversation: Conversation) => taskOf.get(conversation.id)?.title ?? (conversation.id === facts.home ? null : conversation.title)
   const what = (conversation: Conversation, label: string) => {
-    const detail = conversationActivity(conversation, conversation.agent)?.detail
+    const detail = (conversationAsking(conversation) ? !taskOf.has(conversation.id) && openRequestOf(conversation)?.title : conversationActivity(conversation, conversation.agent)?.detail)
     return detail && detail !== label ? detail : named(conversation)
   }
   const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
   const recent = (a: Conversation, b: Conversation) => b.updatedAt - a.updatedAt
   if (status.state === 'awaiting') {
-    const asking = own.filter((conversation) => conversationGlyph(conversation, false) === 'awaiting').sort(recent)
+    const asking = own.filter(asksUser).sort(recent)
     const waiting = [
       ...asking.map((conversation) => {
         const label = conversationState(conversation).label

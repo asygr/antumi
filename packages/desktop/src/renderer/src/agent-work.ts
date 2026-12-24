@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AgentWork, Conversation } from '@antumi/protocol'
+import { openRequestOf, type AgentWork, type Conversation } from '@antumi/protocol'
 import { useCore } from './core-store'
 import { t } from './i18n'
 
@@ -48,7 +48,7 @@ export function useAgentWork(profileId: string | null, shown: boolean): AgentWor
 // What of the conversations would change an agent's open threads, as one string to compare.
 export function openThreadsKey(conversations: Record<string, Conversation>): string {
   return Object.values(conversations).filter((conversation) => conversation.channel?.open)
-    .map((conversation) => [conversation.id, conversation.chat?.turn ?? '', conversation.chat?.request ? 1 : 0, conversation.archivedAt ?? ''].join(':')).sort().join(',')
+    .map((conversation) => [conversation.id, conversation.chat?.turn ?? '', openRequestOf(conversation) ? 1 : 0, conversation.archivedAt ?? ''].join(':')).sort().join(',')
 }
 
 // Whether its work section has anything to list: its routines' runs are listed with its routines,

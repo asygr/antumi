@@ -20,6 +20,7 @@ import { ChatPinnedCommands } from './ChatPinnedCommands'
 import { PluginButtons } from './PluginButtons'
 import { ChatPlanCard } from './ChatPlan'
 import { ChatProjects } from './ChatProjects'
+import { dockRequests } from '../dock-requests'
 import { ChatApprovalCard, ChatQuestionCard, type RequestItem } from './ChatRequestCards'
 import { ChatPaths } from './ChatToolCard'
 import { ChatTodosChip } from './ChatTodos'
@@ -165,10 +166,10 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
   const inspectable = surface.changes !== null
   const runs = openRunsForConversation(useCore((s) => s.schedules), conversation.id)
   const running = conversation.sessionId !== null
-  const waiting = running && pending.length > 0
+  const { shown: offered, holdsComposer: waiting } = dockRequests(pending, running)
   const planWaiting = pending.some(isPlanApproval)
   // A plan whose approval is scheduled waits on that, not on the user: its card steps aside.
-  const answerable = runs.some(approvesPlan) ? pending.filter((item) => !isPlanApproval(item)) : pending
+  const answerable = runs.some(approvesPlan) ? offered.filter((item) => !isPlanApproval(item)) : offered
   const archived = conversation.archivedAt != null
   // The column not in front keeps its composer, draft and all, behind a one-line way back to it.
   const pane = useConversationPane()
@@ -200,7 +201,7 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
       <ChatSchedules runs={runs} planWaiting={planWaiting} />
       {!archived && <DelegationDeliveryWaiting conversation={conversation} />}
       {!archived && others}
-      {waiting && answerable.length > 0 && <PendingRequests conversation={conversation} pending={answerable} tools={tools} modes={(state?.permissionModes ?? []).filter((mode) => !isHelper(conversation) || helperAllowsMode(mode))} />}
+      {!archived && answerable.length > 0 && <PendingRequests escapeToSkip={waiting} autoFocus={waiting} conversation={conversation} pending={answerable} tools={tools} modes={(state?.permissionModes ?? []).filter((mode) => !isHelper(conversation) || helperAllowsMode(mode))} />}
       {archived && <ArchivedBar kind="conversation" onRestore={() => archiveConversation(conversation.id, false)} />}
       {/* The composer stays mounted while a request or the archive takes its place, so a draft is not lost. */}
       {!delegated && (

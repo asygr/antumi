@@ -102,7 +102,9 @@ describe('routineNoticesBetween', () => {
     expect(routineNoticesBetween([before], [failed])[0]).toMatchObject({ body: expect.stringMatching(/^没能开始：/), target: { kind: 'routines' } })
     const asked = routine({ lastRun: run({ outcome: 'awaiting' }) })
     expect(routineNoticesBetween([before], [asked])[0]?.body).toBe('Agent 在等你允许或回答')
-    expect(routineNoticesBetween([asked], [done])[0]?.body).toBe('做完了')
+    expect(routineNoticesBetween([asked], [routine({ lastRun: run({ finishedAt: Date.now() + 1 }) })])[0]?.body).toBe('做完了')
+    // A question the run left (ask_user), answered: the run itself ended before.
+    expect(routineNoticesBetween([asked], [done])).toEqual([])
   })
 
   it('says nothing of what was there before, of a routine just learnt of, or of a run still going', () => {

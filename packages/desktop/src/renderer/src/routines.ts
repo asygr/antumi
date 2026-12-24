@@ -161,8 +161,9 @@ export function routineNoticesBetween(prev: readonly Routine[], next: readonly R
     }
     const was = previous.lastRun
     if (!run) return []
+    // A question it left (ask_user) being answered ends no run: that reads as awaiting with the end it had.
     const settledNow = was?.id !== run.id || (was.finishedAt == null && run.finishedAt != null) || (was.status !== 'failed' && run.status === 'failed')
-      || (was.outcome === 'awaiting' && run.outcome !== 'awaiting')
+      || (was.outcome === 'awaiting' && run.outcome !== 'awaiting' && was.finishedAt !== run.finishedAt)
     if (!settledNow) return []
     const body = outcomeNotice(run)
     if (!body) return []

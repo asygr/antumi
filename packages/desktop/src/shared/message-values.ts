@@ -1979,6 +1979,7 @@ export interface MessageValues {
   "antumiTools.agentSteer": NoValues
   "antumiTools.agentReply": NoValues
   "antumiTools.agentAskCaller": NoValues
+  "antumiTools.askUser": NoValues
   "antumiTools.taskDispatch": NoValues
   "antumiTools.taskStatus": NoValues
   "antumiTools.taskMessage": NoValues
@@ -3925,6 +3926,9 @@ export interface MessageValues {
   "ChatRequestCards.answeredQuestions": { count: number | string }
   "ChatRequestCards.answeredQuestion": NoValues
   "ChatRequestCards.answeredWithoutSelectingOptions": NoValues
+  "ChatRequestCards.questionDismissed": NoValues
+  "ChatRequestCards.questionReplaced": NoValues
+  "ChatRequestCards.questionNoLongerNeeded": NoValues
   "ChatRequestCards.skippedQuestions": { count: number | string }
   "ChatRequestCards.skippedQuestion": NoValues
   "ChatRequestCards.customAnswer": NoValues

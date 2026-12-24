@@ -78,4 +78,9 @@ describe('pinnedAgentSummary', () => {
     const asking = chat({ title: 'chat', chat: { turn: 'idle', request: { kind: 'question', requestId: 'q', tool: null, title: '?', decisions: [], open: 1, async: true } } })
     expect(text({ conversations: [asking], tasks: { t1: task({ awaitingInput: true, conversationId: asking.id }) } })).toBe('等你回答 · 修登录')
   })
+
+  it('says what a chat asks once its agent was let go', () => {
+    const asked = chat({ title: 'chat', sessionId: null, chat: null, userQuestion: { kind: 'question', requestId: 'ask-user:1', tool: null, title: '发到哪个分支？', decisions: [], open: 1, async: true } })
+    expect(text({ conversations: [asked] })).toBe('等你回答 · 发到哪个分支？')
+  })
 })

@@ -2088,6 +2088,7 @@
     "agentSteer": "转达给委派成员",
     "agentReply": "回答委派成员",
     "agentAskCaller": "向主会话提问",
+    "askUser": "给用户留问题",
     "taskDispatch": "派出任务",
     "taskStatus": "查看派出的任务",
     "taskMessage": "给任务发后续要求",
@@ -4202,6 +4203,9 @@
     "answeredQuestions": "回答了 {count} 个问题",
     "answeredQuestion": "回答了问题",
     "answeredWithoutSelectingOptions": "没有用选项回答",
+    "questionDismissed": "已关闭，没有回答",
+    "questionReplaced": "已被新的提问取代",
+    "questionNoLongerNeeded": "不再需要回答",
     "skippedQuestions": "没有回答这 {count} 个问题",
     "skippedQuestion": "没有回答这个问题",
     "customAnswer": "自填"

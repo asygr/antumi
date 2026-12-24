@@ -488,6 +488,7 @@ export function ChatQuestionCard({ conversationId, item, resultHeld, escapeToSki
           onChange={(event) => setReply(event.target.value)}
         />
       )}
+      {!free && item.context && <p className="chat-ask-context muted">{item.context}</p>}
       {!free && <div className="chat-ask-question" id={`${item.requestId}-question`}>
         {question.question}
         {question.multiSelect && <span className="chat-ask-hint muted">{t('ChatRequestCards.selectMultiple')}</span>}
@@ -564,6 +565,12 @@ export function ChatQuestionCard({ conversationId, item, resultHeld, escapeToSki
   )
 }
 
+const CLOSED_TEXT = {
+  dismissed: 'ChatRequestCards.questionDismissed',
+  superseded: 'ChatRequestCards.questionReplaced',
+  closed: 'ChatRequestCards.questionNoLongerNeeded'
+} as const
+
 // What was asked and what the user said, left in the conversation once the question is settled.
 function ChatQuestionReceipt({ item }: { item: QuestionItem }) {
   const settled = item.resolution === 'answered'
@@ -571,7 +578,7 @@ function ChatQuestionReceipt({ item }: { item: QuestionItem }) {
   return (
     <div className="chat-ask-receipt">
       <div className="chat-ask-receipt-title muted">
-        {settled ? (count > 1 ? t('ChatRequestCards.answeredQuestions', { count: count }) : t('ChatRequestCards.answeredQuestion')) : item.async ? t('ChatRequestCards.answeredWithoutSelectingOptions') : (count > 1 ? t('ChatRequestCards.skippedQuestions', { count: count }) : t('ChatRequestCards.skippedQuestion'))}
+        {settled ? (count > 1 ? t('ChatRequestCards.answeredQuestions', { count: count }) : t('ChatRequestCards.answeredQuestion')) : item.closed ? t(CLOSED_TEXT[item.closed]) : item.async ? t('ChatRequestCards.answeredWithoutSelectingOptions') : (count > 1 ? t('ChatRequestCards.skippedQuestions', { count: count }) : t('ChatRequestCards.skippedQuestion'))}
       </div>
       {item.questions.map((question) => {
         const other = question.freeTextField
