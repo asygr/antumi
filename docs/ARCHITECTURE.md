@@ -1304,6 +1304,8 @@ ANTUMI_HOME=~/.antumi-demo pnpm --filter @antumi/desktop run dev --remoteDebuggi
 
 Windows 的 PowerShell 里这样设：`$env:ANTUMI_HOME = "$HOME\.antumi-demo"; pnpm dev`。
 
+改了给智能体的说明（`agent-prompt.ts`、工具描述、定时运行和叫醒的说明等）之后，用 `pnpm eval:agents` 拿真实的外部智能体跑一遍行为评测，见 [AGENT-EVALS.md](AGENT-EVALS.md)。它花模型额度，不在 `pnpm test` 和 CI 里。
+
 ## 8. 打包与安装
 
 
