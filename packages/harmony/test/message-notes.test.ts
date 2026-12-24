@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { NOTE_CASES, PLAIN, RUN_CASES, STACKED } from '../../protocol/src/message-notes.cases'
-import { scheduledRunIn, withoutMessageNotes } from '../entry/src/main/ets/model/message-notes'
+import { HANDOFF_CASES, NOTE_CASES, PLAIN, RUN_CASES, STACKED } from '../../protocol/src/message-notes.cases'
+import { handoffNote, scheduledRunIn, withoutMessageNotes } from '../entry/src/main/ets/model/message-notes'
 
 // The app cannot run protocol's reading of these, so it is held to the same messages, made as core
 // makes them. A failure here means protocol has a note, or words one, that model/message-notes.ts
@@ -20,6 +20,10 @@ it('tells a run nobody typed, who it is from and what it asked', () => {
     expect(scheduledRunIn(message)).toEqual({ routine, wake, text })
     expect(withoutMessageNotes(message)).toBe(text)
   }
+})
+
+it('tells a handoff, and what the user added to it', () => {
+  for (const { message, note } of HANDOFF_CASES) expect(handoffNote(message)).toBe(note)
 })
 
 it('leaves the user’s own words as they are', () => {

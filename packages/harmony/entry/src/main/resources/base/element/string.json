@@ -3963,6 +3963,10 @@
     {
       "name": "memories_none_hint",
       "value": "它记下的会出现在这里。添加和修改在电脑上进行。"
+    },
+    {
+      "name": "handoff_no_note",
+      "value": "移交给 %s，没有补充说明"
     }
   ]
 }

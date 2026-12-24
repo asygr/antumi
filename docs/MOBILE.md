@@ -75,7 +75,7 @@ core 按[腾讯 iLink 协议](https://github.com/Tencent/openclaw-weixin/blob/ma
 | 在最近项目或电脑共享的文件夹里新建会话（可选 worktree、权限模式、模型和推理强度） | 结束 Agent 进程 |
 | 群聊：看讨论、发言、@ 成员、处理成员的请求，停止、暂停、继续、总结 | 新建群聊、增减成员、改群聊项目、群聊配置 |
 | 任务看板：在最近项目里新建任务、开始、接受或标记完成、取消 | 不经局域网、Tailscale 或中转服务器的远程连接；内置地址、对所有人开放的公共中转 |
-| App 自己的推送（UnifiedPush）和 ntfy 推送、打开时验证指纹或面容、检查更新 | |
+| App 自己的推送（UnifiedPush）和 ntfy 推送、打开时验证指纹或面容、检查更新 | 智能体给自己约的、还没到点的叫醒：不显示几点（预约列表不给手机） |
 | 电脑掉线/恢复的系统通知（默认关闭，按配对电脑单独开启；直连时由手机判断） | App 被系统结束后仍能收到直连提醒 |
 
 Agent、任务和会话仍在电脑上跑，手机断开不影响它们。电脑休眠或关机时手机只能显示离线。
@@ -435,7 +435,7 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 - **立刻插入**：Agent 正在工作、而且能接收插话（阶段的 `steerable`，如 Claude Code）时，输入框里有字就在发送键旁多一个「立刻插入」，用 `conversations.send` 的 `steer` 直接交给正在进行的这一轮；排队中的消息也可以「立刻插入」（`sendQueued` 带 `now`）。不能插话的 Agent 照旧排到回合结束后发送，和电脑端一样。
 - **动效**：照 `DESIGN.md`，只给进行中和等你处理的：在跑的 Agent 头像外一圈运行色缓慢呼吸，列表里等你确认或回答的卡片底色缓慢呼吸；新出现的行和卡片、确认和提问卡片用弹簧轻轻升起，按钮按下有回弹，清单里打勾的那一步跳一下。动效集中在 `common/Motion.ets`；系统打开「减少动画」（辅助功能）时全部停下，状态仍由颜色和文字表达。贴了自定义背景时，聊天输入框用系统的模糊材质（`backgroundBlurStyle`），透出背后的画面。
 - **桌面角标**：App 图标上的数字是等你确认或回答的会话数，就是列表第一段的条数（`model/listed-conversations.ts` 的 `waitingCount`）。App 开着时手机自己按列表更新（`platform/Badge.ets`，`notificationManager.setBadgeNumber`，不用权限），只在连上电脑时更新，离线缓存可能是旧的；App 关着时，电脑每发一条华为推送都带上当前数（见「鸿蒙推送」）。两边按同一规则数：protocol 的 `waitingCount` 和手机的 `waitingCount`，测试里核对两者一致；唯一的差别是已完成任务的会话还在等你时手机不数（core 的 `waitingCount` 不看任务），实际很少出现。
-- **代码**：ArkTS 编译器不打包 npm 代码，所以 Noise 和它用的 BLAKE2s、ChaCha20-Poly1305、X25519 用 ArkTS 接受的普通 TypeScript 重写（`entry/src/main/ets/link/`），配对、会话、聊天合并等逻辑也在普通 `.ts` 里（`session/`、`model/`）。这些文件在 Node 里由 `packages/harmony/test` 测：对 RFC 和 cacophony 测试向量、和 @noble 逐字节对照、和 protocol 的 Noise 互相握手，会话对着真的网关和 core 跑。界面（`.ets`）只在手机上验证。根目录的 `pnpm typecheck` 和 `pnpm test` 包含这些。和 protocol 各写一份的规则，用同一张用例表守住：表在 protocol（`message-notes.cases.ts`、`agent-standing.cases.ts`），两边的测试都跑。core 在发给智能体的消息前面加的说明由 `model/message-notes.ts` 剥掉；protocol 新增一种说明时，类型检查先要求在表里补用例，鸿蒙的测试随后失败，直到这边也认得它。
+- **代码**：ArkTS 编译器不打包 npm 代码，所以 Noise 和它用的 BLAKE2s、ChaCha20-Poly1305、X25519 用 ArkTS 接受的普通 TypeScript 重写（`entry/src/main/ets/link/`），配对、会话、聊天合并等逻辑也在普通 `.ts` 里（`session/`、`model/`）。这些文件在 Node 里由 `packages/harmony/test` 测：对 RFC 和 cacophony 测试向量、和 @noble 逐字节对照、和 protocol 的 Noise 互相握手，会话对着真的网关和 core 跑。界面（`.ets`）只在手机上验证。根目录的 `pnpm typecheck` 和 `pnpm test` 包含这些。和 protocol 各写一份的规则，用同一张用例表守住：表在 protocol（`message-notes.cases.ts`、`agent-standing.cases.ts`），两边的测试都跑。core 在发给智能体的消息前面加的说明，以及移交消息开头让 Agent 读移交文件的那句，由 `model/message-notes.ts` 剥掉；protocol 新增一种说明时，类型检查先要求在表里补用例，鸿蒙的测试随后失败，直到这边也认得它。
 - **华为的 Kit**：扫码（Scan Kit）和推送（Push Kit）在手机上有，开放的 SDK 里没有，所以运行时按名字加载（`platform/HmsKits.ets`），类型手写；手机上没有时，配对页只给粘贴链接。
 - **构建**：用 HarmonyOS 命令行工具里的 hvigor 在 `packages/harmony` 里跑 `assembleHap -p product=default`，SDK 的位置写在 `local.properties` 的 `sdk.dir`（git 忽略）。打出的是未签名的 HAP，发布步骤见 `docs/RELEASING.md` 的「鸿蒙手机端」。
 - **分发**：鸿蒙手机的普通用户只能从华为应用市场装 App，从外面拿到的包要手机开着开发者模式、并且是给这部手机签过名的才装得上（华为文档 bm 工具的错误码 9568401）。所以 Releases 里放的是**未签名**的 HAP（`Antumi-X.Y.Z-harmony-unsigned.hap`），用户用自己的华为开发者账号（要实名认证）签名后装到自己的手机上。最省事的是「小白调试助手」这类第三方工具（likuai2010/auto-installer，免费，不开源，要登录华为账号）：选中 HAP，它申请调试证书和 profile、签名并安装。用 DevEco Studio 或 SDK 里的 `hap-sign-tool` 手动签也可以。调试签名的包只能装在 profile 里登记过的手机上（每个 profile 最多 100 台），手机要一直开着开发者模式。调试证书和 profile 都会过期：2026-11 用 DevEco 自动签名（勾「Support HarmonyOS」）拿到的证书和 profile 都是 14 天，账号还没实名认证；有文章说实名认证后是 180 天，没核实。过期后 App 打不开，用同一个账号重签再装，配对和设置都在。

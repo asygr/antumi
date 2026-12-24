@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { ChatView, Delivery, Session } from '../session/session';
-import { withoutMessageNotes } from '../model/message-notes';
+import { handoffNote, withoutMessageNotes } from '../model/message-notes';
 import { runErrorText } from '../model/routines';
 import { ChatDiff, ChatImage, ChatItem, RunNote, StageState, Todo, ToolCall, approvalTool, chatItemKey, latestState, openRequest } from '../model/chat';
 import { ChatRow, chatRows } from '../model/chat-rows';
@@ -466,12 +466,12 @@ struct ChatPage {
   @Builder
   UserBubble(item: ChatItem) {
     Column({ space: Space.xs }) {
-      if (runLabel(item.text).length > 0) {
-        Text(runLabel(item.text))
+      if (this.sentAs(item).length > 0) {
+        Text(this.sentAs(item))
           .fontSize(Type.meta.size)
           .fontColor(this.colors.text3)
       }
-      UserMessage({ text: withoutMessageNotes(textWithoutUploadedFiles(item.text, item.references)), images: item.images, files: uploadedFiles(item.references), session: this.live() })
+      UserMessage({ text: this.said(item), images: item.images, files: uploadedFiles(item.references), session: this.live() })
       if (this.delivery(item) !== null) {
         Row({ space: Space.sm }) {
           Text(this.deliveryText(this.delivery(item)!))
@@ -501,6 +501,20 @@ struct ChatPage {
     }
     .alignItems(HorizontalAlign.End)
     .width('100%')
+  }
+
+  // What stands over a message that is a handoff's, or nobody typed; '' for the user's own.
+  private sentAs(item: ChatItem): string {
+    return handoffNote(textWithoutUploadedFiles(item.text, item.references)) !== null ? say('handoff') : runLabel(item.text);
+  }
+
+  // What the user said, without what core put ahead of it; a handoff with nothing added says so.
+  private said(item: ChatItem): string {
+    const written = textWithoutUploadedFiles(item.text, item.references);
+    const note = handoffNote(written);
+    if (note === null) return withoutMessageNotes(written);
+    const conversation = this.conversation();
+    return note.length > 0 ? note : say('handoff_no_note', conversation !== null ? agentName(conversation.agent) : '');
   }
 
   private delivery(item: ChatItem): Delivery | null {

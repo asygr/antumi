@@ -1,7 +1,8 @@
-import { agentUpdateMessage, renewedHomeMessage, type MessageNoteKind } from './agent-update'
+import { agentUpdateMessage, RENEWED_HOME_NOTE, renewedHomeMessage, type MessageNoteKind } from './agent-update'
 import { branchSwitchMessage } from './branch-switch'
 import { delegationWritingMessage } from './delegation-writing'
 import { workNoteMessage } from './handed-out-work'
+import { handoffMessage } from './handoff'
 import { memoryUpdateMessage } from './memory-update'
 import { declinedProposalNote, proposalReply, type Proposal } from './proposal'
 import { routineRunsNote } from './routine-run-note'
@@ -49,6 +50,18 @@ export const RUN_CASES: readonly RunCase[] = [UNATTENDED_NOTE, UNATTENDED_WAITS_
   { message: scheduledRunMessage(`${note}${LOOK_ONLY_NOTE}`, SAID, '晨报', quiet), routine: '晨报', wake: note === WAKE_NOTE, text: SAID },
   { message: scheduledRunMessage(note, '', '晨报', quiet), routine: '晨报', wake: note === WAKE_NOTE, text: '' }
 ]))
+
+// A message that starts an agent on a handoff, with what the user added for it: '' for nothing,
+// null where it is no such message.
+export const HANDOFF_CASES: readonly { message: string; note: string | null }[] = [
+  { message: handoffMessage('/tmp/handoff.md'), note: '' },
+  { message: handoffMessage('/tmp/handoff.md', SAID), note: SAID },
+  { message: handoffMessage('/tmp/handoff.md', `${RENEWED_HOME_NOTE}\n\n${SAID}`), note: SAID },
+  { message: handoffMessage('/tmp/my handoff.md', SAID), note: null },
+  { message: `帮我看看：${handoffMessage('/tmp/handoff.md')}`, note: null },
+  { message: '请先阅读 Antumi 移交文件 再说', note: null },
+  { message: SAID, note: null }
+]
 
 // All of them at once, in the order core puts them.
 const outermost = ({ settledQuestions, routineRuns, handedOutWork, memoryUpdate, delegationWriting, agentUpdate, renewedHome, branchSwitch }: typeof NOTE_CASES) =>

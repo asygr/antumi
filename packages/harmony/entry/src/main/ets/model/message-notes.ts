@@ -121,3 +121,21 @@ export function withoutMessageNotes(text: string): string {
 export function mayEndQuietly(text: string): boolean {
   return text.trimEnd().endsWith(QUIET_NOTE)
 }
+
+// The message that starts an agent on a handoff (protocol's handoff.ts): an instruction to read the
+// handoff file, then what the user added, before which a renewed home once had a word of core's.
+const HANDOFF_START = '请先阅读 Antumi 移交文件 '
+const HANDOFF_END = '，结合当前项目目录现状继续协助用户。'
+const RENEWED_HOME_NOTE = '（Antumi 附上的说明：用户在 Antumi 的智能体设置里修改了你的名字或工作指令，所以这条会话换了新的会话接着聊。以你这次启动时收到的指令为准，移交记录里此前的名字和说法不再适用。）'
+
+// What the user added to a handoff, '' for nothing; null for any other message.
+export function handoffNote(text: string): string | null {
+  const trimmed = text.trim()
+  if (!trimmed.startsWith(HANDOFF_START)) return null
+  const end = trimmed.indexOf(HANDOFF_END, HANDOFF_START.length)
+  if (end < 0) return null
+  const path = trimmed.slice(HANDOFF_START.length, end)
+  if (path.length === 0 || /\s/.test(path)) return null
+  const note = trimmed.slice(end + HANDOFF_END.length).trim()
+  return note.startsWith(RENEWED_HOME_NOTE) ? note.slice(RENEWED_HOME_NOTE.length).trim() : note
+}
