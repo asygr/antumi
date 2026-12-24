@@ -1515,6 +1515,8 @@
     "status.retry-wait": "Waiting to retry",
     "status.completed": "Analysis complete",
     "awaitingReply": "Awaiting a reply",
+    "awaitingWake": "Awaiting wake-up",
+    "awaitingWakeReason": "Its agent booked itself a wake-up and goes on then",
     "status.failed": "Analysis failed",
     "status.skipped": "Skipped",
     "status.cancelled": "Cancelled",

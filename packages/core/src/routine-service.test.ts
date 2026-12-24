@@ -85,7 +85,8 @@ describe('RoutineService', () => {
         pass: () => routines.pass(),
         get: (id) => routines.get(id),
         pickAgent: (routine) => routines.pickAgent(routine),
-        runChanged: (run) => routines.runChanged(run)
+        runChanged: (run) => routines.runChanged(run),
+        runAsking: (id, ref) => routines.runAsking(id, ref)
       },
       profiles: { saved: (id) => saved.get(id) ?? null, heldMode: async (profile) => heldMode(profile, ['ask', 'acceptEdits', 'auto', 'bypass']), openHome }
     }, () => clock)
@@ -107,7 +108,8 @@ describe('RoutineService', () => {
       unattendedMode: () => mode,
       squads: { get: (id) => teams.get(id) ?? null },
       asks: (runId) => questions.runAsks(runId),
-      answer: (runId) => questions.runAnswer(runId),
+      followUps: (runId) => questions.followUps(runId),
+      answered: (ref) => questions.runAnswered(ref),
       emit: (list) => { emitted.push(list) } }, () => clock)
     conversations.setProfiles((id) => saved.get(id) ?? null)
     questions = new UserQuestions(database, {
@@ -115,6 +117,7 @@ describe('RoutineService', () => {
       runOf: (id, ref) => routines.runAsking(id, ref), runChanged: () => routines.questionChanged()
     })
     conversations.setUserQuestions(questions)
+    conversations.setWakes(schedules)
   }
 
   // An agent's home conversation as AgentProfileService opens it: once, and not started.
@@ -660,7 +663,6 @@ describe('RoutineService', () => {
     const [run] = runs(routine.id)
     expect(run).toMatchObject({ outcome: 'completed' })
     schedules.markSeen(run!.id)
-    conversations.setWakes(schedules)
     conversations.wakeMe(run!.id, { after_minutes: 1, note: '看 CI' })
     const reply = daemon.reply
     daemon.reply = (id) => daemon.emit(id, {
@@ -1132,6 +1134,65 @@ describe('RoutineService', () => {
       await tick()
       expect(handedTasks).toHaveLength(1)
       expect(handedTasks[0]!.details).toContain('echo: 修好了第一个')
+    })
+
+    it('takes a message the user wrote in place of the answer for one, and hands on what its turn came to', async () => {
+      const { runId } = await askingRun()
+      const reply = daemon.reply
+      daemon.reply = () => {}
+      await conversations.send(runId, '只修第一个就行', [], true, false, 'typed-1', undefined, true)
+      await settle()
+      expect(conversations.get(runId).userQuestion).toBeUndefined()
+      await tick()
+      expect(handedTasks).toEqual([])
+      await restart()
+      await tick()
+      expect(handedTasks).toEqual([])
+      reply(conversations.get(runId).sessionId!, '修好了第一个')
+      await settle()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('echo: 修好了第一个')
+    })
+
+    // The run, its agent having booked a wake-up in its turn, and again in the wake-up's where asked.
+    async function wakingRun(again = false): Promise<string> {
+      const reply = daemon.reply
+      let left = again ? 2 : 1
+      daemon.reply = (sessionId, text) => {
+        const chat = conversations.listAll().find((each) => each.sessionId === sessionId)!
+        if (left-- > 0) conversations.wakeMe(chat.id, { after_minutes: 5, note: '看 CI' })
+        reply(sessionId, left < 0 ? `CI 过了 ${-left}` : text)
+      }
+      const { routine, dueAt } = dailySoon({ projectPaths: [project] }, { kind: 'agent', agent: 'codex' })
+      clock = dueAt
+      await tick()
+      await tick()
+      expect(runs(routine.id)[0]).toMatchObject({ outcome: 'completed' })
+      expect(handedTasks).toEqual([])
+      return runs(routine.id)[0]!.id
+    }
+
+    it("waits for its agent's wake-up, and the one booked in that, over a restart too", async () => {
+      await wakingRun(true)
+      await restart()
+      clock += 5 * 60_000
+      await tick()
+      await tick()
+      expect(handedTasks).toEqual([])
+      clock += 5 * 60_000
+      await tick()
+      // The turn here ends before its start is written down: the next pass sees it over.
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('echo: CI 过了 1')
+    })
+
+    it('hands on the result there is once the wake-up is cancelled', async () => {
+      const runId = await wakingRun()
+      conversations.cancelWake(runId, schedules.wakes(runId)[0]!.id)
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).toContain('写今天的日报')
     })
 
     it('waits for what carries on a turn the usage limit stopped', async () => {

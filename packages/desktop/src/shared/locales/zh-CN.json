@@ -1515,6 +1515,8 @@
     "status.retry-wait": "等待重试",
     "status.completed": "分析完成",
     "awaitingReply": "等回复",
+    "awaitingWake": "等叫醒",
+    "awaitingWakeReason": "智能体给自己约了叫醒，到点接着做",
     "status.failed": "分析失败",
     "status.skipped": "已跳过",
     "status.cancelled": "已取消",

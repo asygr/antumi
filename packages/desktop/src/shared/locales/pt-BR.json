@@ -1515,6 +1515,8 @@
     "status.retry-wait": "Esperando para tentar novamente",
     "status.completed": "Análise concluída",
     "awaitingReply": "Aguardando uma resposta",
+    "awaitingWake": "Aguardando despertar",
+    "awaitingWakeReason": "O agente agendou um despertar e continua nessa hora",
     "status.failed": "Falha na análise",
     "status.skipped": "Ignorado",
     "status.cancelled": "Cancelado",

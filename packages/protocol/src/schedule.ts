@@ -30,7 +30,11 @@ const ConversationTarget = z.object({
   plan: z.string().optional(),
   // Booked by the conversation's own agent (agent-wake.ts), not the user. Core sets it; an older
   // client shows an ordinary schedule.
-  wake: z.boolean().optional()
+  wake: z.boolean().optional(),
+  // Of a wake-up: how many in a row it makes with nothing done by the user (nextWake; 0 once they
+  // did something), and the routine's run it was booked for.
+  nth: z.number().int().nonnegative().optional(),
+  routineRunId: z.string().optional()
 })
 // switchedTo: the account core moved the agent to when the limit came, to go on at once (AgentAccount.id).
 const ResumeTarget = z.object({ kind: z.literal('resume'), conversationId: z.string().uuid(), stageId: z.string(), itemId: z.string(), switchedTo: z.string().optional() })

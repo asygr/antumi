@@ -10,6 +10,8 @@ export const WAKE_TOOL = 'wake_me'
 export const WAKE_CANCEL_TOOL = 'wake_cancel'
 export const MAX_WAKES = 5
 export const MAX_WAKE_NOTE = 2000
+// How many times in a row a wake-up may book the next with nothing done by the user.
+export const MAX_WAKE_RELAYS = 24
 const MINUTE = 60_000
 export const MIN_WAKE_MINUTES = 1
 export const MAX_WAKE_DAYS = 30
@@ -42,6 +44,18 @@ export function wakeTime({ after_minutes: minutes, at }: Pick<WakeInput, 'after_
 export function mayWake(conversation: AskUserPlace, facts?: Parameters<typeof mayAskUser>[1]): boolean {
   return agentDescriptor(conversation.agent).capabilities.unattended && mayAskUser(conversation, facts)
 }
+
+// Which in a row a wake-up booked now makes, or null where it would be one too many. from: the
+// wake-up whose turn it is booked in, by its own count; null in any other turn.
+export function nextWake(from: { nth?: number } | null): number | null {
+  const nth = from ? (from.nth ?? 1) + 1 : 1
+  return nth > MAX_WAKE_RELAYS + 1 ? null : nth
+}
+
+// What a conversation still has open once its turn is over: its work is not done while there is any.
+// A question left for the user comes first, as it waits on them.
+export type LeftOpen = 'question' | 'wake'
+export const leftOpen = ({ asks, wakes }: { asks: boolean; wakes: boolean }): LeftOpen | null => asks ? 'question' : wakes ? 'wake' : null
 
 export const isWake = ({ target }: Pick<ScheduledRun, 'target'>): boolean => target.kind === 'conversation' && target.wake === true
 

@@ -726,7 +726,11 @@ export const MIGRATIONS = [
      stage_id TEXT NOT NULL, run_id TEXT, asked TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', answers TEXT,
      asked_at INTEGER NOT NULL, settled_at INTEGER, told INTEGER NOT NULL DEFAULT 0
    );
-   CREATE INDEX user_questions_conversation ON user_questions (conversation_id, state);`
+   CREATE INDEX user_questions_conversation ON user_questions (conversation_id, state);`,
+  // The message the user sent in place of an answer, which the agent goes on with; and the runs
+  // waiting to be handed on, looked at as a turn ends.
+  `ALTER TABLE user_questions ADD COLUMN reply_ref TEXT;
+   CREATE INDEX scheduled_runs_handoff ON scheduled_runs (handed_off) WHERE handed_off = 1;`
 ]
 
 

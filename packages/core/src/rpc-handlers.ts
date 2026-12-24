@@ -541,6 +541,7 @@ export function createRpcHandlers(
     squads?.guardUser(id)
     conversations.userAnswers(id, requestId)
     await conversations.respond(id, requestId, answer)
+    schedules.userSeen(id)
     sources.automatic?.answered(id)
     return OK
   }

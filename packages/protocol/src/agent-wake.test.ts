@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { withoutMessageNotes } from './agent-update'
-import { conversationRunRule, mayWake, wakeTime } from './agent-wake'
+import { conversationRunRule, leftOpen, mayWake, nextWake, wakeTime } from './agent-wake'
+import { isTaskOver } from './task'
 import { WAKE_NOTE, parseScheduledRun, scheduledRunMessage } from './scheduled-run-note'
 import type { AskUserPlace } from './user-question'
 
@@ -47,6 +48,29 @@ describe('when a wake-up comes', () => {
   ])('refuses %s, saying what to change', (_name, input, problem) => {
     expect(wakeTime(input, now)).toEqual({ problem: expect.stringContaining(problem) })
   })
+})
+
+describe('how many wake-ups may follow one another', () => {
+  it.each([
+    ['the first, in any other turn', null, 1],
+    ['one booked in the first', { nth: 1 }, 2],
+    ['the 24th to follow on', { nth: 24 }, 25],
+    ['one too many', { nth: 25 }, null],
+    ['after the user did something', { nth: 0 }, 1],
+    ['one booked before they were counted', {}, 2]
+  ] as const)('%s', (_name, from, nth) => {
+    expect(nextWake(from)).toBe(nth)
+  })
+})
+
+it.each([
+  [true, false, 'question'], [true, true, 'question'], [false, true, 'wake'], [false, false, null]
+] as const)('is not done with a question open (%s) or a wake-up to come (%s): %s', (asks, wakes, left) => {
+  expect(leftOpen({ asks, wakes })).toBe(left)
+})
+
+it('closes what a task left open once it is accepted or given up, not as it is handed in', () => {
+  expect((['pending', 'running', 'review', 'done', 'abandoned'] as const).filter(isTaskOver)).toEqual(['done', 'abandoned'])
 })
 
 describe('how a scheduled run goes on in a conversation', () => {

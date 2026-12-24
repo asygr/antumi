@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isFinished } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -460,7 +460,7 @@ const service = new TaskService(
       sourceOwnersChanged()
       if (!event.sourceOnly) schedules.taskChanged(event.task)
       // What its agent asked no longer matters.
-      if (isFinished(event.task.status) && event.task.conversationId) userQuestions?.close(event.task.conversationId)
+      if (isTaskOver(event.task.status) && event.task.conversationId) userQuestions?.close(event.task.conversationId)
       queueMicrotask(() => void sourceFixes?.tick())
       refreshAwake()
     } else {
@@ -792,13 +792,16 @@ const schedules = new ScheduleService(paths.database, {
   emit: (runs) => {
     server?.broadcast('schedules.changed', { runs })
     refreshAwake()
+    // A source run may be waiting for its agent's wake-up.
+    queueMicrotask(() => { sourceInvestigations?.changed(); void sourceFixes?.tick() })
   },
   limitChanged: (conversationId, limit) => limits.announce(conversationId, limit),
   routines: {
     pass: () => routines.pass(),
     get: (id) => routines.get(id),
     pickAgent: (routine) => routines.pickAgent(routine),
-    runChanged: (run) => routines.runChanged(run)
+    runChanged: (run) => routines.runChanged(run),
+    runAsking: (id, ref) => routines.runAsking(id, ref)
   }
 })
 const automation = new UsageAutomation(paths.database, {
@@ -836,7 +839,8 @@ const routines = new RoutineService(paths.database, {
     ownerWaits: (id) => (taskCalls?.ownerWaits(id) ?? false) || (squadCalls?.ownerWaits(id) ?? false)
   },
   asks: (runId) => userQuestions?.runAsks(runId) ?? false,
-  answer: (runId) => userQuestions?.runAnswer(runId) ?? null,
+  followUps: (runId) => userQuestions?.followUps(runId) ?? [],
+  answered: (ref) => userQuestions?.runAnswered(ref) ?? null,
   emit: (list) => {
     server?.broadcast('routines.changed', { routines: list })
     server?.broadcast('mobile.routinesChanged', { routines: list.map(routineSummary) })
@@ -1219,10 +1223,9 @@ usage.onManualRefresh(() => void pluginSystem?.quotas.refresh())
 const autoArchive = new ConversationAutoArchive(
   () => chatSettings.current().autoArchiveDays,
   (before) => conversationsStore.idleSince(before),
-  // One with a question left for the user waits on them, however long, and one whose agent booked a
-  // wake-up is to go on.
+  // One with something left open, however long, is to go on.
   async (id) => {
-    if (userQuestions?.request(id) || schedules.wakes(id).length > 0) throw new Rejection('conversation-running')
+    if (conversations.leftOpen(id)) throw new Rejection('conversation-running')
     await conversations.setArchived(id, true)
   }
 )
@@ -1430,6 +1433,8 @@ sourceInvestigations = new SourceInvestigationService(new SourceInvestigationSto
   getConversation: (id) => { try { return conversations.get(id) } catch { return null } },
   idle: (id) => conversations.agentIdle(id),
   pendingDelivery: (id) => delivery.hasPending(id) || questions.delivering(id),
+  leftOpen: (id) => conversations.leftOpen(id),
+  wakeCalledOff: (id) => conversations.wakeCalledOff(id),
   receipt: (id, ref) => {
     const state = conversations.sourceDeliveryReceipt(id, ref, sourceInvestigations?.pending(id)?.submitted ? 'submitted' : 'uncertain')?.state
     return state === 'submitted' || state === 'uncertain' ? state : null
@@ -1543,6 +1548,8 @@ sourceFixes = new SourceFixService(new SourceFixStore(paths.database), {
   stopTurn: async (task) => { if (task.conversationId) await stopSourceRunTurn(task.conversationId) },
   sent: (task, ref) => !!task.conversationId && sourceRunDelivered(task.conversationId, ref),
   answering: (task) => !!task.conversationId && questions.delivering(task.conversationId),
+  leftOpen: (task) => task.conversationId ? conversations.leftOpen(task.conversationId) : null,
+  wakeCalledOff: (task) => !!task.conversationId && conversations.wakeCalledOff(task.conversationId),
   resume: async (task) => { await service.resumeChat(task.id) },
   questions: sourceQuestions,
   writebackSettled: (task) => writeback.settled(task.id),

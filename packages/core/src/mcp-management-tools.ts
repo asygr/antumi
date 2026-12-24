@@ -110,7 +110,7 @@ const [ScheduleTaskTarget, ScheduleConversationTarget] = RequestedTarget.options
 const ScheduleCreateInput = rpcMethods['schedules.create'].params.extend({
   target: z.discriminatedUnion('kind', [
     ScheduleTaskTarget.strict(),
-    ScheduleConversationTarget.omit({ resumes: true, references: true, plan: true }).strict()
+    ScheduleConversationTarget.omit({ resumes: true, references: true, plan: true, wake: true, nth: true, routineRunId: true }).strict()
   ])
 }).strict()
 // Every branch's fields in one object, all optional: MCP hosts count a union's branches in full.

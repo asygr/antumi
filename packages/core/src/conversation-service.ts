@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { lstat, mkdir, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { ASK_USER_TOOL, WAKE_NOTE, WAKE_TOOL, mayWake, type Wake, type WakeInput, type UserQuestionsInput, mayAskUser, isUserQuestion, splitUserQuestionNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
+import { ASK_USER_TOOL, WAKE_NOTE, WAKE_TOOL, mayWake, leftOpen, type LeftOpen, type Wake, type WakeInput, type UserQuestionsInput, mayAskUser, isUserQuestion, splitUserQuestionNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
 import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
@@ -537,7 +537,10 @@ export class ConversationService {
   }
 
   // The wake-ups agents book for their own conversations (wake_me), kept by the scheduler.
-  private wakes: { wake(id: string, input: WakeInput): Wake; wakes(id: string): Wake[]; cancelWake(id: string, wakeId: string): void } | null = null
+  private wakes: {
+    wake(id: string, input: WakeInput, ref: string | null): Wake; wakes(id: string): Wake[]; cancelWake(id: string, wakeId: string): void
+    waking(id: string): boolean; wakeCalledOffAt(id: string): number | null
+  } | null = null
   setWakes(wakes: NonNullable<ConversationService['wakes']>): void { this.wakes = wakes }
 
   mayWake(id: string): boolean {
@@ -551,13 +554,26 @@ export class ConversationService {
 
   wakeMe(id: string, input: WakeInput): { wake: Wake; waiting: Wake[] } {
     if (!this.wakes || !this.booksWakes(this.writable(id))) throw new Rejection('wake-unavailable', '这个会话不能约叫醒')
-    const wake = this.wakes.wake(id, input)
+    const wake = this.wakes.wake(id, input, this.chats.activeTurnRef(id))
     return { wake, waiting: this.wakes.wakes(id) }
   }
 
   cancelWake(id: string, wakeId: string): { waiting: Wake[] } {
     this.wakes?.cancelWake(id, wakeId)
     return { waiting: this.wakes?.wakes(id) ?? [] }
+  }
+
+  // What it still has open once its turn is over; its work is not done while there is any.
+  leftOpen(id: string): LeftOpen | null {
+    return leftOpen({ asks: this.userQuestions?.request(id) != null, wakes: this.wakes?.waking(id) ?? false })
+  }
+
+  // Whether its agent was let go to be woken and the wake-up came to nothing: what it had done by
+  // then is what there is.
+  wakeCalledOff(id: string): boolean {
+    const stage = this.store.stages(id).at(-1)
+    const at = this.store.get(id)?.sessionId ? null : this.wakes?.wakeCalledOffAt(id) ?? null
+    return at !== null && stage?.endedAt != null && at >= stage.endedAt
   }
 
   // The mode its running agent is in, else the one its next start takes; null where neither is known.
@@ -2265,7 +2281,7 @@ export class ConversationService {
       })
       takeBack()
       if (restoring) this.chats.note(id, 'info', '已撤回这一轮的文件改动')
-      if (sent) this.userQuestions?.passOver(id)
+      if (sent) this.userQuestions?.passOver(id, this.chats.activeTurnRef(id))
       else await this.send(id, text, imageIds, false, false, undefined, references, true)
       return { files: null }
     }
@@ -4020,7 +4036,7 @@ export class ConversationService {
         const queue = how.queue || (how.byUser && !how.steer)
         await this.chats.send(id, message, images, queue, how.steer, ref, placed, how.deliveryAttempt, literal)
       }
-      if (how.byUser && !ref?.startsWith(QUESTION_REPLY_PREFIX)) this.userQuestions?.passOver(id)
+      if (how.byUser && !ref?.startsWith(QUESTION_REPLY_PREFIX)) this.userQuestions?.passOver(id, ref ?? this.chats.activeTurnRef(id))
       dismissed?.told()
       if (note) this.store.setSwitchedBranches(id, {})
       if (update && !outdated) update.told()

@@ -78,16 +78,18 @@ export class UserQuestions {
     return [...this.asking.values()].some((row) => row.runId === runId)
   }
 
-  // The last answer the user gave a routine's run, by the message it goes as; delivered: it reached the agent.
-  runAnswer(runId: string): { ref: string; delivered: boolean } | null {
-    const row = this.rows("WHERE run_id = ? AND state = 'answered' ORDER BY rowid DESC LIMIT 1", runId)[0]
-    return row ? { ref: QUESTION_REPLY_PREFIX + row.id, delivered: row.told === 1 } : null
+  // What the user said to the questions a routine's run left, by the message each goes as: an answer,
+  // or what they wrote instead. delivered: it left core for the agent.
+  followUps(runId: string): { ref: string; delivered: boolean }[] {
+    return this.db.prepare("SELECT id, state, reply_ref AS ref, told FROM user_questions WHERE run_id = ? AND (state = 'answered' OR reply_ref IS NOT NULL)").all(runId)
+      .map((row) => row.state === 'answered' ? { ref: `${QUESTION_REPLY_PREFIX}${String(row.id)}`, delivered: row.told === 1 } : { ref: String(row.ref), delivered: true })
   }
 
-  // The run a turn is for: one an answer started is still for the run that asked.
-  private runOf(conversationId: string, ref: string | null): string | null {
-    const answered = ref?.startsWith(QUESTION_REPLY_PREFIX) ? this.rows('WHERE id = ?', ref.slice(QUESTION_REPLY_PREFIX.length))[0] : null
-    return answered?.runId ?? this.deps.runOf?.(conversationId, ref) ?? null
+  // The routine's run whose question the message answers.
+  runAnswered(ref: string): string | null {
+    const id = ref.startsWith(QUESTION_REPLY_PREFIX) ? ref.slice(QUESTION_REPLY_PREFIX.length) : null
+    const row = this.db.prepare('SELECT run_id AS runId FROM user_questions WHERE id = ? OR reply_ref = ?').get(id, ref)
+    return typeof row?.runId === 'string' ? row.runId : null
   }
 
   // Whether an answer is on its way to the conversation, its agent about to go on with it.
@@ -101,7 +103,7 @@ export class UserQuestions {
     if (!at) throw new Rejection('chat-not-running', '会话没有在运行')
     const previous = this.asking.get(conversationId)
     const row: Row = {
-      id: randomUUID(), conversationId, stageId: at.stageId, runId: this.runOf(conversationId, at.ref),
+      id: randomUUID(), conversationId, stageId: at.stageId, runId: this.deps.runOf?.(conversationId, at.ref) ?? null,
       asked: UserQuestionsInput.parse(input), state: 'open', answers: null, askedAt: this.now(), told: 0
     }
     if (previous) this.settle(previous, 'superseded', null, false)
@@ -131,10 +133,12 @@ export class UserQuestions {
     this.tick()
   }
 
-  // The user wrote something of their own in the conversation instead.
-  passOver(conversationId: string): void {
+  // The user wrote something of their own in the conversation instead, as the message ref.
+  passOver(conversationId: string, ref: string | null = null): void {
     const row = this.asking.get(conversationId)
-    if (row) this.settle(row, 'passed', null)
+    if (!row) return
+    this.db.prepare('UPDATE user_questions SET reply_ref = ? WHERE id = ?').run(ref, row.id)
+    this.settle(row, 'passed', null)
   }
 
   // What the question was asked for is over.

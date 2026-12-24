@@ -1448,6 +1448,8 @@ export interface MessageValues {
   "AutoInvestigation.status.retry-wait": NoValues
   "AutoInvestigation.status.completed": NoValues
   "AutoInvestigation.awaitingReply": NoValues
+  "AutoInvestigation.awaitingWake": NoValues
+  "AutoInvestigation.awaitingWakeReason": NoValues
   "AutoInvestigation.status.failed": NoValues
   "AutoInvestigation.status.skipped": NoValues
   "AutoInvestigation.status.cancelled": NoValues

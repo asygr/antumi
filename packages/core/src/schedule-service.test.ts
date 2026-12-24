@@ -1521,6 +1521,88 @@ describe('ScheduleService', () => {
       expect(conversations.chatPage(chat.id).items.find((item) => item.kind === 'approval')).toMatchObject({ resolution: 'denied' })
     })
 
+    it('lets 24 follow one another with nothing done by the user, counting from the database, and then no more', async () => {
+      const chat = await chatIn('ask')
+      let refused: unknown = null
+      let turns = 0
+      const reply = daemon.reply
+      daemon.reply = (sessionId, text) => {
+        turns++
+        try { conversations.wakeMe(chat.id, { after_minutes: 1, note: `第 ${turns} 次` }) } catch (error) { refused = error }
+        reply(sessionId, text)
+      }
+      await conversations.send(chat.id, '盯着 CI')
+      await settle()
+      for (let index = 0; index < 25; index++) {
+        if (index === 10) {
+          // A turn a delegation's result began is no word of the user's either.
+          expect(refused).toBeNull()
+          conversations.cancelWake(chat.id, schedules.wakes(chat.id)[0]!.id)
+          await conversations.send(chat.id, '委派结果', [], false, false, 'agent-result:1')
+          await settle()
+          await schedules.stop()
+          serve()
+          conversations.setWakes(schedules)
+          await conversations.reconcile((await daemon.request('list', {})).sessions)
+        }
+        clock += 60_000
+        await due()
+      }
+      expect(refused).toMatchObject({ reason: 'wake-relay', message: expect.stringContaining('ask_user') })
+      expect(schedules.wakes(chat.id)).toEqual([])
+      // The user back in it, the count begins again.
+      refused = null
+      schedules.userActed(chat.id, clock)
+      await conversations.send(chat.id, '接着盯')
+      await settle()
+      expect(refused).toBeNull()
+      expect(schedules.wakes(chat.id)).toHaveLength(1)
+    })
+
+    it('counts from nothing for a wake-up already booked when the user does something, and in the turn of their schedule', async () => {
+      const chat = await chatIn('ask')
+      const nth = () => { const target = schedules.openFor(chat.id).at(-1)?.target; return target?.kind === 'conversation' ? target.nth : null }
+      conversations.wakeMe(chat.id, { after_minutes: 1, note: '一' })
+      expect(nth()).toBe(1)
+      const reply = daemon.reply
+      daemon.reply = (sessionId, text) => { conversations.wakeMe(chat.id, { after_minutes: 1, note: '再' }); reply(sessionId, text) }
+      clock += 60_000
+      await due()
+      expect(nth()).toBe(2)
+      schedules.userSeen(chat.id)
+      clock += 60_000
+      await due()
+      expect(nth()).toBe(1)
+      conversations.cancelWake(chat.id, schedules.wakes(chat.id)[0]!.id)
+      schedules.create({ kind: 'conversation', conversationId: chat.id, text: '用户约的' }, clock)
+      await due()
+      expect(nth()).toBe(1)
+    })
+
+    it("keeps no computer awake, unlike the user's own, and goes late once it wakes", async () => {
+      const chat = await chatIn('ask')
+      conversations.wakeMe(chat.id, { after_minutes: 5, note: '看 CI' })
+      expect(schedules.openCount()).toBe(0)
+      schedules.create({ kind: 'conversation', conversationId: chat.id, text: '用户约的' }, clock + 48 * HOUR)
+      expect(schedules.openCount()).toBe(1)
+      clock += 10 * HOUR
+      await due()
+      expect(userTexts(chat.id)).toEqual([wakeText('看 CI')])
+    })
+
+    it('leaves the conversation not done until it comes, and tells one called off with its agent let go', async () => {
+      const chat = await chatIn('ask')
+      expect(conversations.leftOpen(chat.id)).toBeNull()
+      const { wake } = conversations.wakeMe(chat.id, { after_minutes: 5, note: '看 CI' })
+      expect(conversations.leftOpen(chat.id)).toBe('wake')
+      await conversations.releaseIdle(Date.now() + 31 * 60_000)
+      expect(conversations.wakeCalledOff(chat.id)).toBe(false)
+      clock = Date.now() + 60_000
+      conversations.cancelWake(chat.id, wake.id)
+      expect(conversations.leftOpen(chat.id)).toBeNull()
+      expect(conversations.wakeCalledOff(chat.id)).toBe(true)
+    })
+
     it('leaves one that allows everything so', async () => {
       const chat = await chatIn('bypass')
       conversations.wakeMe(chat.id, { after_minutes: 1, note: '继续' })
@@ -1554,9 +1636,11 @@ describe('ScheduleService', () => {
       expect(() => conversations.wakeMe(chat.id, { after_minutes: 20, note: '二' })).toThrow(expect.objectContaining({ reason: 'conversation-archived' }))
       await conversations.setArchived(chat.id, false)
       const second = conversations.wakeMe(chat.id, { after_minutes: 20, note: '二' }).wake
-      schedules.taskChanged({ id: 'task-9', status: 'running', conversationId: chat.id })
-      expect(run(second.id)).toMatchObject({ status: 'waiting' })
-      schedules.taskChanged({ id: 'task-9', status: 'review', conversationId: chat.id })
+      for (const status of ['running', 'review'] as const) {
+        schedules.taskChanged({ id: 'task-9', status, conversationId: chat.id })
+        expect(run(second.id)).toMatchObject({ status: 'waiting' })
+      }
+      schedules.taskChanged({ id: 'task-9', status: 'abandoned', conversationId: chat.id })
       expect(run(second.id)).toMatchObject({ status: 'cancelled', error: 'task-finished' })
       expect(run(own.id)).toMatchObject({ status: 'waiting' })
       const third = conversations.wakeMe(chat.id, { after_minutes: 20, note: '三' }).wake
