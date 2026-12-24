@@ -583,7 +583,6 @@
     "followUpFull": "Já há trabalho demais em andamento. Tente de novo quando algo terminar"
   },
   "AgentCoordinator": {
-    "coordinates": "Somente coordenadas",
     "coordinatesHint": "Ele não altera o código em si: o trabalho do código sai como tarefas do conselho, a análise como delegações somente leitura, e não é necessário nenhum dos dois. Somente suas instruções o obrigam a isso; permitiu tudo, ainda pode agir.",
     "unattendedHint": " Sem ninguém acompanhando (rotinas, conexões abertas), ele só distribui trabalho se “Também na minha ausência” estiver ativado abaixo.",
     "confirm": "Fazer com que “{name}” apenas distribua tarefas? Ele deixa de alterar o próprio código e entrega o trabalho de código a outros agentes como tarefas; isso é mantido apenas pelas instruções, não por um modo bloqueado. As tarefas já atribuídas a ele e ainda não iniciadas informarão que ele está indisponível e precisarão de outro agente."
@@ -1020,13 +1019,7 @@
     "paused": "Pausado"
   },
   "PinnedAgentSection": {
-    "awaiting": "Esperando por você",
-    "running": "Correndo",
-    "idle": "Parado",
     "unread": "Não lido",
-    "waiting": "{count} {count, plural, one {item} other {itens}} esperando por você",
-    "toReview": "{count} {count, plural, one {tarefa} other {tarefas}} para revisar",
-    "runningMany": "{count} em execução",
     "items": "Conversas de {name}"
   },
   "PinnedDiscussionSection": {
@@ -1234,7 +1227,10 @@
     "deleteSelected": "Excluir",
     "deleteSelectedQuestion": "Excluir permanentemente {count, plural, one {# agente} other {# agentes}}?",
     "deleteSelectedDescription": "As configurações e as memórias serão excluídas permanentemente e os nomes estarão disponíveis novamente. Bate-papos, histórico de tarefas e arquivos de trabalho serão mantidos. Arquive-os se puder precisar deles de volta.",
-    "deleteSelectedBlocked": "{count, plural, one {# agente não foi excluído} other {# agentes não foram excluídos}} porque ainda há trabalho ou configurações que {count, plural, one {o usam} other {os usam}}:"
+    "deleteSelectedBlocked": "{count, plural, one {# agente não foi excluído} other {# agentes não foram excluídos}} porque ainda há trabalho ou configurações que {count, plural, one {o usam} other {os usam}}:",
+    "develops": "Edita arquivos",
+    "readsOnly": "Somente leitura",
+    "dispatches": "Só delega"
   },
   "SchedulePicker": {
     "schedule": "Agendar",
@@ -9072,6 +9068,19 @@
     "said": "“{name}” não foi criado. Você disse: {text}",
     "replaced": "“{name}” foi substituído por uma proposta mais nova",
     "closed": "“{name}” não é mais necessário"
+  },
+  "AgentStatus": {
+    "answer": "Esperando sua resposta",
+    "confirm": "Esperando sua aprovação",
+    "waiting": "{count} {count, plural, one {item} other {itens}} esperando por você",
+    "toReview": "{count} {count, plural, one {tarefa} other {tarefas}} para revisar",
+    "runningMany": "{count} em execução",
+    "wake": "Despertar · {at}",
+    "patrol": "Patrulha · {at}",
+    "routine": "{title} · {at}",
+    "idle": "Parado · {ago}",
+    "unused": "Ainda não usado",
+    "suggestions": "{count} {count, plural, one {sugestão} other {sugestões}} da patrulha"
   },
   "AgentCallFollowUp": {
     "ask": "Pedir mais",

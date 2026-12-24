@@ -583,7 +583,6 @@
     "followUpFull": "Too much is handed out already. Try again once something ends"
   },
   "AgentCoordinator": {
-    "coordinates": "Coordinates only",
     "coordinatesHint": "It changes no code itself: code work goes out as board tasks, analysis as read-only delegations, and it takes neither. Only its instructions hold it to this; allowed everything, it may still act.",
     "unattendedHint": " Unattended (routines, open connections), it hands out work only if “Also while I’m away” is on below.",
     "confirm": "Make “{name}” only dispatch? It stops changing code itself and hands code work to other agents as tasks; only its instructions hold it to this, not a locked mode. Tasks already given to it and not started will report it unavailable and need another agent."
@@ -1020,13 +1019,7 @@
     "paused": "Paused"
   },
   "PinnedAgentSection": {
-    "awaiting": "Waiting for you",
-    "running": "Running",
-    "idle": "Idle",
     "unread": "Unread",
-    "waiting": "{count} {count, plural, one {thing} other {things}} waiting for you",
-    "toReview": "{count} {count, plural, one {task} other {tasks}} to review",
-    "runningMany": "{count} running",
     "items": "{name}’s conversations"
   },
   "PinnedDiscussionSection": {
@@ -1234,7 +1227,10 @@
     "deleteSelected": "Delete",
     "deleteSelectedQuestion": "Permanently delete {count, plural, one {# agent} other {# agents}}?",
     "deleteSelectedDescription": "Their configurations and memories will be permanently deleted, and the names will be available again. Chats, task history, and working files will be kept. Archive them instead if you may need them back.",
-    "deleteSelectedBlocked": "{count, plural, one {# agent was} other {# agents were}} not deleted because work or settings still use {count, plural, one {it} other {them}}:"
+    "deleteSelectedBlocked": "{count, plural, one {# agent was} other {# agents were}} not deleted because work or settings still use {count, plural, one {it} other {them}}:",
+    "develops": "Edits files",
+    "readsOnly": "Read-only",
+    "dispatches": "Dispatches only"
   },
   "SchedulePicker": {
     "schedule": "Schedule",
@@ -9072,6 +9068,19 @@
     "said": "“{name}” was not created. You said: {text}",
     "replaced": "“{name}” was replaced by a newer proposal",
     "closed": "“{name}” is no longer needed"
+  },
+  "AgentStatus": {
+    "answer": "Waiting for your answer",
+    "confirm": "Waiting for your approval",
+    "waiting": "{count} {count, plural, one {thing} other {things}} waiting for you",
+    "toReview": "{count} {count, plural, one {task} other {tasks}} to review",
+    "runningMany": "{count} running",
+    "wake": "Wake-up · {at}",
+    "patrol": "Patrol · {at}",
+    "routine": "{title} · {at}",
+    "idle": "Idle · {ago}",
+    "unused": "Not used yet",
+    "suggestions": "{count} patrol {count, plural, one {suggestion} other {suggestions}}"
   },
   "AgentCallFollowUp": {
     "ask": "Ask for more",

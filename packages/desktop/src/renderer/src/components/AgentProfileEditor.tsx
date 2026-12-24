@@ -123,8 +123,9 @@ function ListRow({ label, hint, value, warn, open = false, children }: { label: 
 // initialSection: the one to open on, for whatever leads here about one of them. groupId: the group
 // a new profile goes in; the form has no group field, and saving an existing profile keeps its own.
 // drafted: the user's words a new agent's draft came from (agentProfiles.draft). proposal: the one a
-// new agent's form was filled from, which making it settles.
-export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, proposal = null, draftKey, onCancel, initialSection, groupId = null, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; proposal?: ProposalRef | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; onSaved: (profile: AgentProfile) => void }) {
+// new agent's form was filled from, which making it settles. actions: what the page's header offers
+// beside its close.
+export function AgentProfileEditor({ profile, seed, template, copyFrom, imported, drafted = null, proposal = null, draftKey, onCancel, initialSection, groupId = null, actions, onSaved }: { profile: AgentProfile | null; seed: AgentProfileFields | null; template: AgentProfileTemplate | null; copyFrom?: string | null; imported?: { sourceName: string | null; warnings: readonly AgentProfileMarkdownWarning[] } | null; drafted?: string | null; proposal?: ProposalRef | null; draftKey?: string; onCancel?: () => void; initialSection?: ProfileEditorSection; groupId?: string | null; actions?: ReactNode; onSaved: (profile: AgentProfile) => void }) {
   const at = useHostPlace()
   const host = useHostKey()
   const perform = usePerform()
@@ -562,7 +563,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const capabilityError = readOnlyUnsupported && <p className="modal-error" role="alert">{t('AgentTemplates.readOnlyUnsupported')}</p>
   const capabilityHelp = t(capability === 'develop' ? 'ProfileEditor.developHelp' : 'ProfileEditor.readOnlyHelp')
   return <>
-    {profile && <AgentsPageHeader mark={<MascotAvatar id={profile.id} avatar={fields.avatar} />} title={fields.name.trim() || profile.name} hosted="named" back={onCancel && { label: t('AgentProfiles.back'), onClick: onCancel }}
+    {profile && <AgentsPageHeader mark={<MascotAvatar id={profile.id} avatar={fields.avatar} />} title={fields.name.trim() || profile.name} hosted="named" actions={actions} back={onCancel && { label: t('AgentProfiles.back'), onClick: onCancel }}
       description={[agentLabel(fields.agent), modelName, toChannels && t('ProfileEditor.platformOnly'), permissionsSupported && !lockedDown && mode === 'bypass' && t('ChatPlan.allowEverything'), groupName && t('AgentGroups.inGroup', { name: groupName })].filter(Boolean).join(' · ')} />}
     <EditorAway />
     <div className="squad-page-body profile-editor" data-creating={creating || undefined} onKeyDown={(event) => { if (event.target instanceof HTMLElement && event.target.closest('dialog')) return; if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!busy && (draft.dirty || !profile)) event.currentTarget.querySelector('form')?.requestSubmit() } }}>

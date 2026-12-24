@@ -570,7 +570,6 @@ export interface MessageValues {
   "labels.followUpWorktreeUnclear": NoValues
   "labels.followUpQuota": NoValues
   "labels.followUpFull": NoValues
-  "AgentCoordinator.coordinates": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
   "AgentCoordinator.confirm": { name: unknown }
@@ -993,13 +992,7 @@ export interface MessageValues {
   "AgentRoutines.create": NoValues
   "AgentRoutines.on": NoValues
   "AgentRoutines.paused": NoValues
-  "PinnedAgentSection.awaiting": NoValues
-  "PinnedAgentSection.running": NoValues
-  "PinnedAgentSection.idle": NoValues
   "PinnedAgentSection.unread": NoValues
-  "PinnedAgentSection.waiting": { count: number | string }
-  "PinnedAgentSection.toReview": { count: number | string }
-  "PinnedAgentSection.runningMany": { count: unknown }
   "PinnedAgentSection.items": { name: unknown }
   "PinnedDiscussionSection.title": NoValues
   "PinnedDiscussionSection.members": { names: unknown }
@@ -1194,6 +1187,9 @@ export interface MessageValues {
   "AgentProfiles.deleteSelectedQuestion": { count: number }
   "AgentProfiles.deleteSelectedDescription": NoValues
   "AgentProfiles.deleteSelectedBlocked": { count: number }
+  "AgentProfiles.develops": NoValues
+  "AgentProfiles.readsOnly": NoValues
+  "AgentProfiles.dispatches": NoValues
   "SchedulePicker.schedule": NoValues
   "SchedulePicker.waitsIfQuotaOrRunSlotsAreUnavailable": NoValues
   "SchedulePicker.whenQuotaResets": NoValues
@@ -8341,6 +8337,17 @@ export interface MessageValues {
   "ProposalCard.said": { name: unknown; text: unknown }
   "ProposalCard.replaced": { name: unknown }
   "ProposalCard.closed": { name: unknown }
+  "AgentStatus.answer": NoValues
+  "AgentStatus.confirm": NoValues
+  "AgentStatus.waiting": { count: number | string }
+  "AgentStatus.toReview": { count: number | string }
+  "AgentStatus.runningMany": { count: unknown }
+  "AgentStatus.wake": { at: unknown }
+  "AgentStatus.patrol": { at: unknown }
+  "AgentStatus.routine": { title: unknown; at: unknown }
+  "AgentStatus.idle": { ago: unknown }
+  "AgentStatus.unused": NoValues
+  "AgentStatus.suggestions": { count: number | string }
   "AgentCallFollowUp.ask": NoValues
   "AgentCallFollowUp.title": { name: unknown }
   "AgentCallFollowUp.hint": NoValues

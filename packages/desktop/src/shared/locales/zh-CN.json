@@ -583,7 +583,6 @@
     "followUpFull": "派出去还没结束的活太多了，等其中一项结束后再提"
   },
   "AgentCoordinator": {
-    "coordinates": "只协调",
     "coordinatesHint": "它不自己改代码：代码活派成看板任务，分析派只读委派，自己不接任务和委派。只靠说明约束，全部放行时仍可能自己动手。",
     "unattendedHint": "没人看着时（定时任务、放开的接入）要打开下面的「我不在时也可以找」，才派得出活。",
     "confirm": "把「{name}」改成只分派给别人？它不再自己改代码，代码活派成任务交给别的智能体；这只靠说明，不锁权限。已交给它、还没开始的任务，开始时会报不可用，要改交给别的智能体。"
@@ -1020,13 +1019,7 @@
     "paused": "已暂停"
   },
   "PinnedAgentSection": {
-    "awaiting": "在等你",
-    "running": "运行中",
-    "idle": "空闲",
     "unread": "有未读",
-    "waiting": "{count} 处在等你",
-    "toReview": "{count} 个任务待验收",
-    "runningMany": "{count} 处运行中",
     "items": "「{name}」的会话"
   },
   "PinnedDiscussionSection": {
@@ -1234,7 +1227,10 @@
     "deleteSelected": "删除",
     "deleteSelectedQuestion": "永久删除 {count} 个智能体？",
     "deleteSelectedDescription": "它们的配置和记忆将永久删除，名称可以重新使用。聊天、任务记录和工作文件会保留。以后可能还要用的话，建议改为归档。",
-    "deleteSelectedBlocked": "有 {count} 个智能体没有删除，因为还有工作或设置在用它："
+    "deleteSelectedBlocked": "有 {count} 个智能体没有删除，因为还有工作或设置在用它：",
+    "develops": "可改文件",
+    "readsOnly": "只读",
+    "dispatches": "只分派"
   },
   "SchedulePicker": {
     "schedule": "预约",
@@ -9072,6 +9068,19 @@
     "said": "没有创建「{name}」，你回了：{text}",
     "replaced": "「{name}」已被新的提议取代",
     "closed": "「{name}」已不需要处理"
+  },
+  "AgentStatus": {
+    "answer": "等你回答",
+    "confirm": "等你确认",
+    "waiting": "{count} 件事等你",
+    "toReview": "{count} 个任务待验收",
+    "runningMany": "{count} 处运行中",
+    "wake": "{at} 叫醒",
+    "patrol": "{at} 巡视",
+    "routine": "{at} {title}",
+    "idle": "空闲 · {ago}",
+    "unused": "还没用过",
+    "suggestions": "{count} 条巡视建议"
   },
   "AgentCallFollowUp": {
     "ask": "接着提要求",
