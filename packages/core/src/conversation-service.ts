@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { lstat, mkdir, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
+import { accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
 import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
@@ -97,6 +97,8 @@ type AgentMemoryHooks = {
   // What changed in its memory since its session was given it, said with its next message.
   changes?(conversationId: string): Promise<{ changes: MemoryChanges; known: KnownMemory[] } | null>
   told?(conversationId: string, known: readonly KnownMemory[]): void
+  // Its session may have lost what messages told it (contextCut).
+  cut?(conversationId: string): void
 }
 type CodingRulesHooks = {
   prepareForStage(conversation: Conversation, stage: ConversationStage, fixedInstructionChars: number, hasMemory: boolean, resumedStageId?: string | null): Promise<string | null>
@@ -482,6 +484,7 @@ export class ConversationService {
         this.store.setProviderSession(stage.stageId, providerSessionId)
         this.agentMemory?.named(stage.conversationId, providerSessionId)
       },
+      compacted: (stage) => this.contextCut(stage.conversationId),
       activity: (conversationId) => {
         const current = this.store.get(conversationId)
         if (current) this.changed(current)
@@ -2157,6 +2160,7 @@ export class ConversationService {
       }
       this.store.deleteMessages(cutStage.id, taken)
       this.store.rewindStage(cutStage.id, before.at)
+      this.contextCut(id)
       this.emit({ type: 'importedItems', conversationId: id, items: kept, replaceStage: cutStage.id })
     }
     if (outside && inPlace) {
@@ -2418,6 +2422,14 @@ export class ConversationService {
     if (!conversation.profile || (!handoff && !this.homeAgent(conversation))) return
     const providerSessionId = this.store.latestStage(id, conversation.agent)?.providerSessionId ?? null
     this.store.setHomeTold(id, { ...openedWith(agentVersion(conversation.profile)), providerSessionId, handoff })
+  }
+
+  // Its session's context was compacted, or taken back to before a message: only what it was
+  // started with is sure to be there, so what messages told it since goes with the next one again.
+  private contextCut(id: string): void {
+    const known = this.store.homeTold(id)
+    if (known) this.store.setHomeTold(id, { ...known, ...agentMaybeLost(known) })
+    this.agentMemory?.cut?.(id)
   }
 
   // The file a renewed home's next message names, kept for the session that has yet to hear of it.

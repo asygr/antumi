@@ -1,7 +1,7 @@
 import { stripAnsi } from './ansi-text'
 import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { agentDescriptor, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, isAntumiRequest, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
+import { agentDescriptor, ANTUMI_REQUEST_PREFIX, BACKGROUND_ASSISTANT_PREFIX, CONTEXT_COMPACTED, isAntumiRequest, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type ChatModelRequest, type ChatOption, type ChatQueued, type ChatTurnActivity, type Conversation, type ConversationDoing, type ConversationRequest, type FileRewind, type PluginRemark } from '@antumi/protocol'
 import type { AttachmentStore } from './attachment-store'
 import { NO_FILES_TO_REWIND, QUESTION_REPLY_PREFIX, type ChatAnswer, type ChatDriver, type ChatImageFile, type ChatOutgoing, type ChatRecord, type ChatStageOptions, type HeldCall, type StageMessage } from './chat-driver'
 import { ChatLog, type LoggedRecord } from './chat-log'
@@ -60,6 +60,8 @@ export type ChatSink = {
   // The provider session (Claude session, Codex thread) the stage turned out to run.
   provider(stage: ChatStage, providerSessionId: string): void
   activity(conversationId: string): void
+  // The agent compacted its context just now; not told of one the stage's log already held.
+  compacted?(stage: ChatStage): void
   // How far the stage's output has been read, for picking up after a restart.
   offset(stageId: string, end: number): void
   // The agent's account limits, as it reported them while running.
@@ -104,6 +106,8 @@ type Live = ChatStage & {
   turnStartedAt: number | null
   lastTurn: NonNullable<Conversation['lastTurn']> | null
   settledTurns: Set<string>
+  // The compactions already told of (ChatSink.compacted).
+  compactions: Set<string>
   suggestion: string | null
   // The open requests while the turn awaits them, by id, as last told to the sink.
   requests: string
@@ -182,6 +186,8 @@ function doingOf(driver: ChatDriver): ConversationDoing | null {
   }
   return null
 }
+
+const isCompaction = (item: ChatItem) => item.kind === 'notice' && item.text === CONTEXT_COMPACTED
 
 function asksOf(driver: ChatDriver): OpenRequest[] {
   return driver.asking?.() ?? []
@@ -275,6 +281,7 @@ export class ChatHost {
       turnStartedAt: null,
       lastTurn: null,
       settledTurns: new Set(driver.items.list().filter((item) => item.kind === 'turn').map((item) => item.id)),
+      compactions: new Set(driver.items.list().filter(isCompaction).map((item) => item.id)),
       suggestion: driver.suggestion?.() ?? null,
       requests: '',
       doing: '',
@@ -1316,7 +1323,12 @@ export class ChatHost {
     const changed = live.driver.items.drain()
     const failedTurns: Extract<ChatItem, { kind: 'turn' }>[] = []
     const previousTurn = live.lastTurn
+    let compacted = false
     for (const item of changed.items) {
+      if (isCompaction(item) && !live.compactions.has(item.id)) {
+        live.compactions.add(item.id)
+        compacted = true
+      }
       if (item.kind !== 'turn' || live.settledTurns.has(item.id)) continue
       live.settledTurns.add(item.id)
       live.lastTurn = { stageId: item.stageId, id: item.id, state: item.state }
@@ -1342,6 +1354,7 @@ export class ChatHost {
       live.provider = provider
       this.sink.provider(live, provider)
     }
+    if (compacted) this.sink.compacted?.(live)
     const messages = live.driver.takeMessages()
     if (messages.length) this.sink.messages(live, messages)
     this.sink.settled?.(live, items)

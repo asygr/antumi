@@ -24,6 +24,12 @@ export function agentTold(known: AgentTold, now: AgentVersion): AgentTold {
   return { ...known, told: now, lost: false }
 }
 
+// Its context was cut (compacted, or taken back to an earlier message): what it was told in a
+// message may be gone, while the instructions it was opened with stay.
+export function agentMaybeLost(known: AgentTold): AgentTold {
+  return known.told.print === known.opened.print ? known : { ...known, lost: true }
+}
+
 // Whether the message also says how it works: that it only coordinates, or no longer does. Only
 // where what the session last heard, or may have been left with, says otherwise.
 export function tellsRole(known: AgentTold, now: AgentVersion): boolean {

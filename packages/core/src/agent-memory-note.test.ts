@@ -322,6 +322,33 @@ describe('the notes an agent starts with', () => {
     expect(await notes.changes(created.id)).toBeNull()
   })
 
+  it('tells a session again what changed since it was started, once it compacted its context', async () => {
+    const said = () => daemon.written(chats.get(created.id).sessionId!).flatMap((frame) => {
+      const message = typeof frame === 'object' && frame !== null && Reflect.get(frame, 'type') === 'user' ? Reflect.get(frame, 'message') : null
+      return message ? [String(Reflect.get(message, 'content'))] : []
+    }).at(-1)
+    const say = async (text: string) => { await chats.send(created.id, text); await settle(); return said() }
+    const compact = () => daemon.emit(chats.get(created.id).sessionId!, { type: 'system', subtype: 'compact_boundary' })
+    const created = await chats.create('claude', [project], false, { profile: reviewer })
+    await say('first')
+    compact()
+    expect(await say('second')).toBe('second')
+    const saved = await memories.save(reviewer.id, '后来加的', null)
+    const line = { id: saved.id, line: memoryLine(saved) }
+    expect(await say('third')).toBe(memoryUpdateMessage({ added: [line], removed: [] }, 'third'))
+    expect(await say('fourth')).toBe('fourth')
+    compact()
+    expect(await say('fifth')).toBe(memoryUpdateMessage({ added: [line], removed: [] }, 'fifth'))
+    // Its note is built again with the entry in it, which the session taken up again was not started with.
+    await chats.stop(created.id)
+    now += MEMORY_NOTE_FRESH_MS
+    await chats.continue(created.id)
+    expect(told()).toContain('后来加的')
+    expect(await say('sixth')).toBe('sixth')
+    compact()
+    expect(await say('seventh')).toBe(memoryUpdateMessage({ added: [line], removed: [] }, 'seventh'))
+  })
+
   it('finds a session named only once it opened, and keeps the epoch its memory was read at', async () => {
     const created = await codexOpens(chats.create('codex', [project], false, { profile: as('codex') }), 'thread-9')
     const first = told()

@@ -187,6 +187,65 @@ describe('a saved agent\'s home conversation', () => {
       expect(await say('fourth')).toBe(update('fourth'))
     })
 
+    it('says it again where the message that said it was edited and sent anew', async () => {
+      save({ instructions: 'Review first.' })
+      await restart()
+      await say('second')
+      const item = chats.chatPage(home).items.findLast((each) => each.kind === 'user')!
+      await chats.rewind(home, item.stageId, item.id, 'second, edited')
+      await expect.poll(() => chats.agentIdle(home)).toBe(true)
+      expect(sent().at(-1)).toBe(update('second, edited'))
+      expect(await say('third')).toBe('third')
+    })
+
+    describe('once its session compacted its context', () => {
+      const compact = () => daemon.emit(chats.get(home).sessionId!, { type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 100_000 } })
+
+      it('says again what a message had told it, once for each compaction', async () => {
+        save({ instructions: 'Review first.' })
+        await restart()
+        expect(await say('second')).toBe(update('second'))
+        compact()
+        // The compaction is in the chat's log by now, and is not taken for another one.
+        await reopen()
+        expect(await say('third')).toBe(update('third'))
+        await reopen()
+        await restart()
+        expect(await say('fourth')).toBe('fourth')
+        compact()
+        expect(await say('fifth')).toBe(update('fifth'))
+      })
+
+      it('hears of one that came while core was down', async () => {
+        save({ instructions: 'Review first.' })
+        await restart()
+        await say('second')
+        const { deliver } = daemon
+        daemon.deliver = () => {}
+        compact()
+        daemon.deliver = deliver
+        await reopen()
+        expect(await say('third')).toBe(update('third'))
+      })
+
+      it('says nothing where its session has only what it was started with', async () => {
+        compact()
+        expect(await say('second')).toBe('second')
+      })
+
+      it('says who the agent is where it was put back as it was started, as the version between may be remembered', async () => {
+        const { name } = worker
+        save({ name: 'Shipper' })
+        await restart()
+        expect(await say('second')).toBe(update('second'))
+        compact()
+        save({ name })
+        await restart()
+        expect(await say('third')).toBe(update('third'))
+        expect(await say('fourth')).toBe('fourth')
+      })
+    })
+
     it('leaves the agent\'s other conversations as they were started', async () => {
       const other = await chats.create('claude', [], true, { profile: profiles.get(worker.id) })
       save({ instructions: 'Review first.' })

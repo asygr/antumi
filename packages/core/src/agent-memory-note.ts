@@ -44,6 +44,8 @@ export function noteEntries(note: string): KnownMemory[] {
   })
 }
 const knownBy = (note: AgentMemoryNote): KnownMemory[] => note.known ?? noteEntries(note.note)
+// What it was started with, which stays in its instructions whatever becomes of its messages.
+const openedBy = (note: AgentMemoryNote): KnownMemory[] => note.opened ?? noteEntries(note.note)
 const sameKnown = (a: readonly KnownMemory[], b: readonly KnownMemory[]) => a.length === b.length && a.every((entry, index) => entry.id === b[index]?.id && entry.line === b[index]?.line)
 
 // The note for these entries, in the order given, or null with nothing to say. room: how long it
@@ -95,7 +97,7 @@ export class AgentMemoryNotes {
       // What the session knows stays what it was first given and told since, however its note is
       // built again: a resumed session may keep the instructions it began with.
       const known = same ? knownBy(same) : noteEntries(note)
-      if (!kept) this.memories.freezeNote({ conversationId, providerSessionId: session.providerSessionId, epoch: same ? Math.min(same.epoch, memory.epoch) : memory.epoch, builtAt: this.now(), note, known })
+      if (!kept) this.memories.freezeNote({ conversationId, providerSessionId: session.providerSessionId, epoch: same ? Math.min(same.epoch, memory.epoch) : memory.epoch, builtAt: this.now(), note, known, opened: same ? openedBy(same) : noteEntries(note) })
       this.started.set(conversationId, note || null)
       return note || null
     } catch (error) {
@@ -111,7 +113,7 @@ export class AgentMemoryNotes {
   // that read it then. A start on any other session leaves nothing kept.
   private without(conversationId: string, same: AgentMemoryNote | null): null {
     if (!same) this.memories.dropNote(conversationId)
-    else if (same.note) this.memories.freezeNote({ ...same, builtAt: this.now() - MEMORY_NOTE_FRESH_MS, note: '', known: knownBy(same) })
+    else if (same.note) this.memories.freezeNote({ ...same, builtAt: this.now() - MEMORY_NOTE_FRESH_MS, note: '', known: knownBy(same), opened: openedBy(same) })
     this.started.set(conversationId, null)
     return null
   }
@@ -161,6 +163,13 @@ export class AgentMemoryNotes {
   told(conversationId: string, known: readonly KnownMemory[]): void {
     const frozen = this.memories.frozenNote(conversationId)
     if (frozen) this.memories.freezeNote({ ...frozen, known: [...known] })
+  }
+
+  // Its session may have lost what messages told it: it knows what it was started with, and the
+  // rest is told again with its next message.
+  cut(conversationId: string): void {
+    const frozen = this.memories.frozenNote(conversationId)
+    if (frozen) this.told(conversationId, openedBy(frozen))
   }
 
   // The conversation is gone.

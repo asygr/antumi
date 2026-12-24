@@ -703,7 +703,10 @@ export const MIGRATIONS = [
      conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
      provider_session_id TEXT, opened TEXT NOT NULL, told TEXT NOT NULL,
      lost INTEGER NOT NULL DEFAULT 0, handoff TEXT
-   );`
+   );`,
+  // The memory entries a conversation's provider session was started with (AgentMemoryNote.opened),
+  // as JSON; empty on notes kept before, whose own entries say.
+  `ALTER TABLE agent_memory_notes ADD COLUMN opened TEXT;`
 ]
 
 

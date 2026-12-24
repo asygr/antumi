@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentOutdated, agentTold, openedWith, tellsRole, type AgentTold } from './agent-told'
+import { agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, type AgentTold } from './agent-told'
 
 const a = { print: 'a', coordinates: false }
 const b = { print: 'b', coordinates: false }
@@ -16,6 +16,14 @@ describe('what a home\'s session was told of its agent', () => {
     ['told again after losing it', agentTold({ opened: a, told: b, lost: true }, b), b, false]
   ])('%s', (_name, known, now, outdated) => {
     expect(agentOutdated(known, now)).toBe(outdated)
+  })
+
+  it.each<[string, AgentTold, boolean]>([
+    ['only what it was opened with', openedWith(a), false],
+    ['a version said in a message', agentTold(openedWith(a), b), true],
+    ['one already lost', { opened: a, told: b, lost: true }, true]
+  ])('once its context is cut, may have lost %s', (_name, known, lost) => {
+    expect(agentMaybeLost(known).lost).toBe(lost)
   })
 
   it.each<[string, AgentTold, typeof a, boolean]>([
