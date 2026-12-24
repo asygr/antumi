@@ -12,7 +12,7 @@ import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
-import { ListGroup, MoreRow, RowDivider } from '../common/ListGroup';
+import { ListGroup, ListRow, MoreRow, RowDivider } from '../common/ListGroup';
 import { StatusGlyph, TaskGlyphView } from '../common/StatusGlyph';
 import { ActionButton, EmptyState } from '../common/Ui';
 import { RingedAvatar } from '../common/AgentFace';
@@ -428,6 +428,17 @@ struct AgentPage {
     Scroll() {
       Column({ space: Space.lg }) {
         this.Head(profile)
+        if (this.live().memoriesSupported()) {
+          ListGroup() {
+            ListRow({
+              icon: $r('sys.symbol.book_pages'), title: say('memories'), chevron: true, first: true,
+              value: this.live().memoriesWaiting(this.profileId) > 0 ? say('memories_waiting', this.live().memoriesWaiting(this.profileId)) : '',
+              onTap: () => {
+                if (this.pathStack !== null) this.pathStack.pushPathByName('memories', this.profileId);
+              }
+            })
+          }
+        }
         if (this.onHandsCount() > 0) {
           ListGroup({ title: say('on_hands'), count: this.onHandsCount() }) {
             this.OnHands()

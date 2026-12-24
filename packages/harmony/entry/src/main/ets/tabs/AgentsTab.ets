@@ -121,9 +121,15 @@ export struct AgentsTab {
     return activity !== null && (activity.status === 'waiting' || activity.status === 'running') ? activity.status : '';
   }
 
+  private spoken(profile: AgentProfile): string {
+    const line = `${profile.name} · ${agentLine(profile, this.activityOf(profile), agentName(profile.agent))}`;
+    const waiting = this.live().memoriesWaiting(profile.id);
+    return waiting > 0 ? `${line} · ${say('memories_waiting_for', waiting)}` : line;
+  }
+
   private rowKey(profile: AgentProfile, index: number): string {
     const activity = this.activityOf(profile);
-    return `${index === 0}:${profile.id}:${profile.updatedAt}:${activity !== null ? `${activity.status}:${activity.at}:${activity.text}` : ''}:${this.now}:${this.shown}`;
+    return `${index === 0}:${profile.id}:${profile.updatedAt}:${activity !== null ? `${activity.status}:${activity.at}:${activity.text}` : ''}:${this.live().memoriesWaiting(profile.id)}:${this.now}:${this.shown}`;
   }
 
   @Builder
@@ -145,6 +151,17 @@ export struct AgentsTab {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
+            // Quiet beside what it is doing: nothing of its waits on this.
+            if (this.live().memoriesWaiting(profile.id) > 0) {
+              Row({ space: 3 }) {
+                SymbolGlyph($r('sys.symbol.book_pages'))
+                  .fontSize(12)
+                  .fontColor([this.colors.text3])
+                Text(`${this.live().memoriesWaiting(profile.id)}`)
+                  .fontSize(Type.meta.size)
+                  .fontColor(this.colors.text3)
+              }
+            }
             if (this.activityOf(profile) !== null && this.activityOf(profile)!.at !== null) {
               Text(ago(this.activityOf(profile)!.at!, this.now))
                 .fontSize(Type.meta.size)
@@ -170,7 +187,7 @@ export struct AgentsTab {
     .width('100%')
     .stateStyles({ pressed: { .backgroundColor(this.colors.press) }, normal: { .backgroundColor(Color.Transparent) } })
     .accessibilityGroup(true)
-    .accessibilityText(`${profile.name} · ${agentLine(profile, this.activityOf(profile), agentName(profile.agent))}`)
+    .accessibilityText(this.spoken(profile))
     .onClick(() => {
       tap();
       this.pathStack.pushPathByName('agent', profile.id);
