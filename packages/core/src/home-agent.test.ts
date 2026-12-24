@@ -2,14 +2,18 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentUpdateMessage, hasRenewedHomeNote, withoutMessageNotes, type AgentProfile } from '@antumi/protocol'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { agentUpdateMessage, hasRenewedHomeNote, parseHandoffMessage, providerEndpoint, withoutMessageNotes, type AgentProfile } from '@antumi/protocol'
 import { AgentProfileService } from './agent-profile-service'
 import { AgentProfileStore } from './agent-profile-store'
+import { hermes } from './agents/hermes/hermes-adapter'
 import { AttachmentStore } from './attachment-store'
+import { providerRoute } from './conversation-route'
 import { ConversationService } from './conversation-service'
 import { ConversationStore } from './conversation-store'
+import { CredentialStore } from './credential-store'
 import { fakeChatDaemon } from './fake-chat-agent'
+import { ModelProviderStore } from './model-providers'
 import { ProjectRegistry } from './project-registry'
 import { TaskStore } from './task-store'
 
@@ -21,6 +25,7 @@ describe('a saved agent\'s home conversation', () => {
   let daemon: ReturnType<typeof fakeChatDaemon>
   let chats: ConversationService
   let profiles: AgentProfileService
+  let providers: ModelProviderStore
   let worker: AgentProfile
   let home: string
   const optionOf = (name: string) => {
@@ -38,6 +43,7 @@ describe('a saved agent\'s home conversation', () => {
     chats = new ConversationService(conversations, daemon, path.join(root, 'sessions'), () => {}, projects, new AttachmentStore(path.join(root, 'attachments')))
     profiles = new AgentProfileService(new AgentProfileStore(path.join(root, 'antumi.db')), chats, { profile: () => {}, call: () => {} })
     chats.setProfiles((id) => profiles.saved(id))
+    chats.setModelProviders(providers)
     daemon.deliver = (event) => {
       if (event.event === 'data') chats.handleData(event)
       else if (event.event === 'exit') chats.handleExit(event.sessionId, event.exitCode)
@@ -69,6 +75,10 @@ describe('a saved agent\'s home conversation', () => {
     const db = path.join(root, 'antumi.db')
     tasks = new TaskStore(db); conversations = new ConversationStore(db); projects = new ProjectRegistry(db)
     daemon = fakeChatDaemon()
+    const credentials = new CredentialStore(path.join(root, 'credentials.json'))
+    await credentials.load()
+    providers = new ModelProviderStore(path.join(root, 'model-providers.json'), credentials)
+    await providers.load()
     serve()
     worker = profiles.save({ name: 'Worker', agent: 'claude', capability: 'develop', instructions: 'Ship it.', model: 'sonnet', effort: 'low' })
     home = (await profiles.openHome(worker.id)).id
@@ -104,10 +114,86 @@ describe('a saved agent\'s home conversation', () => {
     expect([optionOf('--model'), optionOf('--effort')]).toEqual(['default', 'high'])
   })
 
-  it('takes no model of a provider the conversation is not on', async () => {
-    save({ modelProvider: 'other', model: 'glm', effort: null })
-    await restart()
-    expect([optionOf('--model'), optionOf('--effort')]).toEqual(['sonnet', 'low'])
+  describe('once its agent runs on another model provider', () => {
+    const provider = async (name: string, agent: 'claude' | 'hermes' = 'claude') => (await providers.save({
+      id: null, name, preset: 'custom', agents: [agent], apiKey: `key-${name}`, openai: null,
+      anthropic: { baseUrl: `https://${name}.example.org`, auth: 'auth_token', env: {} },
+      models: ['big', 'small'].map((id) => ({ id: `${name}-${id}`, label: null, contextWindow: null, maxOutput: null, efforts: ['low', 'high'] })),
+      defaultModel: `${name}-small`, smallModel: `${name}-small`
+    })).id
+    const key = () => daemon.spawns.at(-1)!.env?.ANTHROPIC_AUTH_TOKEN
+
+    it('starts next on it and the agent\'s model, though core started again, and names the handoff once', async () => {
+      const there = await provider('there')
+      await say('first')
+      conversations.setChatOptions(home, { claude: { model: 'haiku' } })
+      save({ modelProvider: there, model: 'there-big', effort: 'high' })
+      await chats.stop(home)
+      await reopen()
+      await chats.continue(home)
+      expect([key(), optionOf('--model'), optionOf('--effort')]).toEqual(['key-there', 'there-big', 'high'])
+      expect(daemon.spawns.at(-1)!.args).not.toContain('--resume')
+      expect(chats.get(home).modelProvider).toBe(there)
+      expect(sent()).toEqual([])
+      await reopen()
+      const carried = parseHandoffMessage((await say('second'))!)!
+      expect(carried.note).toBe('second')
+      expect(readFileSync(carried.path, 'utf8')).toContain('first')
+      expect(await say('third')).toBe('third')
+      await restart()
+      expect([key(), daemon.spawns.at(-1)!.args.includes('--resume')]).toEqual(['key-there', true])
+      expect(await say('fourth')).toBe('fourth')
+    })
+
+    it('goes back to the agent\'s own account, and tells the new session nothing it was started with', async () => {
+      const there = await provider('there')
+      save({ modelProvider: there, model: 'there-big', effort: null })
+      await restart()
+      await say('first')
+      save({ modelProvider: null, model: 'haiku', instructions: 'Review first.' })
+      await restart()
+      expect(key()).not.toBe('key-there')
+      expect(optionOf('--model')).toBe('haiku')
+      expect(JSON.stringify(daemon.spawns.at(-1)!.args)).toContain('Review first.')
+      expect(parseHandoffMessage((await say('second'))!)).toMatchObject({ note: 'second' })
+    })
+
+    it('keeps the model picked in the conversation while the agent\'s provider and model stay', async () => {
+      const there = await provider('there')
+      save({ modelProvider: there, model: 'there-big', effort: null })
+      await restart()
+      await say('first')
+      await chats.stop(home)
+      conversations.setChatOptions(home, { claude: { model: 'there-small' } })
+      save({ instructions: 'Review first.' })
+      await restart()
+      expect([key(), optionOf('--model')]).toEqual(['key-there', 'there-small'])
+      expect(daemon.spawns.at(-1)!.args).toContain('--resume')
+    })
+
+    it('waits for the gateway of the old one to go, and tries again though core started again', async () => {
+      const [here, there] = [await provider('here', 'hermes'), await provider('there', 'hermes')]
+      worker = profiles.save({ name: 'Gateway', agent: 'hermes', capability: 'develop', instructions: 'Ship it.', modelProvider: here })
+      home = (await profiles.openHome(worker.id)).id
+      const provided = (await providers.resolve(here))!.provider
+      conversations.startStage(home, 'hermes', null, 0, undefined, false, providerRoute(provided, providerEndpoint(provided, 'hermes')!))
+      const cleanup = vi.spyOn(hermes.launch!, 'cleanup').mockResolvedValue(false)
+      onTestFinished(() => cleanup.mockRestore())
+      const before = daemon.spawns.length
+      save({ modelProvider: there })
+      await expect(chats.continue(home)).rejects.toMatchObject({ reason: 'provider-route-busy' })
+      await reopen()
+      await expect(chats.continue(home)).rejects.toMatchObject({ reason: 'provider-route-busy' })
+      expect(cleanup).toHaveBeenCalledTimes(2)
+      expect(daemon.spawns).toHaveLength(before)
+      // Put back, it has nothing to wait for.
+      save({ modelProvider: here })
+      const prepare = vi.spyOn(hermes.launch!, 'prepare').mockRejectedValue(new Error('past the gateway'))
+      onTestFinished(() => prepare.mockRestore())
+      await expect(chats.continue(home)).rejects.toThrow('past the gateway')
+      expect(cleanup).toHaveBeenCalledTimes(2)
+      expect(chats.get(home).modelProvider).toBe(here)
+    })
   })
 
   describe('being told of an edit', () => {
