@@ -949,8 +949,10 @@ conversations.setDelegationStatus((id) => {
   const agents = profiles.summary(id)
   const teams = squadCalls?.summary(id)
   const tasks = taskCalls?.summary(id)
-  return !agents && !teams?.open && !tasks?.open ? undefined
-    : { open: (agents?.open ?? 0) + (teams?.open ?? 0) + (tasks?.open ?? 0), awaiting: (agents?.awaiting ?? 0) + (teams?.awaiting ?? 0) + (tasks?.awaiting ?? 0), writing: agents?.writing ?? false }
+  const review = (teams?.review ?? 0) + (tasks?.review ?? 0)
+  const asksCaller = (agents?.asksCaller ?? 0) + (tasks?.asksCaller ?? 0)
+  return !agents && !teams?.open && !tasks?.open && !review ? undefined
+    : { ...(review ? { review } : {}), ...(asksCaller ? { asksCaller } : {}), open: (agents?.open ?? 0) + (teams?.open ?? 0) + (tasks?.open ?? 0), awaiting: (agents?.awaiting ?? 0) + (teams?.awaiting ?? 0) + (tasks?.awaiting ?? 0), writing: agents?.writing ?? false }
 })
 conversations.setDelegationAvailable((id) => profiles.delegates(id) || Boolean(squadCalls?.targets(id).length))
 

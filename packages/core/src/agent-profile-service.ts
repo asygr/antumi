@@ -294,7 +294,7 @@ export class AgentProfileService {
     if (this.closed) return undefined
     const calls = this.store.calls(id).filter(agentCallOpen)
     // A member in a worktree of its own edits nothing of the caller's.
-    return calls.length ? { open: calls.length, awaiting: calls.filter((call) => call.state === 'awaiting').length,
+    return calls.length ? { open: calls.length, awaiting: calls.filter((call) => call.state === 'awaiting').length, asksCaller: calls.filter((call) => call.state === 'awaiting' && openQuestion(call)).length,
       writing: calls.some((call) => !call.readOnly && call.state !== 'queued' && call.workspace !== 'worktree') } : undefined
   }
   // Whether the call is open, for cleaning its worktree: one still at work keeps it.

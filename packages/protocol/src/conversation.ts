@@ -145,7 +145,11 @@ export const Conversation = z.object({
   profile: AgentProfile.nullable().optional(),
   parentConversationId: z.string().uuid().nullable().optional(),
   agentCallId: z.string().uuid().nullable().optional(),
-  delegation: z.object({ open: z.number().int().nonnegative(), awaiting: z.number().int().nonnegative(), writing: z.boolean() }).optional(),
+  // What it handed out: open, how many are under way, and awaiting, how many of those are held up.
+  // asksCaller: how many of the held up ask this conversation rather than the user; review: the tasks
+  // and teams handed back for the user to accept. Both left out for none, and by a core without
+  // delegation-review.
+  delegation: z.object({ open: z.number().int().nonnegative(), awaiting: z.number().int().nonnegative(), writing: z.boolean(), asksCaller: z.number().int().nonnegative().optional(), review: z.number().int().nonnegative().optional() }).optional(),
   helperOf: z.string().uuid().nullable().optional(),
   workspaceReadOnly: z.boolean().optional(),
   // Read-only by its instructions alone, in whatever mode it runs, with nothing fenced: a member of a
