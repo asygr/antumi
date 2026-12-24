@@ -297,7 +297,7 @@ describe('automatic source investigations', () => {
   it('records every issue as it is while the baseline is taken, filter or not', async () => {
     await service.save('demo', 'default', { ...enabled, filter: { types: ['Story'] } })
     expect(store.seen('demo-account', 'D-1')).toBe(true)
-    await discover('D-1')
+    await discover('D-1', 'D-2')
     expect(store.runs()).toHaveLength(0)
   })
 
@@ -768,6 +768,17 @@ describe('automatic source investigations', () => {
     service.answered(id)
     await service.tick()
     expect(store.run(id)?.status).toBe('running')
+  })
+
+  it('is not held up by a proposal, which waits on the user alone', async () => {
+    await service.save('demo', 'default', enabled)
+    await discover('D-1', 'D-2')
+    const id = launched[0]!.id
+    await begin(id)
+    const request = { requestId: 'ask-user:proposal:1', kind: 'question' as const, tool: null, title: '?', decisions: [], open: 1, async: true }
+    edit(id, { chat: { turn: 'idle', request }, userQuestion: request })
+    await service.tick()
+    expect(store.run(id)).not.toMatchObject({ status: 'waiting-user', reason: 'user-input' })
   })
 
   it("is not done while its agent's wake-up is to come, holds up no other issue meanwhile, and ends with the turn it begins", async () => {

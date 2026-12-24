@@ -494,7 +494,9 @@ export const ChatItem = z.discriminatedUnion('kind', [
     // agent was doing and why it asked; and how one with no answer ended, other than by the user
     // writing something else.
     context: z.string().optional(),
-    closed: z.enum(['dismissed', 'superseded', 'closed']).optional().catch(undefined)
+    closed: z.enum(['dismissed', 'superseded', 'closed']).optional().catch(undefined),
+    // Of one that is a proposal: what the user would make, and what came of it (proposalOf).
+    proposal: z.unknown().optional()
   }),
   Base.extend({
     kind: z.literal('turn'),

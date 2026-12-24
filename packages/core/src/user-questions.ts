@@ -2,22 +2,41 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import {
-  UserQuestionState, UserQuestionsInput, dismissedQuestionNote, userAnswerMessage, userQuestionItem, userQuestionRequestId,
-  type ChatItem, type Conversation, type ConversationRequest
+  ChatQuestion, MAX_OPEN_PROPOSALS, Proposal, ProposalOutcome, UserQuestionState, UserQuestionsInput, declinedProposalNote, dismissedQuestionNote, proposalChoice, proposalItem,
+  proposalName, proposalReply, proposalRequestId, userAnswerMessage, userQuestionItem, userQuestionRequestId,
+  type ChatItem, type Conversation, type ConversationRequest, type EditedProposal, type ProposalKind
 } from '@antumi/protocol'
 import { QUESTION_REPLY_PREFIX, type ChatAnswer } from './chat-driver'
 import type { ConversationService } from './conversation-service'
 import { midTurn } from './delegation-delivery-service'
+import type { Made, Proposals } from './proposals'
 import { Rejection } from './rejection'
 
 const Row = z.object({
   id: z.string(), conversationId: z.string(), stageId: z.string(), runId: z.string().nullable(),
-  asked: z.string().transform((text) => UserQuestionsInput.parse(JSON.parse(text))), state: UserQuestionState,
-  answers: z.string().nullable().transform((text) => text === null ? null : z.record(z.string(), z.array(z.string())).parse(JSON.parse(text))),
-  askedAt: z.number(), told: z.number()
+  asked: z.string(), state: UserQuestionState, answers: z.string().nullable(),
+  proposal: z.string().nullable(), outcome: z.string().nullable(), askedAt: z.number(), told: z.number()
 })
-type Row = z.infer<typeof Row>
-const COLUMNS = 'id, conversation_id AS conversationId, stage_id AS stageId, run_id AS runId, asked, state, answers, asked_at AS askedAt, told'
+type Kept = { id: string; conversationId: string; stageId: string; runId: string | null; state: UserQuestionState; askedAt: number; told: number }
+type QuestionRow = Kept & { kind: 'question'; asked: UserQuestionsInput; answers: Record<string, string[]> | null }
+type ProposalRow = Kept & { kind: 'proposal'; card: ReturnType<Proposals['card']>; proposal: Proposal; outcome: ProposalOutcome | null }
+type Row = QuestionRow | ProposalRow
+const Card = z.object({ question: ChatQuestion, context: z.string() })
+const COLUMNS = 'id, conversation_id AS conversationId, stage_id AS stageId, run_id AS runId, asked, state, answers, proposal, outcome, asked_at AS askedAt, told'
+
+function readRow(raw: unknown): Row[] {
+  const { asked, answers, proposal, outcome, ...kept } = Row.parse(raw)
+  if (proposal === null) {
+    return [{ ...kept, kind: 'question', asked: UserQuestionsInput.parse(JSON.parse(asked)), answers: answers === null ? null : z.record(z.string(), z.array(z.string())).parse(JSON.parse(answers)) }]
+  }
+  // One another version of Antumi kept in words this one does not know is left alone, never half read.
+  const known = Proposal.safeParse(JSON.parse(proposal))
+  return known.success ? [{ ...kept, kind: 'proposal', card: Card.parse(JSON.parse(asked)), proposal: known.data, outcome: outcome === null ? null : ProposalOutcome.parse(JSON.parse(outcome)) }] : []
+}
+
+const requestIdOf = (row: Row) => row.kind === 'proposal' ? proposalRequestId(row.id) : userQuestionRequestId(row.id)
+const itemOf = (row: Row) => row.kind === 'proposal' ? proposalItem(row) : userQuestionItem(row)
+const titleOf = (row: Row) => (row.kind === 'proposal' ? row.card.question : row.asked.questions[0])?.question ?? ''
 
 export type UserQuestionDeps = {
   chats: Pick<ConversationService, 'get' | 'mayAskUser' | 'askingIn' | 'placeQuestion' | 'questionChanged' | 'send' | 'turnOver' | 'capacityAvailable' | 'sourceDeliveryReceipt'>
@@ -29,18 +48,25 @@ export type UserQuestionDeps = {
   runOf?(conversationId: string, ref: string | null): string | null
   // Whether a routine's run waits on an answer changed.
   runChanged?(runId: string): void
+  // What agents may propose the user make; none where left out.
+  proposals?: Pick<Proposals, 'kinds' | 'check' | 'card' | 'make'>
 }
+
+const createdFrom = (made: Made) => made.kind === 'agent' ? { kind: 'created' as const, id: made.profile.id, name: made.profile.name } : { kind: 'created' as const, id: made.routine.id, name: made.routine.title }
+const messageOf = (row: Row) => row.kind === 'question' ? userAnswerMessage(row.asked, row.answers ?? {}) : row.outcome ? proposalReply(row.proposal, row.outcome) : ''
 
 const RETRY_DELAYS = [2_000, 10_000, 30_000] as const
 // Refused for now: looked at again when the conversation changes, or after a while.
 const WAIT_FOR_CHANGE = new Set(['chat-busy', 'chat-starting', 'provider-route-busy', 'conversation-running', 'agent-capacity', 'run-in-progress', 'core-stopping'])
 
-// The questions agents leave for the user (ask_user). The database holds them and the chat shows a
+// The questions agents leave for the user (ask_user), and what they propose the user make
+// (antumi_propose): a conversation holds one question and a few proposals at a time. The database holds them and the chat shows a
 // card for each, so one stays open and can be answered with its agent gone and core restarted. An
 // answer goes as one message, after the turn under way, starting the agent where it has stopped.
 export class UserQuestions {
   private readonly db: DatabaseSync
-  private readonly asking = new Map<string, Row>()
+  // What is open in each conversation, the question before the proposals, each oldest first.
+  private readonly asking = new Map<string, Row[]>()
   // Answers still to reach their agent, by question.
   private readonly undelivered = new Map<string, Row>()
   private readonly retries = new Map<string, { failures: number; at: number }>()
@@ -53,35 +79,52 @@ export class UserQuestions {
     this.db = new DatabaseSync(file)
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON')
     for (const row of this.rows("WHERE state = 'open' OR (state = 'answered' AND told = 0) ORDER BY rowid")) {
-      if (row.state === 'open') this.asking.set(row.conversationId, row)
+      if (row.state === 'open') this.keepOpen(row)
       else this.undelivered.set(row.id, row)
     }
   }
 
   private rows(where: string, ...values: (string | number)[]): Row[] {
-    return this.db.prepare(`SELECT ${COLUMNS} FROM user_questions ${where}`).all(...values).map((row) => Row.parse(row))
+    return this.db.prepare(`SELECT ${COLUMNS} FROM user_questions ${where}`).all(...values).flatMap(readRow)
+  }
+
+  private openIn(conversationId: string): Row[] { return this.asking.get(conversationId) ?? [] }
+  private openQuestion(conversationId: string): Row | undefined { return this.openIn(conversationId).find((row) => row.kind === 'question') }
+  private keepOpen(row: Row): void {
+    const others = this.openIn(row.conversationId)
+    this.asking.set(row.conversationId, row.kind === 'question' ? [row, ...others] : [...others, row])
   }
 
   // What the conversation's lists show it asks, or null.
   request(conversationId: string): ConversationRequest | null {
-    const row = this.asking.get(conversationId)
-    return row ? { requestId: userQuestionRequestId(row.id), kind: 'question', tool: null, title: row.asked.questions[0]?.question ?? '', decisions: [], open: 1, async: true } : null
+    const open = this.openIn(conversationId)
+    const first = open[0]
+    return first ? { requestId: requestIdOf(first), kind: 'question', tool: null, title: titleOf(first), decisions: [], open: open.length, async: true } : null
   }
 
-  // The card of the open question, as the chat has it.
-  card(conversationId: string): Extract<ChatItem, { kind: 'question' }> | null {
-    const row = this.asking.get(conversationId)
-    return row ? userQuestionItem(row) : null
+  isOpen(conversationId: string, requestId: string): boolean {
+    return this.openIn(conversationId).some((row) => requestIdOf(row) === requestId)
   }
 
-  runAsks(runId: string): boolean {
-    return [...this.asking.values()].some((row) => row.runId === runId)
+  // Whether a question is open: a proposal holds none of the conversation's work up.
+  asks(conversationId: string): boolean {
+    return this.openQuestion(conversationId) !== undefined
+  }
+
+  // The cards of what is open, as the chat has them.
+  cards(conversationId: string): Extract<ChatItem, { kind: 'question' }>[] {
+    return this.openIn(conversationId).map(itemOf)
+  }
+
+  // proposals false: questions alone.
+  runAsks(runId: string, proposals = true): boolean {
+    return [...this.asking.values()].some((open) => open.some((row) => row.runId === runId && (proposals || row.kind === 'question')))
   }
 
   // What the user said to the questions a routine's run left, by the message each goes as: an answer,
-  // or what they wrote instead. delivered: it left core for the agent.
+  // or what they wrote instead. What came of a proposal is no part of the run's work. delivered: it left core for the agent.
   followUps(runId: string): { ref: string; delivered: boolean }[] {
-    return this.db.prepare("SELECT id, state, reply_ref AS ref, told FROM user_questions WHERE run_id = ? AND (state = 'answered' OR reply_ref IS NOT NULL)").all(runId)
+    return this.db.prepare("SELECT id, state, reply_ref AS ref, told FROM user_questions WHERE run_id = ? AND proposal IS NULL AND (state = 'answered' OR reply_ref IS NOT NULL)").all(runId)
       .map((row) => row.state === 'answered' ? { ref: `${QUESTION_REPLY_PREFIX}${String(row.id)}`, delivered: row.told === 1 } : { ref: String(row.ref), delivered: true })
   }
 
@@ -101,57 +144,138 @@ export class UserQuestions {
     if (!this.deps.chats.mayAskUser(conversationId)) throw new Rejection('ask-user-unavailable', '这个会话不能给用户留问题')
     const at = this.deps.chats.askingIn(conversationId)
     if (!at) throw new Rejection('chat-not-running', '会话没有在运行')
-    const previous = this.asking.get(conversationId)
-    const row: Row = {
-      id: randomUUID(), conversationId, stageId: at.stageId, runId: this.deps.runOf?.(conversationId, at.ref) ?? null,
+    const previous = this.openQuestion(conversationId)
+    const row: QuestionRow = {
+      kind: 'question', id: randomUUID(), conversationId, stageId: at.stageId, runId: this.deps.runOf?.(conversationId, at.ref) ?? null,
       asked: UserQuestionsInput.parse(input), state: 'open', answers: null, askedAt: this.now(), told: 0
     }
-    if (previous) this.settle(previous, 'superseded', null, false)
+    if (previous) this.settle(previous, 'superseded', {}, false)
     this.db.prepare('INSERT INTO user_questions (id, conversation_id, stage_id, run_id, asked, asked_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(row.id, conversationId, row.stageId, row.runId, JSON.stringify(row.asked), row.askedAt)
-    this.asking.set(conversationId, row)
+    this.keepOpen(row)
     this.show(row)
     return { replaced: previous !== undefined }
   }
 
+  proposalKinds(): ProposalKind[] {
+    return this.deps.proposals?.kinds() ?? []
+  }
+
+  // Leaves the user a proposal, looked over as a save now would be; nothing is made here. The groups
+  // of tools are not asked again: the agent has the tool because they were off as it started.
+  propose(conversationId: string, given: Proposal): { replaced: boolean } {
+    const { proposals } = this.deps
+    if (!proposals || !this.deps.chats.mayAskUser(conversationId)) throw new Rejection('propose-unavailable', '这个会话不能给用户提议')
+    const at = this.deps.chats.askingIn(conversationId)
+    if (!at) throw new Rejection('chat-not-running', '会话没有在运行')
+    const proposal = Proposal.parse(given)
+    const open = this.openIn(conversationId).filter((row) => row.kind === 'proposal')
+    const same = open.find((row) => row.proposal.kind === proposal.kind && proposalName(row.proposal).toLocaleLowerCase() === proposalName(proposal).toLocaleLowerCase())
+    if (!same && open.length >= MAX_OPEN_PROPOSALS) throw new Rejection('too-many-proposals', `已经有 ${open.length} 个提议等用户处理，等他处理了再提`)
+    proposals.check(proposal)
+    const row: ProposalRow = {
+      kind: 'proposal', id: randomUUID(), conversationId, stageId: at.stageId, runId: this.deps.runOf?.(conversationId, at.ref) ?? null,
+      card: proposals.card(proposal), proposal, state: 'open', outcome: null, askedAt: this.now(), told: 0
+    }
+    if (same) this.settle(same, 'superseded', {}, false)
+    this.db.prepare('INSERT INTO user_questions (id, conversation_id, stage_id, run_id, asked, proposal, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(row.id, conversationId, row.stageId, row.runId, JSON.stringify(row.card), JSON.stringify(row.proposal), row.askedAt)
+    this.keepOpen(row)
+    this.show(row)
+    return { replaced: same !== undefined }
+  }
+
+  private find(conversationId: string, requestId: string): Row {
+    const row = this.rows('WHERE conversation_id = ?', conversationId).find((each) => requestIdOf(each) === requestId)
+    if (!row) throw new Rejection('chat-request-gone', '这个问题已经不在了')
+    return row
+  }
+
+  // Refused where no answer could go on with the conversation.
+  private checkAnswerable(conversationId: string): void {
+    const conversation = this.deps.chats.get(conversationId)
+    if (conversation.archivedAt != null) throw new Rejection('conversation-archived', 'take the conversation out of the archive first')
+    this.deps.checkAnswer?.(conversation)
+  }
+
   // The user's answer from a card, wherever it is shown. One already settled is left as it is.
   respond(conversationId: string, requestId: string, answer: ChatAnswer): void {
-    const row = this.rows('WHERE conversation_id = ?', conversationId).find((each) => userQuestionRequestId(each.id) === requestId)
-    if (!row) throw new Rejection('chat-request-gone', '这个问题已经不在了')
+    const row = this.find(conversationId, requestId)
     if (row.state !== 'open') {
       // Core may have stopped between settling it and closing its card.
       this.show(row)
       return
     }
-    if (answer.decision === 'deny') return this.settle(row, 'dismissed', null)
+    if (answer.decision === 'deny') return this.settle(row, 'dismissed')
+    if (row.kind === 'proposal') return this.respondToProposal(row, answer)
     const answers = Object.fromEntries(Object.entries(answer.answers ?? {}).map(([id, said]) => [id, said.map((each) => each.trim()).filter(Boolean)]))
     if (!Object.values(answers).some((said) => said.length > 0)) throw new Rejection('invalid-params', '还没有回答')
-    const conversation = this.deps.chats.get(conversationId)
-    if (conversation.archivedAt != null) throw new Rejection('conversation-archived', 'take the conversation out of the archive first')
-    this.deps.checkAnswer?.(conversation)
-    this.settle(row, 'answered', answers)
+    this.checkAnswerable(conversationId)
+    this.settle(row, 'answered', { answers })
     this.tick()
   }
 
-  // The user wrote something of their own in the conversation instead, as the message ref.
+  // Made from what is kept, which is what the card showed. All at once, so a second click finds it settled.
+  private respondToProposal(row: ProposalRow, answer: ChatAnswer): void {
+    const choice = proposalChoice(answer.answers ?? {})
+    if (choice === null) throw new Rejection('invalid-params', '还没有回答')
+    if (choice === 'decline') return this.settle(row, 'dismissed')
+    this.checkAnswerable(row.conversationId)
+    this.settle(row, 'answered', { outcome: choice === 'create' ? this.made(row) : { kind: 'said', text: choice.said } })
+    this.tick()
+  }
+
+  private made({ proposal }: ProposalRow): ProposalOutcome {
+    if (!this.deps.proposals) throw new Rejection('propose-unavailable', '现在不能创建')
+    try {
+      return createdFrom(this.deps.proposals.make(proposal))
+    } catch (error) {
+      if (!(error instanceof Rejection)) throw error
+      return { kind: 'failed', code: error.reason, reason: error.message }
+    }
+  }
+
+  // The user made it as they edited it. Refused, it stays open, for them to put right.
+  acceptProposal(conversationId: string, requestId: string, edited: EditedProposal): Made {
+    const row = this.find(conversationId, requestId)
+    if (row.state !== 'open' || row.kind !== 'proposal') throw new Rejection('chat-request-gone', '这个提议已经处理过了')
+    if (row.proposal.kind !== edited.kind || !this.deps.proposals) throw new Rejection('invalid-params', '和提议的不是一种东西')
+    this.checkAnswerable(conversationId)
+    const made = this.deps.proposals.make(edited)
+    this.settle(row, 'answered', { outcome: { ...createdFrom(made), edited: true } })
+    this.tick()
+    return made
+  }
+
+  // The user wrote something of their own in the conversation instead, as the message ref. A
+  // proposal stays: it asked them nothing the message could be an answer to.
   passOver(conversationId: string, ref: string | null = null): void {
-    const row = this.asking.get(conversationId)
+    const row = this.openQuestion(conversationId)
     if (!row) return
     this.db.prepare('UPDATE user_questions SET reply_ref = ? WHERE id = ?').run(ref, row.id)
-    this.settle(row, 'passed', null)
+    this.settle(row, 'passed')
   }
 
-  // What the question was asked for is over.
+  // What they were left for is over.
   close(conversationId: string): void {
-    const row = this.asking.get(conversationId)
-    if (row) this.settle(row, 'closed', null)
+    for (const row of this.openIn(conversationId)) this.settle(row, 'closed')
   }
 
-  // The questions put aside that the agent has not been told of.
+  // The user took the chat back to before them, their cards with it.
+  takenBack(conversationId: string, stageId: string, at: number): void {
+    for (const row of this.openIn(conversationId)) if (row.kind === 'proposal' && row.stageId === stageId && row.askedAt >= at) this.settle(row, 'closed')
+  }
+
+  // The questions put aside and the proposals turned down that the agent has not been told of.
   dismissed(conversationId: string): { note: string; told(): void } | null {
     const rows = this.rows("WHERE conversation_id = ? AND state = 'dismissed' AND told = 0 ORDER BY rowid", conversationId)
     if (rows.length === 0) return null
-    return { note: dismissedQuestionNote(rows.map((row) => row.asked)), told: () => rows.forEach((row) => this.markTold(row.id)) }
+    const asked = rows.flatMap((row) => row.kind === 'question' ? [row.asked] : [])
+    const proposed = rows.flatMap((row) => row.kind === 'proposal' ? [row.proposal] : [])
+    return {
+      note: (asked.length ? dismissedQuestionNote(asked) : '') + (proposed.length ? declinedProposalNote(proposed) : ''),
+      told: () => rows.forEach((row) => this.markTold(row.id))
+    }
   }
 
   forget(conversationId: string): void {
@@ -180,18 +304,21 @@ export class UserQuestions {
     this.db.close()
   }
 
-  private settle(row: Row, state: UserQuestionState, answers: Record<string, string[]> | null, announce = true): void {
-    const changed = this.db.prepare("UPDATE user_questions SET state = ?, answers = ?, settled_at = ? WHERE id = ? AND state = 'open'")
-      .run(state, answers && JSON.stringify(answers), this.now(), row.id).changes
+  private settle(row: Row, state: UserQuestionState, said: { answers?: Record<string, string[]>; outcome?: ProposalOutcome } = {}, announce = true): void {
+    const { answers = null, outcome = null } = said
+    const changed = this.db.prepare("UPDATE user_questions SET state = ?, answers = ?, outcome = ?, settled_at = ? WHERE id = ? AND state = 'open'")
+      .run(state, answers && JSON.stringify(answers), outcome && JSON.stringify(outcome), this.now(), row.id).changes
     if (changed === 0) return
-    const settled: Row = { ...row, state, answers }
-    this.asking.delete(row.conversationId)
+    const settled: Row = row.kind === 'question' ? { ...row, state, answers } : { ...row, state, outcome }
+    const open = this.openIn(row.conversationId).filter((each) => each.id !== row.id)
+    if (open.length) this.asking.set(row.conversationId, open)
+    else this.asking.delete(row.conversationId)
     if (state === 'answered') this.undelivered.set(row.id, settled)
     this.show(settled, announce)
   }
 
   private show(row: Row, announce = true): void {
-    this.deps.chats.placeQuestion(row.conversationId, userQuestionItem(row))
+    this.deps.chats.placeQuestion(row.conversationId, itemOf(row))
     if (!announce) return
     this.deps.chats.questionChanged(row.conversationId)
     if (row.runId) this.deps.runChanged?.(row.runId)
@@ -248,7 +375,7 @@ export class UserQuestions {
       if (before === 'yes') return done()
       if (before === 'waits' && conversation.sessionId) return
       await this.deps.ready(conversation)
-      await chats.send(id, userAnswerMessage(row.asked, row.answers ?? {}), [], true, false, ref, undefined, true)
+      await chats.send(id, messageOf(row), [], true, false, ref, undefined, true)
       if (reached() === 'yes') done()
     } catch (error) {
       const failures = this.retries.get(row.id)?.failures ?? 0

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { checkAcceptOnMerge, type Conversation, type PullRequestLink, type SourceFixInfo, type SourceReport, type SourceSnapshot, type SourceTaskProposal, type SourceTransitions, type SquadRun, type Task, type TaskSource, type LeftOpen, openRequestOf } from '@antumi/protocol'
+import { checkAcceptOnMerge, type Conversation, type PullRequestLink, type SourceFixInfo, type SourceReport, type SourceSnapshot, type SourceTaskProposal, type SourceTransitions, type SquadRun, type Task, type TaskSource, type LeftOpen, heldByRequest } from '@antumi/protocol'
 import { Rejection } from './rejection'
 import type { InvestigationRun } from './source-investigation-store'
 import type { TaskCreationLink } from './task-store'
@@ -218,7 +218,7 @@ export class SourceFixService {
       const run = runs.find((each) => each.id === record.id)
       const task = record.taskId ? this.deps.task(record.taskId) : null
       const conversation = task ? this.deps.conversation(task) : null
-      if (!run || this.deps.allowed(run) !== true || !conversation || conversation.chat?.turn === 'awaiting' || openRequestOf(conversation)) continue
+      if (!run || this.deps.allowed(run) !== true || !conversation || conversation.chat?.turn === 'awaiting' || heldByRequest(conversation)) continue
       if (task?.squadId && this.deps.squadState?.(task) === 'paused') continue
       this.update(record, { state: 'working', awaitsAnswer: false, message: null })
     }

@@ -758,7 +758,12 @@ export const MIGRATIONS = [
    );
    CREATE INDEX home_run_notes_conversation ON home_run_notes (conversation_id);
    ALTER TABLE scheduled_runs ADD COLUMN home_noted INTEGER NOT NULL DEFAULT 0;
-   CREATE INDEX scheduled_runs_home_noted ON scheduled_runs (home_noted) WHERE home_noted = 1;`
+   CREATE INDEX scheduled_runs_home_noted ON scheduled_runs (home_noted) WHERE home_noted = 1;`,
+  // What an agent proposed the user make (antumi_propose), kept beside the questions as answered the
+  // same way: proposal, a Proposal as JSON, made as it stands once the user agrees; asked holds its
+  // card. outcome, a ProposalOutcome as JSON, once they dealt with it.
+  `ALTER TABLE user_questions ADD COLUMN proposal TEXT;
+   ALTER TABLE user_questions ADD COLUMN outcome TEXT;`
 ]
 
 

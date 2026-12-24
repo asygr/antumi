@@ -71,6 +71,7 @@ import { PetLibrary } from './pet-library'
 import { DanmakuCorpusStore } from './danmaku-corpus'
 import { createRpcHandlers } from './rpc-handlers'
 import { UserQuestions } from './user-questions'
+import { Proposals } from './proposals'
 import { ConfigImportStore, ConfigTransferService } from './config-transfer'
 import { SessionImports } from './session-imports'
 import { SquadService } from './squad-service'
@@ -847,7 +848,7 @@ const routines = new RoutineService(paths.database, {
     by: (conversation) => taskCalls?.handedOutBy(conversation) ?? squadCalls?.handedOutBy(conversation) ?? null,
     ownerWaits: (id) => (taskCalls?.ownerWaits(id) ?? false) || (squadCalls?.ownerWaits(id) ?? false)
   },
-  asks: (runId) => userQuestions?.runAsks(runId) ?? false,
+  asks: (runId, proposals) => userQuestions?.runAsks(runId, proposals) ?? false,
   followUps: (runId) => userQuestions?.followUps(runId) ?? [],
   answered: (ref) => userQuestions?.runAnswered(ref) ?? null,
   precheck: (precheck, folder, signal) => runPrecheck(terminals, precheck, folder, signal),
@@ -1186,7 +1187,14 @@ const questions = new UserQuestions(paths.database, {
   },
   checkAnswer: ({ id, taskId }) => { if (taskId) service.checkResumeChat(taskId, id) },
   runOf: (id, ref) => routines.runAsking(id, ref),
-  runChanged: () => routines.questionChanged()
+  runChanged: () => routines.questionChanged(),
+  proposals: new Proposals({
+    profiles, routines,
+    squad: (id) => squads.get(id),
+    providerName: (id) => modelProviders.get(id)?.name ?? null,
+    toolsOff: () => antumiToolsOff(chatSettings.current().antumiTools),
+    unattendedMode: () => chatSettings.current().unattendedMode
+  })
 })
 conversations.setUserQuestions(questions)
 userQuestions = questions
@@ -1235,7 +1243,7 @@ const autoArchive = new ConversationAutoArchive(
   (before) => conversationsStore.idleSince(before),
   // One with something left open, however long, is to go on.
   async (id) => {
-    if (conversations.leftOpen(id)) throw new Rejection('conversation-running')
+    if (conversations.leftOpen(id) || conversations.get(id).userQuestion) throw new Rejection('conversation-running')
     await conversations.setArchived(id, true)
   }
 )

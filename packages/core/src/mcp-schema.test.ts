@@ -5,6 +5,7 @@ import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
 import { bookmarkToolsOverCore } from './mcp-bookmark-tools'
 import { managementToolsOverCore } from './mcp-management-tools'
 import { memoryToolsOverCore } from './mcp-memory-tools'
+import { proposeToolOverCore } from './mcp-propose-tool'
 import { pullRequestToolsOverCore } from './mcp-pull-request-tools'
 import { mcpInputSchema } from './mcp-schema'
 import { checkPreviewFile, createMcpHandler } from './mcp-server'
@@ -85,6 +86,17 @@ async function fullToolList(previewDirectory: string) {
   const Listed = z.object({ tools: z.array(z.object({ name: z.string(), description: z.string() }).loose()) })
   return Listed.parse(listed?.result).tools
 }
+
+describe('the proposal tool', () => {
+  // In the list of most conversations, as its groups are off by default: two creations' fields in one.
+  it.each([[['agent', 'routine'], 3600], [['agent'], 1700], [['routine'], 3000]] as const)('lists %s within %i bytes, and nothing only the user sets', (kinds, most) => {
+    const [tool] = proposeToolOverCore(fakeCore().withCore, conversationId, kinds)
+    const text = JSON.stringify(tool!.spec)
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(most)
+    for (const field of ['permissions', 'delegationMode', 'audience', 'coordinator', 'avatar', 'patrol', 'precheck']) expect(text).not.toContain(`"${field}"`)
+    for (const kind of ['agent', 'routine'] as const) if (!kinds.some((each) => each === kind)) expect(text).not.toContain(`kind 为 ${kind}`)
+  })
+})
 
 describe('mcpInputSchema', () => {
   it('strips draft URI, redundant UUID regexes, and JS safe-integer bounds while keeping real constraints', () => {

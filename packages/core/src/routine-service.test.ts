@@ -16,6 +16,7 @@ import { RoutineService, routineSummary, type RoutineDeps } from './routine-serv
 import { ScheduleService } from './schedule-service'
 import { UsageLimitResumes } from './usage-limit-resume'
 import { UserQuestions } from './user-questions'
+import { Proposals } from './proposals'
 import { TaskStore } from './task-store'
 import { withTestDatabase } from './test-database'
 
@@ -113,7 +114,7 @@ describe('RoutineService', () => {
       unattendedMode: () => mode,
       noteHome: (profileId, note) => { noted.push({ profileId, note }) },
       squads: { get: (id) => teams.get(id) ?? null },
-      asks: (runId) => questions.runAsks(runId),
+      asks: (runId, proposals) => questions.runAsks(runId, proposals),
       followUps: (runId) => questions.followUps(runId),
       answered: (ref) => questions.runAnswered(ref),
       precheck: (...asked) => { prechecked.push(asked); return precheck(...asked) },
@@ -121,7 +122,11 @@ describe('RoutineService', () => {
     conversations.setProfiles((id) => saved.get(id) ?? null)
     questions = new UserQuestions(database, {
       chats: conversations, ready: async () => {},
-      runOf: (id, ref) => routines.runAsking(id, ref), runChanged: () => routines.questionChanged()
+      runOf: (id, ref) => routines.runAsking(id, ref), runChanged: () => routines.questionChanged(),
+      proposals: new Proposals({
+        profiles: { list: () => [...saved.values()], saved: (id) => saved.get(id) ?? null, checkNew: () => {}, save: () => { throw new Error('no agents here') } },
+        routines, squad: () => null, providerName: () => null, toolsOff: () => ['routines'], unattendedMode: () => mode
+      })
     })
     conversations.setUserQuestions(questions)
     conversations.setWakes(schedules)
@@ -1377,6 +1382,30 @@ describe('RoutineService', () => {
       expect(handedTasks[0]!.details).toContain('echo: 修好了第一个')
       await tick()
       expect(handedTasks).toHaveLength(1)
+    })
+
+    it('hands on past a proposal the run left, which waits on the user alone', async () => {
+      const reply = daemon.reply
+      daemon.reply = (sessionId, text) => {
+        const chat = conversations.listAll().find((each) => each.sessionId === sessionId)!
+        conversations.propose(chat.id, { kind: 'routine', reason: '每天都要', fields: { title: '再看一遍', schedule: { kind: 'manual' }, target: { kind: 'new', agent: 'claude', projectPaths: [], text: '看' } } })
+        daemon.reply = reply
+        reply(sessionId, text)
+      }
+      const { routine, dueAt } = dailySoon({ projectPaths: [project] }, { kind: 'agent', agent: 'codex' })
+      clock = dueAt
+      await tick()
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(routines.get(routine.id)?.lastRun).toMatchObject({ outcome: 'awaiting' })
+      const [run] = runs(routine.id)
+      await conversations.respond(run!.id, conversations.get(run!.id).userQuestion!.requestId, { decision: 'allow', answers: { q1: ['创建'] } })
+      expect(routines.list().map((each) => each.title)).toContain('再看一遍')
+      await expect.poll(() => userTexts(run!.id).at(-1)).toContain('已经建好')
+      await tick()
+      expect(handedTasks).toHaveLength(1)
+      expect(handedTasks[0]!.details).not.toContain('已经建好')
+      expect(routines.get(routine.id)?.lastRun).toMatchObject({ outcome: 'completed' })
     })
 
     it('waits on for another question the answer led to', async () => {

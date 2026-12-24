@@ -536,13 +536,17 @@ export function createRpcHandlers(
     if (settle && !(agentCallId && parentConversationId)) await conversations.settled(id)
     return OK
   }
-  const respondAsUser = async (id: string, requestId: string, answer: ChatAnswer) => {
+  const answeredAsUser = async <T>(id: string, requestId: string, answer: () => Promise<T>): Promise<T> => {
     notChannel(id)
     squads?.guardUser(id)
     conversations.userAnswers(id, requestId)
-    await conversations.respond(id, requestId, answer)
+    const answered = await answer()
     schedules.userSeen(id)
     sources.automatic?.answered(id)
+    return answered
+  }
+  const respondAsUser = async (id: string, requestId: string, answer: ChatAnswer) => {
+    await answeredAsUser(id, requestId, () => conversations.respond(id, requestId, answer))
     return OK
   }
   const continueAsUser = (id: string, allowBypass?: boolean, skipProjectSetup?: boolean, beforeStart?: () => void) => {
@@ -808,6 +812,8 @@ export function createRpcHandlers(
         : profileService().reply(id, callId, answer, by ?? 'user', questionId)
     },
     'conversations.askUser': ({ id, ...asked }) => conversations.askUser(id, asked),
+    'conversations.propose': ({ id, proposal }) => conversations.propose(id, proposal),
+    'conversations.acceptProposal': ({ id, requestId, edited }) => answeredAsUser(id, requestId, async () => conversations.acceptProposal(id, requestId, edited)),
     'conversations.mayAskUser': ({ id }) => ({ allowed: conversations.mayAskUser(id) }),
     'conversations.wakeMe': ({ id, ...input }) => conversations.wakeMe(id, input),
     'conversations.cancelWake': ({ id, wakeId }) => conversations.cancelWake(id, wakeId),

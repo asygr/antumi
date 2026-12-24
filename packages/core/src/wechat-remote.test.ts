@@ -335,6 +335,18 @@ describe('WeChat remote control', () => {
     expect(actions.respond).toHaveBeenCalledExactlyOnceWith(FIRST, 'pick', { decision: 'allow', answers: { choice: ['Lint', 'Tests'] } })
   })
 
+  it('leaves a proposal to the desktop, where all of it shows', async () => {
+    await pair()
+    await publish([packet('35', '/status')], 'cursor-35')
+    pending = {
+      kind: 'question', id: 'q:ask-user:proposal:1', requestId: 'ask-user:proposal:1', stageId: STAGE, at: ++now, revision: 1, answers: null, resolution: null, async: true,
+      questions: [{ id: 'q1', header: '', question: '要创建定时任务「X」吗？', multiSelect: false, options: [{ label: '创建', description: null }, { label: '不用', description: null }] }]
+    }
+    service.observe(FIRST, [pending])
+    await vi.waitFor(() => expect(sent().some((text) => text.includes('请在 Antumi 中查看'))).toBe(true))
+    expect(sent().some((text) => text.includes('/answer'))).toBe(false)
+  })
+
   it('only approves a Codex file change when its preview still matches', async () => {
     await pair()
     const since = await publish([packet('41', '/status')], 'cursor-41')

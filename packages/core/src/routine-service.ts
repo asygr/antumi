@@ -92,8 +92,9 @@ export type RoutineDeps = {
   // The tasks and teams a conversation handed out: which one a task's or a team's conversation
   // works for, and whether any of a conversation's waits on the user. A run waits on them as on its members.
   handedOut?: { by(conversation: Conversation): string | null; ownerWaits(callerId: string): boolean }
-  // Whether a run's agent left the user a question nobody has answered (ask_user).
-  asks?: (runId: string) => boolean
+  // Whether a run's agent left the user a question nobody has answered (ask_user), or a proposal
+  // nobody has dealt with; proposals false: a question alone, which the run's work waits on.
+  asks?: (runId: string, proposals?: boolean) => boolean
   // What the user said to such questions, by the message each goes as, and the run a message of
   // theirs answered so.
   followUps?: (runId: string) => { ref: string; delivered: boolean }[]
@@ -203,6 +204,12 @@ export class RoutineService {
         conversationMode === 'reuse' ? randomUUID() : null, enabled ? nextOccurrence(schedule, at) : null, Number(patrols(fields.patrol, target)), precheck && JSON.stringify(precheck), at, at)
     this.announce()
     return this.found(id)
+  }
+
+  // Why a new one could not be made now, thrown.
+  checkNew(fields: RoutineFields): void {
+    this.checkPrecheck(fields.precheck, this.check(fields).target)
+    this.checkHandoff(fields.handoff)
   }
 
   // A changed schedule starts over from now; pausing drops the runs still waiting. Pausing or
@@ -670,7 +677,7 @@ export class RoutineService {
   // open, a wake-up is to come or such a turn is not over. Read each time from the database and the
   // chat's log, so a restart of core loses nothing.
   private conclusion(run: ScheduledRun): { result: string | null } | null {
-    if (leftOpen({ asks: this.deps.asks?.(run.id) ?? false, wakes: this.deps.schedules.wakesFor(run.id).some(isScheduleOpen) })
+    if (leftOpen({ asks: this.deps.asks?.(run.id, false) ?? false, wakes: this.deps.schedules.wakesFor(run.id).some(isScheduleOpen) })
       || this.deps.followUps?.(run.id).some(({ delivered }) => !delivered)) return null
     const { open, last } = this.saidSince(run)
     return open ? null : { result: last?.reply ?? (this.deps.schedules.saidNothing(run.id) ? null : run.result ?? '') }

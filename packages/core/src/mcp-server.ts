@@ -1,6 +1,7 @@
 import { teamToolsOverCore } from './mcp-team-tools'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
 import { askUserToolOverCore } from './mcp-ask-user-tool'
+import { proposeToolOverCore } from './mcp-propose-tool'
 import { wakeToolsOverCore } from './mcp-wake-tools'
 import { workToolsOverCore } from './mcp-work-tools'
 import { taskCallToolsOverCore } from './mcp-task-call-tools'
@@ -20,7 +21,7 @@ import readline from 'node:readline'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, isAbsolute } from 'node:path'
 import { z } from 'zod'
-import { AgentKind, workspaceReadOnlyFor, agentDescriptor, connectRpc, MANAGEMENT_TOOL_GROUPS, managementToolsOff, type AntumiToolGroup, coreUrl, canDelegate, imageMarker, isPreviewImage, PREVIEW_EXTENSIONS, PREVIEW_FILES_MAX, PREVIEW_LAYOUTS, previewLayout, PreviewInput, SHOW_PREVIEW_TOOL, type ChatImage, type Conversation, type PreviewLayout, type RpcConnection } from '@antumi/protocol'
+import { AgentKind, workspaceReadOnlyFor, agentDescriptor, connectRpc, MANAGEMENT_TOOL_GROUPS, managementToolsOff, proposableKinds, type AntumiToolGroup, coreUrl, canDelegate, imageMarker, isPreviewImage, PREVIEW_EXTENSIONS, PREVIEW_FILES_MAX, PREVIEW_LAYOUTS, previewLayout, PreviewInput, SHOW_PREVIEW_TOOL, type ChatImage, type Conversation, type PreviewLayout, type RpcConnection } from '@antumi/protocol'
 import { readCoreEndpoint, antumiPaths } from '@antumi/protocol/node'
 import { AttachmentStore } from './attachment-store'
 import { BROWSER_ARGUMENTS, BROWSER_TOOL_SPECS, browserToolsOverCore, type BrowserTools, type ToolOutcome } from './mcp-browser-tools'
@@ -112,6 +113,8 @@ export type McpTools = {
   askCaller?: ReturnType<typeof askCallerToolOverCore>
   // Questions left for the user, there for a conversation of the user's own (mayAskUser).
   askUser?: ReturnType<typeof askUserToolOverCore>
+  // What the user may be asked to make, there likewise for the kinds its own tools are off for.
+  propose?: ReturnType<typeof proposeToolOverCore>
   // Wake-ups for the conversation itself (mayWake).
   wake?: ReturnType<typeof wakeToolsOverCore>
   squad?: SquadTools
@@ -184,7 +187,7 @@ const describe = (error: unknown) => (error instanceof Error ? error.message : S
 // arguments are the model's to fix, so they come back as a tool error it can read.
 type ToolEntry = { spec: object & { name: string }; run(args: Record<string, unknown>): Promise<McpResult> }
 
-function toolTable({ preview, previewDirectory, browser, bookmarks, images, videos, terminal, history, squad, agents, work, tasks, askCaller, askUser, wake, teams, management, stepProgress, todo, memory, pullRequests, source, planOnly }: McpTools): ToolEntry[] {
+function toolTable({ preview, previewDirectory, browser, bookmarks, images, videos, terminal, history, squad, agents, work, tasks, askCaller, askUser, propose, wake, teams, management, stepProgress, todo, memory, pullRequests, source, planOnly }: McpTools): ToolEntry[] {
   const entries: ToolEntry[] = [
     {
       // The directory goes in the description: not every host shows a server's instructions.
@@ -267,6 +270,7 @@ function toolTable({ preview, previewDirectory, browser, bookmarks, images, vide
   // Asking changes nothing: a read-only member asks too.
   if (askCaller) entries.push(...askCaller)
   if (askUser) entries.push(...askUser)
+  if (propose) entries.push(...propose)
   if (wake) entries.push(...wake)
   if (teams) entries.push(...teams)
   if (management) entries.push(...management.filter((entry) => !planOnly || entry.spec.annotations.readOnlyHint))
@@ -455,6 +459,7 @@ export async function serveMcp(home: string | undefined, conversationId?: string
     ...(conversationId && scope?.delegate && scope.features.includes('task-calls') ? { tasks: taskCallToolsOverCore(withCore, conversationId, scope.features) } : {}),
     ...(conversationId && scope?.asks ? { askCaller: askCallerToolOverCore(withCore, conversationId) } : {}),
     ...(conversationId && scope?.asksUser ? { askUser: askUserToolOverCore(withCore, conversationId) } : {}),
+    ...(conversationId && scope?.features.includes('proposals') ? { propose: proposeToolOverCore(withCore, conversationId, proposableKinds(scope.asksUser, off)) } : {}),
     ...(conversationId && scope?.wakes ? { wake: wakeToolsOverCore(withCore, conversationId) } : {}),
     initialized,
     ...(listed ? { listed } : {}),

@@ -111,13 +111,31 @@ export class AgentProfileService {
   // groupId: the group a new profile goes in; an existing one stays in its own. createWithId: an
   // import keeps the id it came with, so references to it in the same file stay whole.
   save(fields: AgentProfileFields, id?: string, groupId?: string | null, options: { createWithId?: boolean } = {}): AgentProfile {
+    const existing = id ? this.store.find(id) : null
+    const permitted = this.permitted(fields, existing, id)
+    // A profile being created files into its group, including one an import names an id for. An
+    // existing one keeps the group it is in.
+    if (!existing && groupId) this.store.group(groupId)
+    const profile = this.store.save(permitted, id, groupId ?? null, options)
+    this.events.profile(profile)
+    if (profile.homeConversationId) {
+      this.staleHomes.add(profile.homeConversationId)
+      this.tick()
+    }
+    return profile
+  }
+  // Why a new one could not be saved now, thrown.
+  checkNew(fields: AgentProfileFields): void {
+    this.permitted(fields, null)
+  }
+  // The fields as they are saved over what there is, refused where they cannot be.
+  private permitted(fields: AgentProfileFields, existing: AgentProfile | null, id?: string): AgentProfileFields {
     if (this.list().some((profile) => profile.id !== id && profile.name.toLocaleLowerCase() === fields.name.trim().toLocaleLowerCase())) throw new Rejection('profile-name-taken', '已有同名智能体')
     for (const target of fields.callableProfiles ?? []) {
       if (target === id) throw new Rejection('profile-self-call', '不能调用自己')
       this.get(target)
     }
     const channels = allowsChannels(fields)
-    const existing = id ? this.store.find(id) : null
     const coordinator = savedCoordinator(existing, fields)
     const inheritCodingRules = fields.inheritCodingRules !== undefined ? fields.inheritCodingRules : existing?.inheritCodingRules
     const permitted = {
@@ -130,16 +148,7 @@ export class AgentProfileService {
     const unfit = channels ? checkChannelConnections(permitted, id ? this.connections(id) : []) : null
     if (unfit) throw new Rejection(unfit, `${agentDescriptor(fields.agent).label} 不能接入聊天平台`)
     if (id && this.onChannel(id) && !channels) throw new Rejection('profile-has-channels', '先移除这个智能体的聊天平台接入')
-    // A profile being created files into its group, including one an import names an id for. An
-    // existing one keeps the group it is in.
-    if (!existing && groupId) this.store.group(groupId)
-    const profile = this.store.save(permitted, id, groupId ?? null, options)
-    this.events.profile(profile)
-    if (profile.homeConversationId) {
-      this.staleHomes.add(profile.homeConversationId)
-      this.tick()
-    }
-    return profile
+    return permitted
   }
   // A home conversation takes its agent as saved when its process starts
   // (ConversationService.followingHome). So the agent of one edited since is let go once it has

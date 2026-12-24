@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import {
   AutoInvestigationConfig, AutoInvestigationRun, ChatPermissionMode, SOURCE_RUN_AWAITING_REPLY, SOURCE_RUN_STOPPED, agentDescriptor, answersUnattended, checkHubProfile, checkHubSquad, hubLeader, isStartRef, issuePassesFilter, savedHubProfile, sourceHubConfig, sourceHubRun, sourceRunStop, type AgentKind, type AgentProfile, type ChatItem,
   type Squad, type SourceReport, type SourceTaskDraft, type SourceTaskProposal, type SourceFixInfo, type Task, type UnattendedMode, type AutoInvestigationInfo, type AutoInvestigationSummary, type Conversation, type RpcResult, type SourceIssue, type SourceOutcome,
-  openRequestOf, SOURCE_RUN_AWAITING_WAKE, type LeftOpen
+  heldByRequest, SOURCE_RUN_AWAITING_WAKE, type LeftOpen
 } from '@antumi/protocol'
 import type { TaskCreationLink } from './task-store'
 import { Rejection } from './rejection'
@@ -678,7 +678,7 @@ export class SourceInvestigationService {
       return
     }
     const left = this.deps.leftOpen?.(run.id) ?? null
-    if (conversation.chat?.turn === 'awaiting' || left === 'question' || openRequestOf(conversation) || waitingOnDelegation(conversation)) {
+    if (conversation.chat?.turn === 'awaiting' || left === 'question' || heldByRequest(conversation) || waitingOnDelegation(conversation)) {
       this.update(run, { status: 'waiting-user', reason: 'user-input', canRetry: false }); return
     }
     // Not done, and maybe not for days: the next issue need not wait for it.
@@ -899,7 +899,7 @@ export class SourceInvestigationService {
     const setting = this.store.setting(run.provider, run.instance)
     // Any turn there is the run's to go on with, the wake-up's or a delegation's result.
     if (forWake && chat?.turn !== 'running' && !conversation?.starting && this.deps.leftOpen?.(run.id) === 'wake') return run
-    if (chat?.turn === 'awaiting' || (conversation && openRequestOf(conversation)) || !setting?.config.enabled || setting.binding !== run.binding || setting.scope !== run.scope) return run
+    if (chat?.turn === 'awaiting' || (conversation && heldByRequest(conversation)) || !setting?.config.enabled || setting.binding !== run.binding || setting.scope !== run.scope) return run
     return this.update(run, { status: 'running', reason: null, message: null })
   }
   private block(setting: InvestigationSettings, reason: string | null): void {

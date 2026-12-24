@@ -101,6 +101,7 @@ export const Conversation = z.object({
   }).nullable().optional(),
   // The question its agent left for the user and nobody has answered (feature ask-user), whether or
   // not the agent still runs: while it does, chat.request has it too when nothing else is asked.
+  // Else the first of its proposals nobody has dealt with (feature proposals); open counts them all.
   userQuestion: ConversationRequest.nullable().optional(),
   // What the next chat stage starts with, as chosen or as the last stage left it: the permission
   // mode, and the model and effort of the conversation's agent. Older cores leave it out.

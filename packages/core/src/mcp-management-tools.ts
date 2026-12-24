@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import {
-  AgentProfileFields, ChatCommandFields, MANAGEMENT_EDIT_TOOLS, MANAGEMENT_READ_TOOLS, MANAGEMENT_TOOLS, MIN_SQUAD_MEMBERS, precheckFolder, RequestedTarget, RoutineHandoff, RoutineSchedule, RoutineTarget, SquadFields, SquadMember, rpcMethods,
+  ChatCommandFields, MANAGEMENT_EDIT_TOOLS, MANAGEMENT_READ_TOOLS, MANAGEMENT_TOOLS, ManagedAgentFields, ManagedRoutineFields, MIN_SQUAD_MEMBERS, precheckFolder, RequestedTarget, RoutineHandoff, RoutineSchedule, RoutineTarget, SquadFields, SquadMember, rpcMethods,
   type Conversation, type RpcConnection, type RpcMethod, type RpcParams, type Squad
 } from '@antumi/protocol'
 import { mcpInputSchema } from './mcp-schema'
@@ -86,13 +86,8 @@ function editTool<M extends RpcMethod, T extends { id: string }>(name: string, f
 }
 
 const EditId = z.object({ id: z.string().uuid() })
-// The mode a profile works in when delegated to is the user's to set: an agent setting it could hand
-// its own work to a member asking nothing. Who it answers is the user's too: an agent could put
-// one on a chat platform, or take one off. Its permissions least of all: an agent could allow
-// itself everything. Nor where its home conversation works: an agent could point one at any folder.
-// Nor whether it only coordinates: that is how far the user lets it go in the projects.
-// Nor its face, which the user rerolls. An edit keeps what the user set.
-const ProfileInput = AgentProfileFields.omit({ delegationMode: true, audience: true, permissions: true, projectPaths: true, coordinator: true, avatar: true })
+// An edit keeps what only the user sets (ManagedAgentFields).
+export const ProfileCreateInput = ManagedAgentFields.strict()
 // A member's `profile` is a read-only snapshot filled by core from `profileId`, never supplied over MCP.
 // Nor its permission mode, which goes before the team's: an agent could have a member allow everything.
 const SquadMemberInput = SquadMember.omit({ profile: true, permissionMode: true }).strict()
@@ -123,7 +118,7 @@ function flattened(options: readonly z.ZodObject[]) {
   return z.object({ kind: z.enum(options.map((option) => option.shape.kind.value)), ...Object.fromEntries(fields) }).strict()
 }
 const RoutineTargetInput = flattened(RoutineTarget.options).extend({ projectPaths: RoutineTarget.options[0].shape.projectPaths, text: RoutineTarget.options[0].shape.text })
-const RoutineCreateInput = rpcMethods['routines.create'].params.omit({ patrol: true, precheck: true }).extend({
+export const RoutineCreateInput = ManagedRoutineFields.extend({
   schedule: flattened(RoutineSchedule.options),
   target: RoutineTargetInput,
   handoff: flattened(RoutineHandoff.options).nullable().optional()
@@ -145,10 +140,10 @@ const tools = [
     'agentProfiles.list', rpcMethods['agentProfiles.list'].params),
   tool(MANAGEMENT_TOOLS.profileCreate, 'agent-profiles',
     '创建「我的智能体」配置，不会启动会话或修改已有配置。name 和 agent 必填，其余沿用现有默认值；capability 默认只读，开发角色需显式设为 develop。创建前先查已有配置；成功返回配置和 ID。',
-    'agentProfiles.save', ProfileInput.strict()),
+    'agentProfiles.save', ProfileCreateInput),
   editTool(MANAGEMENT_TOOLS.profileUpdate, 'agent-profiles',
     '修改已保存的「我的智能体」配置。id 必填，只传要改的字段，未传的字段保持原值；数组字段（skills、mcpServers、callableProfiles）整体替换。先查询配置获取 ID 和当前值；不会启动会话，已在运行的会话不受影响，智能体的常驻会话从下一条消息起按新配置。成功返回修改后的配置。',
-    ProfileInput.partial().extend(EditId.shape).strict(), '智能体配置', (rpc) => rpc.call('agentProfiles.list', {}),
+    ManagedAgentFields.partial().extend(EditId.shape).strict(), '智能体配置', (rpc) => rpc.call('agentProfiles.list', {}),
     'agentProfiles.save', rpcMethods['agentProfiles.save'].params),
   tool(MANAGEMENT_TOOLS.squadList, 'squads',
     '列出已保存的团队配置，包含 ID、归档状态、队长、成员和职责；不包含团队运行记录。只读。',
@@ -174,7 +169,7 @@ const tools = [
     'routines.list', rpcMethods['routines.list'].params),
   tool(MANAGEMENT_TOOLS.routineCreate, 'routines',
     '创建周期例程（默认每次新会话，本地时区）。schedule 按 kind 传参：hourly(every, 可选 minute 0–59 默认整点)、daily/weekdays(time HH:MM)、weekly(days 0=周日, time)、cron(expression 五段)、manual。target 按 kind 传参：new(agent 或 auto, projectPaths, text, 可选 model/effort)、profile(profileId, into: new|home, projectPaths，home 传 [], text, 可选 noteHome：new 时结果抄送常驻会话)。handoff 可选，成功后把结果移交为任务：agent(agent)、profile(profileId)，均可选 autoStart，squad(squadId，留待用户启动)，可选 instruction 写在结果前；传 null 关闭移交。enabled 默认 true。',
-    'routines.create', rpcMethods['routines.create'].params.omit({ patrol: true, precheck: true }).strict(), RoutineCreateInput),
+    'routines.create', ManagedRoutineFields.strict(), RoutineCreateInput),
   tool(MANAGEMENT_TOOLS.routineUpdate, 'routines',
     '修改例程。id 必填，仅传待改字段（title、schedule、target、handoff、enabled、conversationMode），其余保持原值；schedule/target/handoff 整体替换（格式同 antumi_routine_create，hourly 省略 minute 恢复整点）。先查例程获取 ID；不影响当次运行。',
     'routines.update', rpcMethods['routines.update'].params.omit({ patrol: true, precheck: true }).strict(), RoutineUpdateInput, keepsPrecheckFolder),

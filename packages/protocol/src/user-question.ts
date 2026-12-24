@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { agentDescriptor } from './agents'
 import type { ChatItem, ChatQuestion } from './chat'
 import { isHelper, type Conversation } from './conversation'
+import { proposalAnswer, proposalNoteEnd, type Proposal, type ProposalOutcome } from './proposal'
 
 // A question an agent leaves for the user without waiting on it (feature ask-user, the ask_user
 // tool): kept by core, so it outlives the agent's process, and answered whenever the user gets to
@@ -32,6 +33,10 @@ export type UserQuestionsInput = z.infer<typeof UserQuestionsInput>
 const REQUEST_PREFIX = 'ask-user:'
 export const userQuestionRequestId = (id: string) => `${REQUEST_PREFIX}${id}`
 export const isUserQuestion = (requestId: string) => requestId.startsWith(REQUEST_PREFIX)
+// A proposal (proposal.ts) is one of them, told apart by its id alone.
+const PROPOSAL_PREFIX = `${REQUEST_PREFIX}proposal:`
+export const proposalRequestId = (id: string) => `${PROPOSAL_PREFIX}${id}`
+export const isProposalRequest = (requestId: string) => requestId.startsWith(PROPOSAL_PREFIX)
 
 export type AskUserPlace = Pick<Conversation, 'agent' | 'parentConversationId' | 'agentCallId' | 'squadRunId' | 'discussionId' | 'helperOf' | 'channel'>
 
@@ -62,6 +67,7 @@ export function userQuestionCard(asked: UserQuestionsInput): ChatQuestion[] {
 }
 
 type QuestionItem = Extract<ChatItem, { kind: 'question' }>
+const closedAs = (state: UserQuestionState) => state === 'dismissed' || state === 'superseded' || state === 'closed' ? { closed: state } : {}
 export function userQuestionItem(row: { id: string; stageId: string; asked: UserQuestionsInput; state: UserQuestionState; answers: Record<string, string[]> | null; askedAt: number }): QuestionItem {
   const { state } = row
   return {
@@ -69,7 +75,20 @@ export function userQuestionItem(row: { id: string; stageId: string; asked: User
     kind: 'question', requestId: userQuestionRequestId(row.id), questions: userQuestionCard(row.asked), async: true,
     answers: state === 'answered' ? row.answers : null, resolution: state === 'open' ? null : state === 'answered' ? 'answered' : 'cancelled',
     ...(row.asked.context ? { context: row.asked.context } : {}),
-    ...(state === 'dismissed' || state === 'superseded' || state === 'closed' ? { closed: state } : {})
+    ...closedAs(state)
+  }
+}
+
+// A proposal's card: a question to a client that knows no more, with what is proposed beside it.
+export function proposalItem(row: { id: string; stageId: string; card: { question: ChatQuestion; context: string }; proposal: Proposal; outcome: ProposalOutcome | null; state: UserQuestionState; askedAt: number }): QuestionItem {
+  const { state, outcome } = row
+  const answered = state === 'answered' && outcome !== null
+  return {
+    id: `q:${proposalRequestId(row.id)}`, stageId: row.stageId, revision: state === 'open' ? 1 : 2, at: row.askedAt,
+    kind: 'question', requestId: proposalRequestId(row.id), questions: [row.card.question], async: true,
+    answers: answered ? { [row.card.question.id]: [proposalAnswer(outcome)] } : null,
+    resolution: state === 'open' ? null : answered ? 'answered' : 'cancelled',
+    context: row.card.context, ...closedAs(state), proposal: { ...row.proposal, ...(outcome ? { outcome } : {}) }
   }
 }
 
@@ -93,14 +112,20 @@ export function dismissedQuestionNote(asked: readonly UserQuestionsInput[]): str
   return `${DISMISSED_PREFIX}${asked.flatMap((each) => each.questions.map((question) => `- ${oneLine(question.question)}`)).join('\n')}${DISMISSED_END}\n\n`
 }
 
-// A message cut after the note at its start; note empty where it has none.
+function noteEnd(text: string, start: number): number {
+  if (text.startsWith(`${ANSWER_NOTE}\n\n`, start)) return start + ANSWER_NOTE.length
+  if (text.startsWith(DISMISSED_PREFIX, start) && text.includes(DISMISSED_END, start)) return text.indexOf(DISMISSED_END, start) + DISMISSED_END.length
+  return proposalNoteEnd(text, start)
+}
+
+// A message cut after the notes at its start, of questions and of proposals; note empty where it has none.
 export function splitUserQuestionNote(text: string): { note: string; text: string } {
-  const start = text.length - text.trimStart().length
-  const end = text.startsWith(`${ANSWER_NOTE}\n\n`, start) ? start + ANSWER_NOTE.length
-    : text.startsWith(DISMISSED_PREFIX, start) && text.includes(DISMISSED_END, start) ? text.indexOf(DISMISSED_END, start) + DISMISSED_END.length : -1
-  if (end < 0) return { note: '', text }
-  const rest = text.slice(end).trimStart()
-  return { note: text.slice(0, text.length - rest.length), text: rest }
+  let rest = text
+  for (;;) {
+    const end = noteEnd(rest, rest.length - rest.trimStart().length)
+    if (end < 0) return { note: text.slice(0, text.length - rest.length), text: rest }
+    rest = rest.slice(end).trimStart()
+  }
 }
 
 export const withoutUserQuestionNote = (text: string) => splitUserQuestionNote(text).text

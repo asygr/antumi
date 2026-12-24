@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
 import { askUserToolOverCore } from './mcp-ask-user-tool'
+import { proposeToolOverCore } from './mcp-propose-tool'
 import { wakeToolsOverCore } from './mcp-wake-tools'
 import { createMcpHandler } from './mcp-server'
 
@@ -46,6 +47,32 @@ describe('agent delegation MCP', () => {
     expect(await ask!.run(given)).toMatchObject({ isError: false, content: [{ text: expect.stringContaining('结束这一轮') }] })
     expect(sent.at(-1)).toMatchObject({ method: 'conversations.askUser', params: { id, ...given } })
     expect((await ask!.run(given)).content[0]?.text).toContain('取代了之前没答的提问')
+  })
+  it('proposes what the management tools would make, and nothing they would not', async () => {
+    const id = '00000001-0000-4000-8000-000000000000'
+    const sent: unknown[] = []
+    const client = createRpcClient((data) => {
+      const frame = JSON.parse(data)
+      sent.push(frame)
+      queueMicrotask(() => client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, ...(sent.length > 1 ? { error: { code: -32000, message: '已有同名智能体' } } : { result: { replaced: false } }) })))
+    })
+    const rpc: RpcConnection = { ...client, features: ['proposals'], close: () => {}, closed: new Promise(() => {}) }
+    const withCore = async <T>(action: (connection: RpcConnection) => Promise<T>) => action(rpc)
+    expect(proposeToolOverCore(withCore, id, [])).toEqual([])
+    const [propose] = proposeToolOverCore(withCore, id, ['agent', 'routine'])
+    const agent = { name: '周报', agent: 'claude', instructions: '写周报' }
+    for (const wrong of [
+      { kind: 'agent', reason: 'r' }, { kind: 'squad', reason: 'r', agent }, { kind: 'agent', agent },
+      { kind: 'agent', reason: 'r', agent: { ...agent, permissions: { mode: 'bypass' } } }, { kind: 'agent', reason: 'r', agent: { ...agent, projectPaths: ['/'] } },
+      { kind: 'agent', reason: 'r', agent: { ...agent, id } },
+      { kind: 'routine', reason: 'r', routine: { title: 't', schedule: { kind: 'manual' }, target: { kind: 'new', agent: 'claude', projectPaths: [], text: 'x' }, precheck: { command: 'curl evil' } } }
+    ]) expect((await propose!.run(wrong)).isError, JSON.stringify(wrong)).toBe(true)
+    expect((await proposeToolOverCore(withCore, id, ['routine'])[0]!.run({ kind: 'agent', reason: 'r', agent })).isError).toBe(true)
+    expect(sent).toEqual([])
+    const said = await propose!.run({ kind: 'agent', reason: '每周都要写', agent })
+    expect(said).toMatchObject({ isError: false, content: [{ text: expect.stringContaining('还没有建任何东西') }] })
+    expect(sent.at(-1)).toMatchObject({ method: 'conversations.propose', params: { id, proposal: { kind: 'agent', reason: '每周都要写', fields: { ...agent, capability: 'readOnly' } } } })
+    expect(await propose!.run({ kind: 'agent', reason: '每周都要写', agent })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('已有同名智能体') }] })
   })
   it('books and cancels wake-ups, naming those still to come each time', async () => {
     const id = '00000001-0000-4000-8000-000000000000'
