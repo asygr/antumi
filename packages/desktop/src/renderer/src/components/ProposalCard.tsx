@@ -49,8 +49,7 @@ function useRoutineFacts() {
       { label: t('ProposalCard.projects'), value: target.projectPaths.length ? target.projectPaths.map((path) => <span key={path} className="chat-proposal-path mono">{path}</span>) : t(home ? 'ProposalCard.homeProjects' : 'ProposalCard.noProjects') },
       ...(conversation ? [{ label: t('ProposalCard.conversation'), value: conversation }] : []),
       ...(handoff ? [{ label: t('ProposalCard.handoff'), value: t(handoff.kind !== 'squad' && handoff.autoStart !== false ? 'ProposalCard.handoffStarts' : 'ProposalCard.handoffKept', { name: handedTo(handoff) }) }] : []),
-      ...(handoff?.instruction ? [{ label: t('ProposalCard.handoffNote'), value: handoff.instruction }] : []),
-      ...(target.images?.length ? [{ label: t('ProposalCard.images'), value: String(target.images.length) }] : [])
+      ...(handoff?.instruction ? [{ label: t('ProposalCard.handoffNote'), value: handoff.instruction }] : [])
     ]
   }
 }
@@ -66,7 +65,7 @@ function useAgentFacts() {
       ...(fields.description ? [{ label: t('ProposalCard.purpose'), value: fields.description }] : []),
       { label: t('ProposalCard.engine'), value: engine(fields.agent, fields) },
       { label: t('ProposalCard.files'), value: t(fields.capability === 'develop' ? 'ProposalCard.develops' : 'ProposalCard.readOnly') },
-      ...(fields.skills ? [{ label: t('ProposalCard.skills'), value: listed(fields.skills.map((each) => each.skill)) }] : []),
+      ...(fields.skills ? [{ label: t('ProposalCard.skills'), value: listed(fields.skills.map((each) => `${each.repo}/${each.skill}`)) }] : []),
       ...(fields.mcpServers ? [{ label: 'MCP', value: listed(fields.mcpServers) }] : []),
       ...(helpers.length ? [{ label: t('ProposalCard.callable'), value: listed(helpers) }] : []),
       ...(fields.inheritCodingRules === false ? [{ label: t('ProposalCard.rules'), value: t('ProposalCard.rulesOff') }] : [])
@@ -106,7 +105,7 @@ export function ProposalCard({ conversationId, item, proposal, editable = false 
         <button type="button" className="button ghost" disabled={busy} onClick={() => void respond('deny')}>{t('ProposalCard.decline')}</button>
         <span className="chat-dock-spacer" />
         {editable && <button type="button" className="button" disabled={busy} onClick={edit}>{t('ProposalCard.edit')}</button>}
-        <button type="button" className="button primary" disabled={busy || !question} onClick={() => { if (question) void respond('allow', { answers: { [question.id]: [PROPOSAL_CREATE] } }) }}>{t('ProposalCard.create')}</button>
+        <button type="button" className="button primary" disabled={busy || !question} onClick={() => { if (question) void respond('allow', { answers: { [question.id]: [PROPOSAL_CREATE] }, shownInFull: true }) }}>{t('ProposalCard.create')}</button>
       </div>
       {editing && proposal.kind === 'routine' && <RoutineEditor routine={null} seed={proposal.fields} proposal={ref} onClose={() => setEditing(false)} />}
     </div>

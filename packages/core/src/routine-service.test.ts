@@ -1399,7 +1399,7 @@ describe('RoutineService', () => {
       expect(handedTasks).toHaveLength(1)
       expect(routines.get(routine.id)?.lastRun).toMatchObject({ outcome: 'awaiting' })
       const [run] = runs(routine.id)
-      await conversations.respond(run!.id, conversations.get(run!.id).userQuestion!.requestId, { decision: 'allow', answers: { q1: ['创建'] } })
+      await conversations.respond(run!.id, conversations.get(run!.id).userQuestion!.requestId, { decision: 'allow', answers: { q1: ['创建'] }, shownInFull: true })
       expect(routines.list().map((each) => each.title)).toContain('再看一遍')
       await expect.poll(() => userTexts(run!.id).at(-1)).toContain('已经建好')
       await tick()

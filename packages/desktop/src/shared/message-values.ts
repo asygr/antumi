@@ -8295,7 +8295,6 @@ export interface MessageValues {
   "ProposalCard.handoffStarts": { name: unknown }
   "ProposalCard.handoffKept": { name: unknown }
   "ProposalCard.handoffNote": NoValues
-  "ProposalCard.images": NoValues
   "ProposalCard.purpose": NoValues
   "ProposalCard.engine": NoValues
   "ProposalCard.files": NoValues

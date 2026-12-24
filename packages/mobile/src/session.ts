@@ -1946,7 +1946,7 @@ export async function releaseQueued(id: string, ref: string, now = false): Promi
   await call('conversations.sendQueued', { id, ref, ...(now ? { now: true } : {}) })
 }
 
-export async function respond(id: string, requestId: string, decision: ChatDecision, extra: { choice?: string; mode?: ChatPermissionMode; answers?: Record<string, string[]> } = {}): Promise<boolean> {
+export async function respond(id: string, requestId: string, decision: ChatDecision, extra: { choice?: string; mode?: ChatPermissionMode; answers?: Record<string, string[]>; shownInFull?: boolean } = {}): Promise<boolean> {
   const done = await call('conversations.respond', { id, requestId, decision, ...extra })
   // Answered elsewhere meanwhile: the chat as it stands now.
   if (done === null && watched.has(id)) void loadChat(id).catch(() => {})

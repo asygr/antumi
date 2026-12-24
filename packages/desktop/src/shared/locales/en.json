@@ -9026,7 +9026,6 @@
     "handoffStarts": "Its result goes to {name} as a task that starts by itself",
     "handoffKept": "Its result goes to {name} as a task you start",
     "handoffNote": "Handoff note",
-    "images": "Images",
     "purpose": "For",
     "engine": "Runs on",
     "files": "Files",

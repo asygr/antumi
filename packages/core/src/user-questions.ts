@@ -34,6 +34,7 @@ function readRow(raw: unknown): Row[] {
   return known.success ? [{ ...kept, kind: 'proposal', card: Card.parse(JSON.parse(asked)), proposal: known.data, outcome: outcome === null ? null : ProposalOutcome.parse(JSON.parse(outcome)) }] : []
 }
 
+type Said = { answers?: Record<string, string[]> | null; outcome?: ProposalOutcome | null }
 const requestIdOf = (row: Row) => row.kind === 'proposal' ? proposalRequestId(row.id) : userQuestionRequestId(row.id)
 const itemOf = (row: Row) => row.kind === 'proposal' ? proposalItem(row) : userQuestionItem(row)
 const titleOf = (row: Row) => (row.kind === 'proposal' ? row.card.question : row.asked.questions[0])?.question ?? ''
@@ -52,7 +53,6 @@ export type UserQuestionDeps = {
   proposals?: Pick<Proposals, 'kinds' | 'check' | 'card' | 'make'>
 }
 
-const createdFrom = (made: Made) => made.kind === 'agent' ? { kind: 'created' as const, id: made.profile.id, name: made.profile.name } : { kind: 'created' as const, id: made.routine.id, name: made.routine.title }
 const messageOf = (row: Row) => row.kind === 'question' ? userAnswerMessage(row.asked, row.answers ?? {}) : row.outcome ? proposalReply(row.proposal, row.outcome) : ''
 
 const RETRY_DELAYS = [2_000, 10_000, 30_000] as const
@@ -69,6 +69,8 @@ export class UserQuestions {
   private readonly asking = new Map<string, Row[]>()
   // Answers still to reach their agent, by question.
   private readonly undelivered = new Map<string, Row>()
+  // Those settled before core stopped, which may have been before their cards said so.
+  private readonly unshown = new Set<string>()
   private readonly retries = new Map<string, { failures: number; at: number }>()
   private chain: Promise<void> = Promise.resolve()
   private scheduled = false
@@ -80,7 +82,10 @@ export class UserQuestions {
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON')
     for (const row of this.rows("WHERE state = 'open' OR (state = 'answered' AND told = 0) ORDER BY rowid")) {
       if (row.state === 'open') this.keepOpen(row)
-      else this.undelivered.set(row.id, row)
+      else {
+        this.undelivered.set(row.id, row)
+        this.unshown.add(row.id)
+      }
     }
   }
 
@@ -221,18 +226,29 @@ export class UserQuestions {
     if (choice === null) throw new Rejection('invalid-params', '还没有回答')
     if (choice === 'decline') return this.settle(row, 'dismissed')
     this.checkAnswerable(row.conversationId)
-    this.settle(row, 'answered', { outcome: choice === 'create' ? this.made(row) : { kind: 'said', text: choice.said } })
+    if (choice !== 'create') this.settle(row, 'answered', { outcome: { kind: 'said', text: choice.said } })
+    else {
+      if (!answer.shownInFull) throw new Rejection('proposal-not-shown', '这里看不到全部内容，没有创建。请在电脑上的 Antumi 里看过全部内容后再点创建')
+      try {
+        this.make(row, row.proposal)
+      } catch (error) {
+        if (!(error instanceof Rejection)) throw error
+        this.settle(row, 'answered', { outcome: { kind: 'failed', code: error.reason, reason: error.message } })
+      }
+    }
     this.tick()
   }
 
-  private made({ proposal }: ProposalRow): ProposalOutcome {
+  // Makes it and settles the proposal in one transaction, so core stopping at any point leaves
+  // neither to be made again nor made with its proposal still open.
+  private make(row: ProposalRow, what: Proposal | EditedProposal, edited = false): Made {
     if (!this.deps.proposals) throw new Rejection('propose-unavailable', '现在不能创建')
-    try {
-      return createdFrom(this.deps.proposals.make(proposal))
-    } catch (error) {
-      if (!(error instanceof Rejection)) throw error
-      return { kind: 'failed', code: error.reason, reason: error.message }
-    }
+    const outcomeOf = (id: string): ProposalOutcome => ({ kind: 'created', id, name: what.kind === 'agent' ? what.fields.name.trim() : what.fields.title.trim(), ...(edited ? { edited } : {}) })
+    const made = this.deps.proposals.make(what, (db, id) => {
+      if (!this.record(db, row.id, 'answered', { outcome: outcomeOf(id) })) throw new Rejection('chat-request-gone', '这个提议已经处理过了')
+    })
+    this.settled(row, 'answered', { outcome: outcomeOf(made.kind === 'agent' ? made.profile.id : made.routine.id) })
+    return made
   }
 
   // The user made it as they edited it. Refused, it stays open, for them to put right.
@@ -241,8 +257,7 @@ export class UserQuestions {
     if (row.state !== 'open' || row.kind !== 'proposal') throw new Rejection('chat-request-gone', '这个提议已经处理过了')
     if (row.proposal.kind !== edited.kind || !this.deps.proposals) throw new Rejection('invalid-params', '和提议的不是一种东西')
     this.checkAnswerable(conversationId)
-    const made = this.deps.proposals.make(edited)
-    this.settle(row, 'answered', { outcome: { ...createdFrom(made), edited: true } })
+    const made = this.make(row, edited, true)
     this.tick()
     return made
   }
@@ -304,11 +319,18 @@ export class UserQuestions {
     this.db.close()
   }
 
-  private settle(row: Row, state: UserQuestionState, said: { answers?: Record<string, string[]>; outcome?: ProposalOutcome } = {}, announce = true): void {
-    const { answers = null, outcome = null } = said
-    const changed = this.db.prepare("UPDATE user_questions SET state = ?, answers = ?, outcome = ?, settled_at = ? WHERE id = ? AND state = 'open'")
-      .run(state, answers && JSON.stringify(answers), outcome && JSON.stringify(outcome), this.now(), row.id).changes
-    if (changed === 0) return
+  // False where it was settled before.
+  private record(db: DatabaseSync, id: string, state: UserQuestionState, { answers, outcome }: Said): boolean {
+    return db.prepare("UPDATE user_questions SET state = ?, answers = ?, outcome = ?, settled_at = ? WHERE id = ? AND state = 'open'")
+      .run(state, answers ? JSON.stringify(answers) : null, outcome ? JSON.stringify(outcome) : null, this.now(), id).changes !== 0
+  }
+
+  private settle(row: Row, state: UserQuestionState, said: Said = {}, announce = true): void {
+    if (this.record(this.db, row.id, state, said)) this.settled(row, state, said, announce)
+  }
+
+  // Follows what the database now says, here and in the chat.
+  private settled(row: Row, state: UserQuestionState, { answers = null, outcome = null }: Said, announce = true): void {
     const settled: Row = row.kind === 'question' ? { ...row, state, answers } : { ...row, state, outcome }
     const open = this.openIn(row.conversationId).filter((each) => each.id !== row.id)
     if (open.length) this.asking.set(row.conversationId, open)
@@ -360,6 +382,7 @@ export class UserQuestions {
         if (!(error instanceof Rejection && error.reason === 'conversation-not-found')) throw error
         return this.drop(row)
       }
+      if (this.unshown.delete(row.id)) this.show(row, false)
       if (conversation.archivedAt != null || midTurn(conversation, (each) => chats.turnOver(each))) return
       const retry = this.retries.get(row.id)
       // One given up on goes once something else has its agent running.

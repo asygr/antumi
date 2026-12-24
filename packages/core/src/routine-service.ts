@@ -51,6 +51,7 @@ import { Rejection } from './rejection'
 import type { PrecheckOutcome } from './routine-precheck'
 import type { ScheduleService } from './schedule-service'
 import type { TaskCreationLink } from './task-store'
+import type { MadeLink } from './agent-profile-store'
 
 const SELECT = `SELECT id, title, enabled, schedule, target, handoff, next_run_at AS nextRunAt, last_fired_at AS lastFiredAt,
   conversation_mode AS conversationMode, conversation_id AS conversationId, paused_reason AS pausedReason, patrol, precheck, created_at AS createdAt, updated_at AS updatedAt FROM routines`
@@ -190,7 +191,7 @@ export class RoutineService {
     return row ? this.describe(row) : null
   }
 
-  create(fields: RoutineFields): Routine {
+  create(fields: RoutineFields, link?: MadeLink): Routine {
     const { title, schedule, target } = this.check(fields)
     const handoff = this.checkHandoff(fields.handoff) ?? null
     const precheck = this.checkPrecheck(fields.precheck, target)
@@ -198,10 +199,15 @@ export class RoutineService {
     const conversationMode = fields.conversationMode ?? 'new'
     const id = randomUUID()
     const at = this.now()
-    this.db.prepare(`INSERT INTO routines (id, title, enabled, schedule, target, handoff, conversation_mode, conversation_id, next_run_at, last_fired_at, patrol, precheck, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`)
-      .run(id, title, Number(enabled), JSON.stringify(schedule), JSON.stringify(target), handoff === null ? null : JSON.stringify(handoff), conversationMode,
-        conversationMode === 'reuse' ? randomUUID() : null, enabled ? nextOccurrence(schedule, at) : null, Number(patrols(fields.patrol, target)), precheck && JSON.stringify(precheck), at, at)
+    const insert = () => {
+      this.db.prepare(`INSERT INTO routines (id, title, enabled, schedule, target, handoff, conversation_mode, conversation_id, next_run_at, last_fired_at, patrol, precheck, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`)
+        .run(id, title, Number(enabled), JSON.stringify(schedule), JSON.stringify(target), handoff === null ? null : JSON.stringify(handoff), conversationMode,
+          conversationMode === 'reuse' ? randomUUID() : null, enabled ? nextOccurrence(schedule, at) : null, Number(patrols(fields.patrol, target)), precheck && JSON.stringify(precheck), at, at)
+      link?.(this.db, id)
+    }
+    this.db.exec('BEGIN')
+    try { insert(); this.db.exec('COMMIT') } catch (error) { this.db.exec('ROLLBACK'); throw error }
     this.announce()
     return this.found(id)
   }

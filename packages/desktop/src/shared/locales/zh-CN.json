@@ -9026,7 +9026,6 @@
     "handoffStarts": "结果作为任务交给{name}，自动开始",
     "handoffKept": "结果作为任务交给{name}，等你启动",
     "handoffNote": "移交附言",
-    "images": "附图",
     "purpose": "用途",
     "engine": "外部智能体",
     "files": "改文件",

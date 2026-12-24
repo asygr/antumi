@@ -343,7 +343,7 @@ export const CORE_FEATURES = ['project-worktree-roots', 'external-worktrees', 'p
 // routine-home-notes: a routine that runs a saved agent in conversations of their own may note how each run came out in the agent's home conversation (RoutineTarget.noteHome; routine-run-note.ts): a notice with routineRun, which the agent is told of ahead of its next message there.
 // quiet-runs: a routine's run, or a turn an agent's wake-up began, that ends on NO_REPLY alone is told to nobody (quiet-reply.ts): ScheduledRun.quiet, Conversation.lastTurn.quiet, and quiet on the reply.
 // ask-user: an agent leaves the user questions that hold nothing up (conversations.askUser, the ask_user tool; user-question.ts). Conversation.userQuestion says one is open, its card is a question item with async, and conversations.respond answers it with or without a running agent: allow with answers sends them as a message (u:question-reply:<id>), deny puts it aside.
-// proposals: an agent proposes a saved agent or a routine for the user to make (conversations.propose, the antumi_propose tool; proposal.ts). It is left as a question is, its card a question item with proposal: allow with 创建 alone has core make it as kept, deny turns it down, and conversations.acceptProposal makes it as the user edited it.
+// proposals: an agent proposes a saved agent or a routine for the user to make (conversations.propose, the antumi_propose tool; proposal.ts). It is left as a question is, its card a question item with proposal: allow with 创建 alone, from a client that says shownInFull, has core make it as kept, deny turns it down, and conversations.acceptProposal makes it as the user edited it.
 // agent-wake: an agent books its own conversation a wake-up (conversations.wakeMe, the wake_me and wake_cancel tools; agent-wake.ts), kept as a scheduled run whose target has wake. It goes on in the mode the conversation is in, and what it asks waits for the user.
 // agent-call-questions: a delegated member asks its caller (conversations.askCaller, the antumi_ask_caller tool), the call waits with the question in AgentCall.questions, the caller is handed it after its turn as a message of its own (u:agent-question:<callId>#<n>), and the caller (antumi_agent_reply) or the user (agentCalls.reply) answers, which has the member go on.
 // agent-call-redirect: agentCalls.redirect interrupts a member at work and has it go on in its own conversation with the user's note, never ending the call (AgentCall.redirects, resumedFrom.redirected).
@@ -1290,7 +1290,10 @@ export const rpcMethods = {
       // For a plan carried out: the permission mode to carry it out in, one the stage offers.
       mode: ChatPermissionMode.optional(),
       message: z.string().trim().max(2000).optional(),
-      answers: z.record(z.string().max(500), z.array(z.string().max(2000)).max(20)).optional()
+      answers: z.record(z.string().max(500), z.array(z.string().max(2000)).max(20)).optional(),
+      // The client showed the user all a proposal would make (feature proposals), without which core
+      // takes no yes to one. An older client never says so.
+      shownInFull: z.boolean().optional()
     }),
     result: Ok
   },

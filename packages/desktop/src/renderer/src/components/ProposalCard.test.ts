@@ -96,7 +96,7 @@ describe('a proposal in the dock', () => {
     press('创建')
     press('不用')
     expect(sent.map(({ method, params }) => [method, params])).toEqual([
-      ['conversations.respond', { id: conversation.id, requestId: itemOf(agent).requestId, decision: 'allow', answers: { q1: ['创建'] } }],
+      ['conversations.respond', { id: conversation.id, requestId: itemOf(agent).requestId, decision: 'allow', answers: { q1: ['创建'] }, shownInFull: true }],
       ['conversations.respond', { id: conversation.id, requestId: itemOf(agent).requestId, decision: 'deny' }]
     ])
   })

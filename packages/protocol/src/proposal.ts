@@ -60,12 +60,12 @@ const KIND_NAME: Readonly<Record<ProposalKind, string>> = { agent: '智能体', 
 export const proposalTitle = (proposal: Proposal) => `${KIND_NAME[proposal.kind]}「${proposalName(proposal)}」`
 
 // The card as a client that knows only questions shows it. brief: a few words under the option that
-// makes it, for a client that shows nothing of the context.
+// makes it, for a client that shows nothing of the context; core takes no yes from such a one.
 export const PROPOSAL_CREATE = '创建'
 export const PROPOSAL_DECLINE = '不用'
 export const proposalQuestion = (proposal: Proposal, brief: string): ChatQuestion => ({
   id: 'q1', header: '', question: `要创建${proposalTitle(proposal)}吗？`, multiSelect: false, freeTextField: false,
-  options: [{ label: PROPOSAL_CREATE, description: brief }, { label: PROPOSAL_DECLINE, description: '什么都不建' }]
+  options: [{ label: PROPOSAL_CREATE, description: `${brief}（只是要点，创建前先看全部内容，在电脑上的 Antumi 里看得到）` }, { label: PROPOSAL_DECLINE, description: '什么都不建' }]
 })
 
 // Only the option alone makes it: a word added to it is something else to say.

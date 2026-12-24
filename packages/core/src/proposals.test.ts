@@ -9,6 +9,7 @@ import { AttachmentStore } from './attachment-store'
 import { ConversationService } from './conversation-service'
 import { ConversationStore } from './conversation-store'
 import { fakeChatDaemon, forgetTestChats } from './fake-chat-agent'
+import { withTestDatabase } from './test-database'
 import { ProjectRegistry } from './project-registry'
 import { Proposals } from './proposals'
 import { RoutineService } from './routine-service'
@@ -16,11 +17,12 @@ import { ScheduleService } from './schedule-service'
 import { TaskStore } from './task-store'
 import { UserQuestions } from './user-questions'
 
+const PICTURE = `${'a'.repeat(64)}.png`
 const PROMPT = `看一遍失败的检查。\n${'很长的说明。'.repeat(200)}\n最后一行`
 const daily = (title = '看检查', target: object = { kind: 'new', agent: 'claude', projectPaths: ['/repo'], text: PROMPT }): Proposal =>
   Proposal.parse({ kind: 'routine', reason: '你说以后每天早上看', fields: { title, schedule: { kind: 'daily', time: '09:00' }, target } })
 const weekly = (name = '周报'): Proposal => Proposal.parse({ kind: 'agent', reason: '每周都要写', fields: { name, agent: 'claude', instructions: '写周报', description: '写周报用' } })
-const create = { decision: 'allow' as const, answers: { q1: ['创建'] } }
+const create = { decision: 'allow' as const, answers: { q1: ['创建'] }, shownInFull: true }
 
 describe('what an agent proposes the user make', () => {
   let root: string
@@ -182,6 +184,47 @@ describe('what an agent proposes the user make', () => {
     expect(told()[0]).toMatch(/没有采纳定时任务「看检查」.*没有采纳智能体「周报」.*先做别的/)
   })
 
+  it('takes no yes from a client that did not show all of it, and a no from any', async () => {
+    const chat = await chatting()
+    service.propose(chat.id, daily())
+    const { requestId } = openCards(chat)[0]!
+    await expect(service.respond(chat.id, requestId, { decision: 'allow', answers: { q1: ['创建'] } })).rejects.toMatchObject({ reason: 'proposal-not-shown', message: expect.stringContaining('看过全部内容') })
+    expect(routines.list()).toEqual([])
+    expect(openCards(chat).map((item) => item.requestId)).toEqual([requestId])
+    await service.respond(chat.id, requestId, { decision: 'allow', answers: { q1: ['不用'] } })
+    expect(openCards(chat)).toEqual([])
+    expect(told()).toEqual([])
+  })
+
+  it.each([['agent', weekly], ['routine', daily]] as const)('never makes a second %s where core stopped right after making the first', async (_kind, proposal) => {
+    const chat = await chatting()
+    service.propose(chat.id, proposal())
+    const { requestId } = openCards(chat)[0]!
+    const { make } = Proposals.prototype
+    vi.spyOn(Proposals.prototype, 'make').mockImplementationOnce(function (this: Proposals, ...given) { make.apply(this, given); throw new Error('core stopped') })
+    await expect(service.respond(chat.id, requestId, create)).rejects.toThrow('core stopped')
+    await restart()
+    const made = () => [...routines.list(), ...profiles.list()]
+    expect(made()).toHaveLength(1)
+    await service.respond(chat.id, requestId, create)
+    await expect.poll(() => told().length).toBe(1)
+    expect(made()).toHaveLength(1)
+    expect(told()[0]).toContain(made()[0]!.id)
+    expect(proposalOf(cards(chat)[0]!)).toMatchObject({ outcome: { kind: 'created', id: made()[0]!.id } })
+  })
+
+  it.each([['agent', weekly], ['routine', daily]] as const)('makes no %s where settling the proposal with it fails', async (_kind, proposal) => {
+    const chat = await chatting()
+    service.propose(chat.id, proposal())
+    const { make } = Proposals.prototype
+    vi.spyOn(Proposals.prototype, 'make').mockImplementationOnce(function (this: Proposals, ...given) {
+      withTestDatabase(path.join(root, 'antumi.db'), (raw) => raw.exec("UPDATE user_questions SET state = 'dismissed'"))
+      return make.apply(this, given)
+    })
+    await service.respond(chat.id, openCards(chat)[0]!.requestId, create)
+    expect([routines.list(), profiles.list()]).toEqual([[], []])
+  })
+
   it('makes nothing for words in place of the choice, which go to the agent', async () => {
     const chat = await chatting()
     service.propose(chat.id, daily())
@@ -198,6 +241,7 @@ describe('what an agent proposes the user make', () => {
     const gone = { kind: 'profile', profileId: '00000000-0000-4000-8000-000000000009', into: 'new', projectPaths: [], text: '看' }
     expect(() => service.propose(chat.id, daily('看', gone))).toThrow(`Runner（${runner.id}）`)
     expect(() => service.propose(chat.id, daily('看', { kind: 'new', agent: 'claude', projectPaths: [], text: '' }))).toThrow()
+    expect(() => service.propose(chat.id, daily('看', { kind: 'new', agent: 'claude', projectPaths: [], text: '看', images: [PICTURE] }))).toThrow(expect.objectContaining({ reason: 'proposal-images' }))
     const wrong = daily()
     if (wrong.kind === 'routine') wrong.fields.schedule = { kind: 'cron', expression: '99 99 * * *' }
     expect(() => service.propose(chat.id, wrong)).toThrow(expect.objectContaining({ reason: 'routine-invalid-schedule' }))

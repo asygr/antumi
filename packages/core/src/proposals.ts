@@ -3,12 +3,13 @@ import {
   type AgentKind, type AgentProfile, type AgentProfileFields, type AntumiToolGroup, type ChatQuestion, type EditedProposal, type Proposal, type ProposalKind,
   type Routine, type RoutineFields, type RoutineHandoff, type RoutineSchedule, type RoutineTarget, type Squad, type UnattendedMode
 } from '@antumi/protocol'
+import type { MadeLink } from './agent-profile-store'
 import { Rejection } from './rejection'
 
 export type ProposalDeps = {
   // The services the user's own saves go through.
-  profiles: { list(): AgentProfile[]; saved(id: string): AgentProfile | null; checkNew(fields: AgentProfileFields): void; save(fields: AgentProfileFields): AgentProfile }
-  routines: { checkNew(fields: RoutineFields): void; create(fields: RoutineFields): Routine }
+  profiles: { list(): AgentProfile[]; saved(id: string): AgentProfile | null; checkNew(fields: AgentProfileFields): void; save(fields: AgentProfileFields, id?: undefined, groupId?: undefined, options?: { link?: MadeLink }): AgentProfile }
+  routines: { checkNew(fields: RoutineFields): void; create(fields: RoutineFields, link?: MadeLink): Routine }
   squad(id: string): Squad | null
   providerName(id: string): string | null
   // The groups of tools the user has off, and the mode unattended runs go in, as set now.
@@ -45,6 +46,8 @@ export class Proposals {
   // Why it could not be made now, thrown.
   check(proposal: Proposal): void {
     if (proposal.kind === 'agent') return this.deps.profiles.checkNew(proposal.fields)
+    // The user could not see on a card what a picture tells the agent.
+    if (proposal.fields.target.images?.length) throw new Rejection('proposal-images', '提议里不能带图片，用文字写清楚；要图片的话用户可以在「先改再建」里自己加')
     try {
       this.deps.routines.checkNew(proposal.fields)
     } catch (error) {
@@ -55,8 +58,9 @@ export class Proposals {
     }
   }
 
-  make(what: Proposal | EditedProposal): Made {
-    return what.kind === 'agent' ? { kind: 'agent', profile: this.deps.profiles.save(what.fields) } : { kind: 'routine', routine: this.deps.routines.create(what.fields) }
+  // link: written in the same transaction, which it calls off by throwing.
+  make(what: Proposal | EditedProposal, link: MadeLink): Made {
+    return what.kind === 'agent' ? { kind: 'agent', profile: this.deps.profiles.save(what.fields, undefined, undefined, { link }) } : { kind: 'routine', routine: this.deps.routines.create(what.fields, link) }
   }
 
   // The question a client that draws no proposals shows, all of what would be made in its context.
@@ -80,7 +84,7 @@ export class Proposals {
         `外部智能体：${this.runner(fields.agent, fields)}`,
         fields.capability === 'develop' ? '可以改文件、运行命令' : '只读：工作指令里要求它只看不改',
         ...(fields.description ? [`用途：${fields.description}`] : []),
-        ...(skills ? [`技能：${skills.map((each) => each.skill).join('、') || '都不用'}`] : []),
+        ...(skills ? [`技能：${skills.map((each) => `${each.repo}/${each.skill}`).join('、') || '都不用'}`] : []),
         ...(mcpServers ? [`MCP：${mcpServers.join('、') || '都不用'}`] : []),
         ...(callableProfiles.length + callableSquads.length ? [`可以找别人帮忙：${[...callableProfiles.map(this.profileName), ...callableSquads.map(this.squadName)].join('、')}`] : []),
         ...(fields.inheritCodingRules === false ? ['不沿用编码规则'] : [])
@@ -98,8 +102,7 @@ export class Proposals {
         `没人看着时：${this.unattended(target)}`,
         `项目：${target.projectPaths.join('、') || (home ? '它的常驻会话所在的项目' : '不选项目')}`,
         `会话：${home ? '发到它的常驻会话' : conversationMode === 'reuse' ? '一直用同一条会话' : '每次新会话'}${target.kind === 'profile' && target.noteHome && !home ? '，结果抄送到它的常驻会话' : ''}`,
-        ...(handoff ? [this.handoff(handoff)] : []),
-        ...(target.images?.length ? [`附图：${target.images.length} 张`] : [])
+        ...(handoff ? [this.handoff(handoff)] : [])
       ],
       head: '每次运行的指令', text: target.text
     }

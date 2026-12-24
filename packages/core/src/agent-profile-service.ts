@@ -4,6 +4,7 @@ import { adapterOf } from './agents'
 import { AGENT_CALL_NOT_STARTED, MAX_OPEN_HANDED_OUT, CallerQuestion, answerToSend, callerAnswerMessage, checkAnswerQuestion, latestQuestion, checkAskCaller, openQuestion, type AnswerQuestionBlocker, type AskCallerBlocker, type CallerQuestionAnswerer, agentMode, agentCallModeSource, callerFenced, callerMode, checkCallerMode, handedOutMode, handedOutModeSource, type DelegationMode, homeFollows, isHome, savedPermissions, savedCoordinator, takesWork, AGENT_KINDS, ChatPermissionMode, agentCallOpen, agentBypassMode, agentDescriptor, agentSupportsReadOnly, forChannels, allowsChannels, checkChannelConnections, canDelegate, callerReadOnly, checkRedirectAgentCall, checkResumeAgentCall, checkFollowUpAgentCall, recentlyDone, latestFollowUp, goesSinceAsked, agentCallPickedMode, AGENT_CALL_TOOLS, MAX_AGENT_CALL_FOLLOW_UPS, type FollowUpNow, type AgentCallFollowUpBlocker, type AgentCallRedirectBlocker, type AgentCallResumeCheck, agentReadiness, AgentCall, AgentProfile, quotaVerdict, type AgentCallWorkspace, type AgentCallWorktree, type AgentKind, type AgentProfileDeletionBlocker, type AgentProfileFields, type AgentUsage, type ChatItem, type Conversation, type DelegationQuota, type DelegationTarget, type DelegationWriter, type DirectAgentCall, type Environment, type ModelProvider, agentGroupNameTaken, type AgentGroup } from '@antumi/protocol'
 import type { ConversationService } from './conversation-service'
 import { AgentProfileStore } from './agent-profile-store'
+import type { MadeLink } from './agent-profile-store'
 import { BACKGROUND_WAIT_MS, BackgroundWaits, backgroundWork, backgroundWorkNote } from './background-work'
 import { delegationScopeNote, overlapping, resolveDelegationScope, sameScope, within } from './delegation-scope'
 import { committedHead, describeWorktreeOutcome, isGitCheckout, layOutDelegationWorktree, readWorktreeOutcome, worktreeMemberNote, worktreeStanding } from './delegation-worktree'
@@ -110,7 +111,7 @@ export class AgentProfileService {
   }
   // groupId: the group a new profile goes in; an existing one stays in its own. createWithId: an
   // import keeps the id it came with, so references to it in the same file stay whole.
-  save(fields: AgentProfileFields, id?: string, groupId?: string | null, options: { createWithId?: boolean } = {}): AgentProfile {
+  save(fields: AgentProfileFields, id?: string, groupId?: string | null, options: { createWithId?: boolean; link?: MadeLink } = {}): AgentProfile {
     const existing = id ? this.store.find(id) : null
     const permitted = this.permitted(fields, existing, id)
     // A profile being created files into its group, including one an import names an id for. An

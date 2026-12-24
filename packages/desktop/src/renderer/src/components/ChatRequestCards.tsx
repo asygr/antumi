@@ -62,7 +62,7 @@ export function useResponder(conversationId: string, requestId: string) {
   const perform = usePerform()
   const [busy, setBusy] = useState(false)
   // Whether the answer went through.
-  const respond = async (decision: ChatDecision, extra: { choice?: string; mode?: ChatPermissionMode; message?: string; answers?: Record<string, string[]> } = {}): Promise<boolean> => {
+  const respond = async (decision: ChatDecision, extra: { choice?: string; mode?: ChatPermissionMode; message?: string; answers?: Record<string, string[]>; shownInFull?: boolean } = {}): Promise<boolean> => {
     if (busy) return false
     setBusy(true)
     const done = await perform((rpc) => rpc.call('conversations.respond', { id: conversationId, requestId, decision, ...extra }))

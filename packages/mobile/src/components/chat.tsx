@@ -32,7 +32,7 @@ import { messageBlocks } from '../message-quotes'
 import {
   EMPTY_QUESTION_DRAFT,
   allowsFreeText,
-  collectQuestionAnswers,
+  collectQuestionAnswers, shownWith,
   isQuestionAnswered,
   toggleQuestionOption,
   typedAnswer,
@@ -579,7 +579,7 @@ export function QuestionDock({ item, conversation, who }: { item: Question; conv
     const answers = collectQuestionAnswers(item.questions, draft)
     confirmTap()
     setBusy(true)
-    void respond(conversation.id, item.requestId, 'allow', { answers }).finally(() => setBusy(false))
+    void respond(conversation.id, item.requestId, 'allow', { answers, ...shownWith(item) }).finally(() => setBusy(false))
   }
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
   if (folded) return <FoldedDock icon={<StatusGlyph status="waiting" />} label={t('asksYou')} summary={item.questions[0]?.question ?? ''} />
@@ -588,6 +588,7 @@ export function QuestionDock({ item, conversation, who }: { item: Question; conv
       <DockKicker icon={<StatusGlyph status="waiting" />} label={t('asksYou')} open={open} who={who} />
       {item.async ? <Text style={[type.caption, { color: theme.textMuted }]}>{t('asyncQuestion')}</Text> : null}
       <DockBody ref={body} measure={measure}>
+      {/* Never cut short: a proposal is agreed to on what this says (shownWith). */}
       {item.context ? <Text style={[type.caption, { color: theme.textMuted }]}>{item.context}</Text> : null}
       {item.questions.map((question) => (
         <View key={question.id} style={styles.question} onLayout={(event) => { tops.current[question.id] = event.nativeEvent.layout.y }}>

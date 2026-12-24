@@ -3,6 +3,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { AgentCall, AgentGroup, AgentProfile, AgentProfileFields, sortAgentGroups } from '@antumi/protocol'
 import { Rejection } from './rejection'
 
+// What else is written in the transaction that makes something, given its id: both are kept or neither.
+export type MadeLink = (db: DatabaseSync, id: string) => void
+
 export class AgentProfileStore {
   private readonly db: DatabaseSync
   private readonly unreadable = new Set<string>()
@@ -38,13 +41,15 @@ export class AgentProfileStore {
   }
   // groupId: where a new profile goes. Fields hold no group, so saving one keeps whatever it is in.
   // createWithId: the id is the one the caller wants for a profile nothing was saved under.
-  save(fields: AgentProfileFields, id?: string, groupId: string | null = null, options: { createWithId?: boolean } = {}): AgentProfile {
+  save(fields: AgentProfileFields, id?: string, groupId: string | null = null, options: { createWithId?: boolean; link?: MadeLink } = {}): AgentProfile {
     const at = this.now()
     const base = id
       ? (options.createWithId ? this.find(id) : null) ?? (options.createWithId ? { id, archivedAt: null, createdAt: at, groupId } : this.get(id))
       : { id: randomUUID(), archivedAt: null, createdAt: at, groupId }
     const profile = AgentProfile.parse({ ...base, ...AgentProfileFields.parse(fields), updatedAt: at })
-    this.write(profile)
+    const { link } = options
+    if (link) this.transaction(() => { this.write(profile); link(this.db, profile.id) })
+    else this.write(profile)
     return profile
   }
   // Its home conversation is core's to name, apart from what the user edits.
