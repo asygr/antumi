@@ -656,6 +656,22 @@ describe('RoutineService', () => {
     expect(modeOf()).toBe('acceptEdits')
   })
 
+  it('knows the run its agent writes to-dos in, by the turn it is at, and not in one the user began', async () => {
+    daemon.reply = () => {}
+    const { routine, dueAt } = dailySoon()
+    clock = dueAt
+    await tick()
+    const id = runs(routine.id)[0]!.conversationId!
+    expect(conversations.activeTurnRef(id)).toMatch(/^schedule:/)
+    expect(routines.todoRun(id)).toEqual({ id: runs(routine.id)[0]!.id, routineId: routine.id, patrol: false })
+    const turn = vi.spyOn(conversations, 'activeTurnRef')
+    turn.mockReturnValue('0b7c1d52-0000-4000-8000-000000000000')
+    expect(routines.todoRun(id)).toBeNull()
+    turn.mockReturnValue('agent-result:1')
+    expect(routines.todoRun(id)).toMatchObject({ routineId: routine.id })
+    expect(routines.todoRun('no-such-conversation')).toBeNull()
+  })
+
   it('waits on the user again where its agent, woken by its own wake-up, asks for them', async () => {
     const { routine, dueAt } = dailySoon()
     clock = dueAt
@@ -1501,6 +1517,19 @@ describe('RoutineService', () => {
         const home = saved.get(profile.id)!.homeConversationId!
         expect(userTexts(home)).toEqual([scheduledRunMessage(UNATTENDED_NOTE + LOOK_ONLY_NOTE, '看一圈', '只看')])
         expect(conversations.get(home).workspaceReadOnly ?? false).toBe(false)
+      })
+
+      it('knows a patrol sent into the home by its turn alone', async () => {
+        const profile = agent()
+        const { routine, dueAt } = homeFor(profile)
+        routines.update(routine.id, { patrol: true })
+        daemon.reply = () => {}
+        clock = dueAt
+        await tick()
+        const home = saved.get(profile.id)!.homeConversationId!
+        expect(routines.todoRun(home)).toEqual({ id: runs(routine.id)[0]!.id, routineId: routine.id, patrol: true })
+        vi.spyOn(conversations, 'activeTurnRef').mockReturnValue(null)
+        expect(routines.todoRun(home)).toBeNull()
       })
 
       it('opens the home where the agent has none, sends every run there, and settles each when its turn ends', async () => {

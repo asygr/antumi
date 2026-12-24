@@ -688,6 +688,17 @@ export class RoutineService {
     return conversation?.routineId ? this.runIn(conversation)?.id ?? null : null
   }
 
+  // The run an agent writes to-dos in, by the turn it is at: its own, or one that follows from it.
+  // Null in a turn the user's message began, though it is in the run's conversation: core's own
+  // messages carry a prefixed ref (schedule:, agent-result:, …), the user's a bare one.
+  todoRun(conversationId: string): { id: string | null; routineId: string; patrol: boolean } | null {
+    const ref = this.deps.conversations.activeTurnRef(conversationId)
+    if (ref !== null && !ref.includes(':')) return null
+    const runId = this.runAsking(conversationId, ref)
+    const routineId = (runId ? this.deps.schedules.find(runId)?.routineId : null) ?? this.conversation(conversationId)?.routineId
+    return routineId ? { id: runId, routineId, patrol: this.rows('WHERE id = ?', routineId)[0]?.patrol === true } : null
+  }
+
   // One closed without an answer leaves the run's result to hand on as it is.
   questionChanged(): void {
     this.retryHandoffs()

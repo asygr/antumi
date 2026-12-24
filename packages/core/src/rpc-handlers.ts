@@ -640,6 +640,8 @@ export function createRpcHandlers(
     conversations.get(id)
     return todos
   }
+  // The routine whose runs' to-dos an agent in this conversation may read and tick.
+  const todoRoutine = (id: string) => conversations.get(id).routineId ?? routines.todoRun(id)?.routineId ?? null
   const createFromSourceDraft = async (id: string, draftId: string, task: RpcParsedParams<'tasks.create'>) => {
     const automatic = sources.automatic
     const run = automatic?.pending(id)
@@ -1259,11 +1261,17 @@ export function createRpcHandlers(
     },
     'todos.routineOpen': ({ id }) => {
       const store = todosOf(id)
-      const { routineId } = conversations.get(id)
-      if (!routineId) return []
-      return store.openInRoutine(id, routineId, (other) => { try { return conversations.get(other).routineId ?? null } catch { return null } })
+      const routineId = todoRoutine(id)
+      return routineId ? store.openInRoutine(id, routineId) : []
     },
     'todos.add': ({ id, ...group }) => todosOf(id).add(id, group),
+    'todos.agentAdd': ({ id, ...group }) => {
+      const store = todosOf(id)
+      const run = routines.todoRun(id)
+      return run ? store.addInRun(id, group, run) : { groups: store.add(id, group), refused: [] }
+    },
+    'todos.agentCheck': ({ id, groupId, itemId, done }) => todosOf(id).checkByAgent(id, groupId, itemId, done, todoRoutine(id), routines.todoRun(id) !== null),
+    'todos.handOver': ({ id, groupId, itemId }) => todosOf(id).handOver(id, groupId, itemId),
     'todos.check': ({ id, groupId, itemId, done }) => todosOf(id).check(id, groupId, itemId, done),
     'todos.checkMany': ({ items, done }) => {
       if (!todos) throw new Rejection('todos-unavailable')

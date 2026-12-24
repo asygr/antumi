@@ -730,7 +730,10 @@ export const MIGRATIONS = [
   // The message the user sent in place of an answer, which the agent goes on with; and the runs
   // waiting to be handed on, looked at as a turn ends.
   `ALTER TABLE user_questions ADD COLUMN reply_ref TEXT;
-   CREATE INDEX scheduled_runs_handoff ON scheduled_runs (handed_off) WHERE handed_off = 1;`
+   CREATE INDEX scheduled_runs_handoff ON scheduled_runs (handed_off) WHERE handed_off = 1;`,
+  // The to-dos of a routine's runs the user deleted, by what they were about (todoMatterKey), for its
+  // runs not to write down again; kept for TODO_REMOVED_MS.
+  `CREATE TABLE todo_dismissals (routine_id TEXT NOT NULL, matter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (routine_id, matter));`
 ]
 
 
