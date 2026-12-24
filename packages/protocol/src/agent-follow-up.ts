@@ -47,3 +47,13 @@ export function checkFollowUpAgentCall(call: FollowedUp, now: FollowUpNow): Agen
   if (now.quotaExhausted) return 'quota'
   return now.full ? 'full' : null
 }
+
+// How long after it was done a call is worth naming to its caller as one to ask for more.
+export const FOLLOW_UP_RECENT_MS = 48 * 60 * 60_000
+
+// Whether the note of what a caller handed out may name the call as one to ask for more: lately
+// done, with goes left. Core also asks for its own conversation to be there still.
+export function recentlyDone(call: Pick<AgentCall, 'state' | 'endedAt' | 'updatedAt' | 'worktree' | 'followUps'>, now: number): boolean {
+  return call.state === 'completed' && !call.worktree?.removed && (call.followUps?.length ?? 0) < MAX_AGENT_CALL_FOLLOW_UPS
+    && now - (call.endedAt ?? call.updatedAt) <= FOLLOW_UP_RECENT_MS
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkFollowUpAgentCall, type AgentCallFollowUpBlocker, type FollowUpNow } from './agent-follow-up'
-import { checkResumeAgentCall, goesSinceAsked, latestFollowUp, MAX_AGENT_CALL_FOLLOW_UPS, type AgentCallFollowUp } from './agent-profile'
+import { checkFollowUpAgentCall, FOLLOW_UP_RECENT_MS, recentlyDone, type AgentCallFollowUpBlocker, type FollowUpNow } from './agent-follow-up'
+import { checkResumeAgentCall, goesSinceAsked, latestFollowUp, MAX_AGENT_CALL_FOLLOW_UPS, type AgentCall, type AgentCallFollowUp } from './agent-profile'
 import { agentCallPickedMode } from './delegation-policy'
 
 type Call = Parameters<typeof checkFollowUpAgentCall>[0]
@@ -56,5 +56,20 @@ describe('asking a done call for more', () => {
     expect(agentCallPickedMode({ pickedMode: 'auto', modeSource: 'picked', permissionMode: 'ask' })).toBe('auto')
     expect(agentCallPickedMode({ modeSource: 'picked', permissionMode: 'acceptEdits' })).toBe('acceptEdits')
     expect(agentCallPickedMode({ modeSource: 'caller', permissionMode: 'acceptEdits' })).toBeNull()
+  })
+})
+
+describe('a call its caller is reminded of', () => {
+  const NOW = FOLLOW_UP_RECENT_MS * 10
+  const call: Pick<AgentCall, 'state' | 'endedAt' | 'updatedAt' | 'worktree' | 'followUps'> = { state: 'completed', endedAt: NOW - 1, updatedAt: NOW, worktree: null }
+  it.each<[string, Partial<typeof call>, boolean]>([
+    ['lately done', {}, true],
+    ['done long ago', { endedAt: NOW - FOLLOW_UP_RECENT_MS - 1 }, false],
+    ['failed', { state: 'failed' }, false],
+    ['at work again', { state: 'running' }, false],
+    ['asked as often as it may be', { followUps: asked(MAX_AGENT_CALL_FOLLOW_UPS) }, false],
+    ['its worktree cleaned', { worktree: { source: '/a', dir: '/b', branch: 'b', base: 'c', stage: 'ready', setupFailures: [], outcome: null, removed: true } }, false]
+  ])('%s', (_case, patch, expected) => {
+    expect(recentlyDone({ ...call, ...patch }, NOW)).toBe(expected)
   })
 })

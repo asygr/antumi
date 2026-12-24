@@ -1149,7 +1149,7 @@ service.setHandedOut({ note: (task) => handedOutTasks.note(task), withCaller: (i
 conversations.setPlanRun((conversation) => handedOutTasks.planRun(conversation))
 conversations.setHandedOutTask((conversation) => handedOutTasks.handedOutBy(conversation) !== null)
 conversations.setHandsOutTasks(true)
-const notes = new WorkNotes(paths.database, (id) => handedOutItems({ calls: profiles.calls(id), teams: teamCalls.list(id), tasks: handedOutTasks.list(id) }))
+const notes = new WorkNotes(paths.database, (id) => handedOutItems({ calls: profiles.calls(id), teams: teamCalls.list(id), tasks: handedOutTasks.list(id), recent: profiles.recentlyDone(id) }))
 workNotes = notes
 conversations.setWorkNotes(notes)
 service.setWorkspaceStarts((id) => teamCalls.starts(id))

@@ -6,10 +6,11 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { CredentialStore } from './credential-store'
 import { ModelProviderStore } from './model-providers'
-import { agentCallOpen, MAX_AGENT_CALL_FOLLOW_UPS, agentUpdateMessage, delegationWritingMessage, rpcSchemas, ModelProvider, withoutDelegationWritingNote, withoutMessageNotes, type AgentKind, type AgentProfile, type AgentUsage } from '@antumi/protocol'
+import { agentCallOpen, handedOutItems, MAX_AGENT_CALL_FOLLOW_UPS, agentUpdateMessage, delegationWritingMessage, rpcSchemas, ModelProvider, withoutDelegationWritingNote, withoutMessageNotes, type AgentKind, type AgentProfile, type AgentUsage } from '@antumi/protocol'
 import { AgentProfileService, readyAgents, type ReadyAgent } from './agent-profile-service'
 import { BACKGROUND_WAIT_MS } from './background-work'
 import { AgentProfileStore } from './agent-profile-store'
+import { WorkNotes } from './work-notes'
 import { memoriesIn, memoryFixture, REMEMBERED } from './memory-fixtures'
 import { AgentMemoryStore } from './agent-memory-store'
 import { TaskStore } from './task-store'
@@ -2000,6 +2001,21 @@ describe('reusable agent roles and delegated work', () => {
       await new Promise((resolve) => setTimeout(resolve, 30))
       expect(results()).toHaveLength(2)
       expect(store.call(call.id)).toMatchObject({ state: 'completed', result: 'Tests are fine' })
+    })
+
+    it('is named to its caller once while lately done, and not once its conversation is put away', async () => {
+      const notes = new WorkNotes(path.join(root, 'antumi.db'), (id) => handedOutItems({ calls: profiles.calls(id), recent: profiles.recentlyDone(id) }))
+      onTestFinished(() => notes.close())
+      chats.setWorkNotes(notes)
+      const call = await finished(reviewer.id, 'Review it')
+      const naming = () => daemon.writes.filter((write) => JSON.stringify(write).includes(`Reviewer：Review it（callId ${call.id}）`)).length
+      expect(profiles.recentlyDone(parentId).map((each) => each.id)).toEqual([call.id])
+      expect(naming()).toBe(1)
+      await chats.send(parentId, '还有别的吗')
+      complete(session(parentId), 'no')
+      expect(naming()).toBe(1)
+      conversations.setArchived(call.conversationId, true)
+      expect(profiles.recentlyDone(parentId)).toEqual([])
     })
 
     describe('in a worktree of its own', () => {

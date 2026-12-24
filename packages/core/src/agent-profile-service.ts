@@ -1,7 +1,7 @@
 import type { DelegationResultSource } from './delegation-delivery-service'
 import { randomUUID } from 'node:crypto'
 import { adapterOf } from './agents'
-import { AGENT_CALL_NOT_STARTED, MAX_OPEN_HANDED_OUT, CallerQuestion, answerToSend, callerAnswerMessage, checkAnswerQuestion, latestQuestion, checkAskCaller, openQuestion, type AnswerQuestionBlocker, type AskCallerBlocker, type CallerQuestionAnswerer, agentMode, agentCallModeSource, callerFenced, callerMode, checkCallerMode, handedOutMode, handedOutModeSource, type DelegationMode, homeFollows, isHome, savedPermissions, savedCoordinator, takesWork, AGENT_KINDS, ChatPermissionMode, agentCallOpen, agentBypassMode, agentDescriptor, agentSupportsReadOnly, forChannels, allowsChannels, checkChannelConnections, canDelegate, callerReadOnly, checkRedirectAgentCall, checkResumeAgentCall, checkFollowUpAgentCall, latestFollowUp, goesSinceAsked, agentCallPickedMode, AGENT_CALL_TOOLS, MAX_AGENT_CALL_FOLLOW_UPS, type FollowUpNow, type AgentCallFollowUpBlocker, type AgentCallRedirectBlocker, type AgentCallResumeCheck, agentReadiness, AgentCall, AgentProfile, quotaVerdict, type AgentCallWorkspace, type AgentCallWorktree, type AgentKind, type AgentProfileDeletionBlocker, type AgentProfileFields, type AgentUsage, type ChatItem, type Conversation, type DelegationQuota, type DelegationTarget, type DelegationWriter, type DirectAgentCall, type Environment, type ModelProvider, agentGroupNameTaken, type AgentGroup } from '@antumi/protocol'
+import { AGENT_CALL_NOT_STARTED, MAX_OPEN_HANDED_OUT, CallerQuestion, answerToSend, callerAnswerMessage, checkAnswerQuestion, latestQuestion, checkAskCaller, openQuestion, type AnswerQuestionBlocker, type AskCallerBlocker, type CallerQuestionAnswerer, agentMode, agentCallModeSource, callerFenced, callerMode, checkCallerMode, handedOutMode, handedOutModeSource, type DelegationMode, homeFollows, isHome, savedPermissions, savedCoordinator, takesWork, AGENT_KINDS, ChatPermissionMode, agentCallOpen, agentBypassMode, agentDescriptor, agentSupportsReadOnly, forChannels, allowsChannels, checkChannelConnections, canDelegate, callerReadOnly, checkRedirectAgentCall, checkResumeAgentCall, checkFollowUpAgentCall, recentlyDone, latestFollowUp, goesSinceAsked, agentCallPickedMode, AGENT_CALL_TOOLS, MAX_AGENT_CALL_FOLLOW_UPS, type FollowUpNow, type AgentCallFollowUpBlocker, type AgentCallRedirectBlocker, type AgentCallResumeCheck, agentReadiness, AgentCall, AgentProfile, quotaVerdict, type AgentCallWorkspace, type AgentCallWorktree, type AgentKind, type AgentProfileDeletionBlocker, type AgentProfileFields, type AgentUsage, type ChatItem, type Conversation, type DelegationQuota, type DelegationTarget, type DelegationWriter, type DirectAgentCall, type Environment, type ModelProvider, agentGroupNameTaken, type AgentGroup } from '@antumi/protocol'
 import type { ConversationService } from './conversation-service'
 import { AgentProfileStore } from './agent-profile-store'
 import { BACKGROUND_WAIT_MS, BackgroundWaits, backgroundWork, backgroundWorkNote } from './background-work'
@@ -807,6 +807,16 @@ export class AgentProfileService {
     const worked = call.readOnly ? roots : [...roots.filter((dir) => !(member.referencePaths ?? []).includes(dir)), ...(call.scope ?? [])]
     const allowed = call.readOnly ? conversationRoots(parent) : this.callerWritable(parent)
     return worked.every((dir) => allowed.some((root) => within(root, dir))) ? 'ready' : 'moved'
+  }
+  // The conversation's calls lately done, there to be asked for more, for its note of what it
+  // handed out.
+  recentlyDone(id: string): AgentCall[] {
+    const now = Date.now()
+    return this.store.calls(id).filter((call) => {
+      if (!recentlyDone(call, now)) return false
+      const member = this.lookup(call.conversationId)
+      return member !== null && member.archivedAt == null
+    })
   }
 
   // The user interrupts a member at work to set it right: its agent is stopped and the call goes
