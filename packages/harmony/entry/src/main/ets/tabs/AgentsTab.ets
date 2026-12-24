@@ -106,7 +106,7 @@ export struct AgentsTab {
       this.activities = new Map<string, AgentActivity | null>();
       this.activitiesAt = this.version;
     }
-    if (!this.activities.has(profile.id)) this.activities.set(profile.id, agentActivity(profile.id, this.live().conversations.values()));
+    if (!this.activities.has(profile.id)) this.activities.set(profile.id, agentActivity(profile, this.live().conversations, this.live().tasks, this.live().routines ?? [], this.now));
     return this.activities.get(profile.id) ?? null;
   }
 
@@ -123,7 +123,7 @@ export struct AgentsTab {
 
   private rowKey(profile: AgentProfile, index: number): string {
     const activity = this.activityOf(profile);
-    return `${index === 0}:${profile.id}:${profile.updatedAt}:${activity !== null ? `${activity.status}:${activity.count}:${activity.at}:${agentLine(profile, activity, '')}` : ''}:${this.now}:${this.shown}`;
+    return `${index === 0}:${profile.id}:${profile.updatedAt}:${activity !== null ? `${activity.status}:${activity.at}:${activity.text}` : ''}:${this.now}:${this.shown}`;
   }
 
   @Builder
@@ -145,8 +145,8 @@ export struct AgentsTab {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
-            if (this.activityOf(profile) !== null) {
-              Text(ago(this.activityOf(profile)!.at, this.now))
+            if (this.activityOf(profile) !== null && this.activityOf(profile)!.at !== null) {
+              Text(ago(this.activityOf(profile)!.at!, this.now))
                 .fontSize(Type.meta.size)
                 .fontColor(this.colors.text3)
             }
@@ -155,7 +155,7 @@ export struct AgentsTab {
           Text(agentLine(profile, this.activityOf(profile), agentName(profile.agent)))
             .fontSize(Type.rowSub.size)
             .lineHeight(Type.rowSub.line)
-            .fontWeight(this.activityOf(profile) !== null && this.activityOf(profile)!.status !== 'idle' ? FontWeight.Medium : FontWeight.Normal)
+            .fontWeight(this.ringOf(this.activityOf(profile)).length > 0 ? FontWeight.Medium : FontWeight.Normal)
             .fontColor(this.lineColor(this.activityOf(profile)))
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })

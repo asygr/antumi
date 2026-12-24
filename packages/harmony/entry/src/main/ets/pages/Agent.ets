@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { Session } from '../session/session';
-import { AgentProfile, activityText, agentActivity, agentModeName, homeOf } from '../model/agents';
+import { AgentProfile, agentActivity, agentModeName, homeOf, homeText } from '../model/agents';
 import { AgentWork, WorkEntry, WorkSections, entryTarget, handedOutKey, workEmpty, workSections } from '../model/agent-work';
 import { RoutineSummary, routinesOf } from '../model/routines';
 import { Conversation, agentName, ago } from '../model/conversation';
@@ -138,8 +138,8 @@ struct AgentPage {
   }
 
   private ringOf(profile: AgentProfile): string {
-    const activity = agentActivity(profile.id, this.live().conversations.values());
-    return activity !== null && activity.status !== 'idle' ? activity.status : '';
+    const activity = agentActivity(profile, this.live().conversations, this.live().tasks, this.live().routines ?? [], this.now);
+    return activity !== null && (activity.status === 'waiting' || activity.status === 'running') ? activity.status : '';
   }
 
   private home(): Conversation | null {
@@ -389,7 +389,7 @@ struct AgentPage {
   OnHands() {
     if (this.homeActive()) {
       this.WorkRow(conversationStatus(this.home()!), false, say('agent_home'),
-        activityText({ status: conversationStatus(this.home()!), lead: this.home()!, count: 1, at: this.home()!.updatedAt }),
+        homeText(this.home()!),
         conversationStatus(this.home()!), this.home()!.updatedAt, true, true, () => this.openChat(this.home()!.id))
     }
     if (this.sections() !== null) {

@@ -2,13 +2,14 @@ import { common } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { ChatView, Delivery, Session } from '../session/session';
 import { withoutMessageNotes } from '../model/message-notes';
-import { ChatDiff, ChatImage, ChatItem, StageState, Todo, ToolCall, approvalTool, chatItemKey, latestState, openRequest } from '../model/chat';
+import { runErrorText } from '../model/routines';
+import { ChatDiff, ChatImage, ChatItem, RunNote, StageState, Todo, ToolCall, approvalTool, chatItemKey, latestState, openRequest } from '../model/chat';
 import { ChatRow, chatRows } from '../model/chat-rows';
 import { RowSource } from '../common/RowSource';
 import { PreviewFile, PreviewRoute, previewPages } from '../model/preview';
 import { uniqueKeys } from '../model/row-changes';
 import { CONTEXT_COMPACTED, ContextUse, contextUse, diffCounts, exitCode, readableNotice, resolutionText, runSummary, toolLabel, toolStatus, turnText,
-  usageLimitText } from '../model/chat-text';
+  questionLine, runLabel, runNoteText, usageLimitText } from '../model/chat-text';
 import { BackgroundWork, LIMIT_SOON_MS, backgroundCount, backgroundLabel, backgroundWork, canStop, limitAt, limitText, ranFor } from '../model/background';
 import { TodoCheck, TodoGroup, checklistDone, checklistOpen, handOverDraft } from '../model/todos';
 import { Conversation, agentName, conversationWorking, relativePath, where } from '../model/conversation';
@@ -465,6 +466,11 @@ struct ChatPage {
   @Builder
   UserBubble(item: ChatItem) {
     Column({ space: Space.xs }) {
+      if (runLabel(item.text).length > 0) {
+        Text(runLabel(item.text))
+          .fontSize(Type.meta.size)
+          .fontColor(this.colors.text3)
+      }
       UserMessage({ text: withoutMessageNotes(textWithoutUploadedFiles(item.text, item.references)), images: item.images, files: uploadedFiles(item.references), session: this.live() })
       if (this.delivery(item) !== null) {
         Row({ space: Space.sm }) {
@@ -695,6 +701,67 @@ struct ChatPage {
     .width('100%')
   }
 
+  // How a routine's run came out, in the home conversation of the agent it ran as: which one, how its
+  // result begins, and the way to the run.
+  @Builder
+  RunNotice(note: RunNote) {
+    Column({ space: Space.xs }) {
+      Row({ space: 6 }) {
+        SymbolGlyph($r('sys.symbol.clock'))
+          .fontSize(15)
+          .fontColor([this.colors.textMuted])
+        Text(note.title)
+          .fontSize(Type.rowSub.size + 1)
+          .fontWeight(600)
+          .fontColor(this.colors.text)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        Text(runNoteText(note, Date.now()))
+          .fontSize(Type.meta.size)
+          .fontColor(note.outcome === 'completed' ? this.colors.text3 : this.colors.waiting)
+      }
+      .width('100%')
+      if (note.outcome !== 'completed' && note.error !== null) {
+        Text(runErrorText(note.error) ?? '')
+          .fontSize(Type.meta.size)
+          .fontColor(this.colors.waiting)
+          .copyOption(CopyOptions.LocalDevice)
+      }
+      if (note.result.length > 0) {
+        Text(note.result)
+          .fontSize(Type.rowSub.size + 1)
+          .lineHeight(Type.rowTitle.line)
+          .fontColor(this.colors.textMuted)
+          .maxLines(6)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .copyOption(CopyOptions.LocalDevice)
+      }
+      if (note.conversationId !== null) {
+        Text($r('app.string.open_run'))
+          .fontSize(Type.rowSub.size + 1)
+          .fontWeight(600)
+          .fontColor(this.colors.accent)
+          .padding({ top: Space.xs, bottom: Space.xs })
+          .onClick(() => {
+            if (this.live().status !== 'online') return;
+            tap();
+            this.openRun(note.conversationId!);
+          })
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+    .padding(14)
+    .borderRadius(Radius.group)
+    .border({ width: 0.5, color: this.colors.border })
+  }
+
+  private async openRun(conversationId: string): Promise<void> {
+    const id = await this.live().conversationToOpen(conversationId, false);
+    if (id !== null) this.openChat(id);
+  }
+
   @Builder
   Item(item: ChatItem) {
     if (item.kind === 'user' && agentQuestionCallIds(item).length > 0) {
@@ -703,6 +770,11 @@ struct ChatPage {
       DelegationResults({ item: item })
     } else if (item.kind === 'user') {
       this.UserBubble(item)
+    } else if (item.quiet) {
+      Text($r('app.string.nothing_to_say'))
+        .fontSize(12)
+        .fontColor(this.colors.text3)
+        .width('100%')
     } else if (item.kind === 'assistant') {
       Column({ space: Space.xs }) {
         MarkdownView({ text: this.shownText(item) })
@@ -747,14 +819,17 @@ struct ChatPage {
       .border({ width: 1, color: this.colors.border })
     } else if (item.question !== null) {
       Row({ space: Space.sm }) {
-        Text(item.question.questions.length > 0 ? item.question.questions[0].question : '')
+        Text(questionLine(item.question).text)
           .fontSize(14)
           .fontColor(this.colors.textMuted)
-          .maxLines(2)
+          .maxLines(4)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-        Text(resolutionText(item.question.resolution))
-          .fontSize(12)
-          .fontColor(this.colors.textMuted)
+        if (questionLine(item.question).ended.length > 0) {
+          Text(questionLine(item.question).ended)
+            .fontSize(12)
+            .fontColor(this.colors.textMuted)
+        }
       }
       .width('100%')
       .padding(Space.md)
@@ -765,6 +840,8 @@ struct ChatPage {
         .fontSize(12)
         .fontColor(item.turn.state === 'completed' ? this.colors.text3 : item.turn.state === 'interrupted' ? this.colors.waiting : this.colors.danger)
         .width('100%')
+    } else if (item.notice !== null && item.notice.run !== null) {
+      this.RunNotice(item.notice.run)
     } else if (item.notice !== null) {
       if (item.text === CONTEXT_COMPACTED) {
         Text(`—— ${say('context_compacted')} ——`)

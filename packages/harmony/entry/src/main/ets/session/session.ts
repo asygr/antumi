@@ -1982,7 +1982,7 @@ export class Session {
     for (const message of messages) {
       if (present.has(`u:${message.ref}`)) continue
       local.push({
-        id: `u:${message.ref}`, stageId: 'local', revision: 0, at: message.at, kind: 'user', text: message.text, streaming: false, images: message.images,
+        id: `u:${message.ref}`, stageId: 'local', revision: 0, at: message.at, kind: 'user', text: message.text, streaming: false, quiet: false, steer: false, images: message.images,
         delivery: null, tool: null, approval: null, question: null, turn: null, notice: null, usageLimit: null, todos: [], state: null,
         references: message.references
       })
