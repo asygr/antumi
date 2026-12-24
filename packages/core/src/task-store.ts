@@ -3,9 +3,11 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
 import { databaseSchemaChecks } from './database-schema'
 import { Rejection } from './rejection'
-import { SourceSnapshot, Task, TaskAttempt, TaskChannelSource, TaskImage, TaskLaunchOptions, TaskPlan, TaskSource, TaskStart, type TaskStatus } from '@antumi/protocol'
+import { FIRST_PATROL_PROMPT, PATROL_PROMPT, SourceSnapshot, Task, TaskAttempt, TaskChannelSource, TaskImage, TaskLaunchOptions, TaskPlan, TaskSource, TaskStart, type TaskStatus } from '@antumi/protocol'
 
 const TASK_AUTO_RUN_MIGRATION = 'ALTER TABLE tasks ADD COLUMN auto_run INTEGER NOT NULL DEFAULT 0;'
+
+const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`
 
 // Append-only: each entry upgrades PRAGMA user_version by one.
 // Backfills whose results are required belong in migrationDataChecks.
@@ -733,7 +735,10 @@ export const MIGRATIONS = [
    CREATE INDEX scheduled_runs_handoff ON scheduled_runs (handed_off) WHERE handed_off = 1;`,
   // The to-dos of a routine's runs the user deleted, by what they were about (todoMatterKey), for its
   // runs not to write down again; kept for TODO_REMOVED_MS.
-  `CREATE TABLE todo_dismissals (routine_id TEXT NOT NULL, matter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (routine_id, matter));`
+  `CREATE TABLE todo_dismissals (routine_id TEXT NOT NULL, matter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (routine_id, matter));`,
+  // A patrol still told what the switch first told it goes by the prompt of now; one the user edited stays.
+  `UPDATE routines SET target = json_set(target, '$.text', ${quoted(PATROL_PROMPT)})
+     WHERE patrol = 1 AND json_extract(target, '$.text') = ${quoted(FIRST_PATROL_PROMPT)};`
 ]
 
 
