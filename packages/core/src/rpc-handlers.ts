@@ -806,6 +806,9 @@ export function createRpcHandlers(
     },
     'conversations.askUser': ({ id, ...asked }) => conversations.askUser(id, asked),
     'conversations.mayAskUser': ({ id }) => ({ allowed: conversations.mayAskUser(id) }),
+    'conversations.wakeMe': ({ id, ...input }) => conversations.wakeMe(id, input),
+    'conversations.cancelWake': ({ id, wakeId }) => conversations.cancelWake(id, wakeId),
+    'conversations.mayWake': ({ id }) => ({ allowed: conversations.mayWake(id) }),
     'conversations.askCaller': ({ id, text, options }) => !conversations.get(id).agentCallId && taskCalls?.ofConversation(id)
       ? taskCalls.ask(id, text, options)
       : profileService().ask(id, text, options),

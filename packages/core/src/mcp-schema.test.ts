@@ -14,6 +14,7 @@ import { stepProgressTools } from './mcp-step-progress-tools'
 import { taskCallToolsOverCore } from './mcp-task-call-tools'
 import { teamToolsOverCore } from './mcp-team-tools'
 import { todoToolsOverCore } from './mcp-todo-tools'
+import { wakeToolsOverCore } from './mcp-wake-tools'
 import { workToolsOverCore } from './mcp-work-tools'
 
 // Every tool an agent is handed is paid for in its context each turn, and some hosts share one
@@ -71,6 +72,7 @@ async function fullToolList(previewDirectory: string) {
     tasks: taskCallToolsOverCore(withCore, conversationId, CORE_FEATURES),
     teams: teamToolsOverCore(withCore, conversationId, CORE_FEATURES),
     askCaller: askCallerToolOverCore(withCore, conversationId),
+    wake: wakeToolsOverCore(withCore, conversationId),
     squad: squadToolsOverCore(withCore, conversationId, squadRun, CORE_FEATURES),
     management: await managementToolsOverCore(withCore, conversationId),
     stepProgress: stepProgressTools(),

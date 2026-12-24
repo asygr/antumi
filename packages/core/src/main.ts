@@ -1175,6 +1175,7 @@ const questions = new UserQuestions(paths.database, {
 })
 conversations.setUserQuestions(questions)
 userQuestions = questions
+conversations.setWakes(schedules)
 
 const terminalCommands = new TerminalCommandStore(paths.database, (commands) => server?.broadcast('terminalCommands.changed', { commands }))
 const bookmarks = new BookmarkStore(paths.database, (list) => server?.broadcast('bookmarks.changed', { bookmarks: list }))
@@ -1217,9 +1218,10 @@ usage.onManualRefresh(() => void pluginSystem?.quotas.refresh())
 const autoArchive = new ConversationAutoArchive(
   () => chatSettings.current().autoArchiveDays,
   (before) => conversationsStore.idleSince(before),
-  // One with a question left for the user waits on them, however long.
+  // One with a question left for the user waits on them, however long, and one whose agent booked a
+  // wake-up is to go on.
   async (id) => {
-    if (userQuestions?.request(id)) throw new Rejection('conversation-running')
+    if (userQuestions?.request(id) || schedules.wakes(id).length > 0) throw new Rejection('conversation-running')
     await conversations.setArchived(id, true)
   }
 )

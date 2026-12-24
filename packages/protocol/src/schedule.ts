@@ -27,7 +27,10 @@ const ConversationTarget = z.object({
   references: z.array(ChatReference).max(1000).optional(),
   // An empty message made while a plan waited: the plan approval it is to give, by its request id.
   // Core sets it; the plan answered some other way first, the run is dropped.
-  plan: z.string().optional()
+  plan: z.string().optional(),
+  // Booked by the conversation's own agent (agent-wake.ts), not the user. Core sets it; an older
+  // client shows an ordinary schedule.
+  wake: z.boolean().optional()
 })
 // switchedTo: the account core moved the agent to when the limit came, to go on at once (AgentAccount.id).
 const ResumeTarget = z.object({ kind: z.literal('resume'), conversationId: z.string().uuid(), stageId: z.string(), itemId: z.string(), switchedTo: z.string().optional() })

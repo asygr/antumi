@@ -1,6 +1,7 @@
 import { teamToolsOverCore } from './mcp-team-tools'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
 import { askUserToolOverCore } from './mcp-ask-user-tool'
+import { wakeToolsOverCore } from './mcp-wake-tools'
 import { workToolsOverCore } from './mcp-work-tools'
 import { taskCallToolsOverCore } from './mcp-task-call-tools'
 import { bookmarkToolsOverCore } from './mcp-bookmark-tools'
@@ -111,6 +112,8 @@ export type McpTools = {
   askCaller?: ReturnType<typeof askCallerToolOverCore>
   // Questions left for the user, there for a conversation of the user's own (mayAskUser).
   askUser?: ReturnType<typeof askUserToolOverCore>
+  // Wake-ups for the conversation itself (mayWake).
+  wake?: ReturnType<typeof wakeToolsOverCore>
   squad?: SquadTools
   management?: Awaited<ReturnType<typeof managementToolsOverCore>>
   // The agent's own in-place step checklist, for agents whose headless wire omits a native one.
@@ -181,7 +184,7 @@ const describe = (error: unknown) => (error instanceof Error ? error.message : S
 // arguments are the model's to fix, so they come back as a tool error it can read.
 type ToolEntry = { spec: object & { name: string }; run(args: Record<string, unknown>): Promise<McpResult> }
 
-function toolTable({ preview, previewDirectory, browser, bookmarks, images, videos, terminal, history, squad, agents, work, tasks, askCaller, askUser, teams, management, stepProgress, todo, memory, pullRequests, source, planOnly }: McpTools): ToolEntry[] {
+function toolTable({ preview, previewDirectory, browser, bookmarks, images, videos, terminal, history, squad, agents, work, tasks, askCaller, askUser, wake, teams, management, stepProgress, todo, memory, pullRequests, source, planOnly }: McpTools): ToolEntry[] {
   const entries: ToolEntry[] = [
     {
       // The directory goes in the description: not every host shows a server's instructions.
@@ -264,6 +267,7 @@ function toolTable({ preview, previewDirectory, browser, bookmarks, images, vide
   // Asking changes nothing: a read-only member asks too.
   if (askCaller) entries.push(...askCaller)
   if (askUser) entries.push(...askUser)
+  if (wake) entries.push(...wake)
   if (teams) entries.push(...teams)
   if (management) entries.push(...management.filter((entry) => !planOnly || entry.spec.annotations.readOnlyHint))
   if (stepProgress) entries.push(...stepProgress)
@@ -431,7 +435,7 @@ export async function serveMcp(home: string | undefined, conversationId?: string
     // A task from a chat platform has no issue, but its summary goes back to the thread it came from.
     const chat = view?.supported !== true && view?.reportable === true
     const writeback = (view?.supported === true && (view.comments || rpc.features.includes('source-auto-fix'))) || chat || (!!conversation.autoInvestigationId && rpc.features.includes('source-auto-fix'))
-    return { ...conversationToolLimits(conversation), discussion: Boolean(conversation.discussionId), agent: conversation.agent, run, features: rpc.features, writeback, audience: chat ? 'chat' as const : 'issue' as const, hubTasks: !!conversation.autoInvestigationId && !conversation.taskId && rpc.features.includes('source-hub-tasks'), delegate: rpc.features.includes('agent-profiles') && canDelegate(conversation, Boolean(run)), asks: rpc.features.includes('agent-call-questions') && (Boolean(conversation.agentCallId) || (Boolean(conversation.taskId) && rpc.features.includes('task-calls') && await rpc.call('taskCalls.ofConversation', { id: conversationId }).then((call) => call !== null, () => false))), asksUser: rpc.features.includes('ask-user') && (await rpc.call('conversations.mayAskUser', { id: conversationId })).allowed, memory: conversation.discussionId ? null : await conversationMemory(rpc, conversationId) }
+    return { ...conversationToolLimits(conversation), discussion: Boolean(conversation.discussionId), agent: conversation.agent, run, features: rpc.features, writeback, audience: chat ? 'chat' as const : 'issue' as const, hubTasks: !!conversation.autoInvestigationId && !conversation.taskId && rpc.features.includes('source-hub-tasks'), delegate: rpc.features.includes('agent-profiles') && canDelegate(conversation, Boolean(run)), asks: rpc.features.includes('agent-call-questions') && (Boolean(conversation.agentCallId) || (Boolean(conversation.taskId) && rpc.features.includes('task-calls') && await rpc.call('taskCalls.ofConversation', { id: conversationId }).then((call) => call !== null, () => false))), asksUser: rpc.features.includes('ask-user') && (await rpc.call('conversations.mayAskUser', { id: conversationId })).allowed, wakes: rpc.features.includes('agent-wake') && (await rpc.call('conversations.mayWake', { id: conversationId })).allowed, memory: conversation.discussionId ? null : await conversationMemory(rpc, conversationId) }
   }) : null
   const attachments = new AttachmentStore(antumiPaths(home).attachments)
   const previewDirectory = conversationId && scope?.features.includes('scoped-agent-previews')
@@ -451,6 +455,7 @@ export async function serveMcp(home: string | undefined, conversationId?: string
     ...(conversationId && scope?.delegate && scope.features.includes('task-calls') ? { tasks: taskCallToolsOverCore(withCore, conversationId, scope.features) } : {}),
     ...(conversationId && scope?.asks ? { askCaller: askCallerToolOverCore(withCore, conversationId) } : {}),
     ...(conversationId && scope?.asksUser ? { askUser: askUserToolOverCore(withCore, conversationId) } : {}),
+    ...(conversationId && scope?.wakes ? { wake: wakeToolsOverCore(withCore, conversationId) } : {}),
     initialized,
     ...(listed ? { listed } : {}),
     ...(conversationId && previewDirectory

@@ -652,6 +652,31 @@ describe('RoutineService', () => {
     expect(modeOf()).toBe('acceptEdits')
   })
 
+  it('waits on the user again where its agent, woken by its own wake-up, asks for them', async () => {
+    const { routine, dueAt } = dailySoon()
+    clock = dueAt
+    await tick()
+    const [run] = runs(routine.id)
+    expect(run).toMatchObject({ outcome: 'completed' })
+    schedules.markSeen(run!.id)
+    conversations.setWakes(schedules)
+    conversations.wakeMe(run!.id, { after_minutes: 1, note: '看 CI' })
+    const reply = daemon.reply
+    daemon.reply = (id) => daemon.emit(id, {
+      type: 'control_request', request_id: 'ask-1',
+      request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'rm -rf build' }, tool_use_id: 'toolu_ask-1' }
+    })
+    clock += 60_000
+    await tick()
+    expect(runs(routine.id)[0]).toMatchObject({ outcome: 'awaiting', seenAt: null })
+    await conversations.respond(run!.id, 'ask-1', { decision: 'allow' })
+    daemon.reply = reply
+    reply(conversations.get(run!.id).sessionId!, 'done')
+    await settle()
+    await tick()
+    expect(runs(routine.id)[0]).toMatchObject({ outcome: 'completed' })
+  })
+
   it('holds what the agent asks the user for them a while, then has it assume and go on', async () => {
     conversations.questionWaitMs = 20
     daemon.reply = (id) => daemon.emit(id, {

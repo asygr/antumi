@@ -4,6 +4,7 @@ import { PLAN_NOTE } from './plan-replies'
 import {
   AGENT_CALL_TOOLS,
   ASK_USER_TOOL,
+  WAKE_TOOL,
   SQUAD_CALL_TOOLS,
   TASK_CALL_TOOLS,
   WORK_LIST_TOOL,
@@ -278,6 +279,10 @@ export function askCallerNote(tool: (name: string) => string): string {
 export function askUserNote(tool: (name: string) => string): string {
   return `有必须由用户拿主意的事、而用户可能不在时，用 ${tool(ASK_USER_TOOL)} 把问题留给他：它不等回答，回答会作为新消息发给你。能从任务里推出来的、能合理假设的不要问。选项用 options 给，不要写在问题文字里；问完把不依赖答案的事做完，就结束这一轮。要用户批准的操作照常走审批。`
 }
+// What one that may book its own wake-ups is told of them, beside the note above.
+export function wakeNote(tool: (name: string) => string): string {
+  return `要过一会儿再看结果时（等 CI、等别人回复、到时间复查），用 ${tool(WAKE_TOOL)} 约一次叫醒，然后结束这一轮，不要用 sleep 或轮询干等。没有约叫醒、也没有派出会把结果送回来的活，就不要承诺「稍后告诉你」：这一轮结束后没有别的东西会叫醒你。`
+}
 // Added to the word an unattended run gets when nobody answered its agent's own question.
 export const unattendedAskUserNote = (tool: string) => `真要用户决定的事，用 ${tool} 留给他，不要替他定。`
 
@@ -351,7 +356,7 @@ export function withoutStartNote(text: string): string {
 function isCallsNote(paragraph: string): boolean {
   const named = (note: string) => new RegExp(`^${note.split(TOOL_SLOT).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\w.:-]+')}$`).test(paragraph)
   const slot = () => TOOL_SLOT
-  return named(agentCallsNote(slot, null)) || named(agentCallsNote(slot, MEMORY_NOTE_TOOL)) || named(callerQuestionsNote(slot)) || named(askCallerNote(slot)) || named(askUserNote(slot)) || named(teamCallsNote(slot))
+  return named(agentCallsNote(slot, null)) || named(agentCallsNote(slot, MEMORY_NOTE_TOOL)) || named(callerQuestionsNote(slot)) || named(askCallerNote(slot)) || named(askUserNote(slot)) || named(wakeNote(slot)) || named(teamCallsNote(slot))
     || named(handedOutNote(slot, true)) || named(handedOutNote(slot, false))
 }
 const TOOL_SLOT = '\u0000tool\u0000'

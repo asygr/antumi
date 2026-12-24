@@ -33,7 +33,8 @@ import {
   type Squad,
   type Task,
   type UnattendedMode,
-  isUserQuestion
+  isUserQuestion,
+  isWake
 } from '@antumi/protocol'
 import { adapterOf, checkUnattended } from './agents'
 import { turnReply } from './chat-items'
@@ -356,6 +357,18 @@ export class RoutineService {
     const ref = conversation.routineId ? this.deps.conversations.activeTurnRef(conversation.id) : null
     const run = conversation.routineId ? (ref ? this.deps.schedules.routineRunForTurn(conversation.id, 'turn:' + ref) : null) : this.deps.schedules.routineRunsIn(conversation.id)[0] ?? null
     if (run) this.deps.schedules.markFinished(run.id, 'awaiting', this.now())
+    else if (conversation.routineId && ref) this.wakeWaits(conversation, ref)
+  }
+
+  // What a run's agent asks after it booked itself a wake-up (wake_me) is asked with nobody there, and
+  // a routine's conversation is told of through its run alone: the run waits again, until the next
+  // pass finds the turn over.
+  private wakeWaits(conversation: Conversation, ref: string): void {
+    const woke = ref.startsWith('schedule:') ? this.deps.schedules.find(ref.slice('schedule:'.length)) : null
+    const run = woke && isWake(woke) ? this.runIn(conversation) : null
+    if (!run || run.outcome === 'awaiting') return
+    if (run.finishedAt == null) this.deps.schedules.markFinished(run.id, 'awaiting', this.now())
+    else this.deps.schedules.reopenAwaiting(run.id)
   }
 
   // A delegated member of a routine's run waits on the user, or no longer does. Its run reads as

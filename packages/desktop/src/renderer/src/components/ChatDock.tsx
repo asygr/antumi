@@ -6,7 +6,7 @@ import { setSchedulesOpen } from '../window-store'
 import { composerDraft } from '../composer-drafts'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { approvesPlan, cancelSchedule, openRunsForConversation, runAction, scheduleState } from '../schedules'
-import { helperAllowsMode, isHelper, isLocked, isPlanApproval, type ChatItem, type Conversation, type ScheduledRun } from '@antumi/protocol'
+import { helperAllowsMode, isHelper, isLocked, isPlanApproval, isWake, type ChatItem, type Conversation, type ScheduledRun } from '@antumi/protocol'
 import { itemKey } from '../chat-state'
 import { toolLabel } from '../chat-tools'
 import { useChatSurface } from './chat-surface'
@@ -118,7 +118,7 @@ function ChatSchedules({ runs, planWaiting }: { runs: readonly ScheduledRun[]; p
     <>
       {runs.map((run) => (
         <div key={run.id} className="chat-queue chat-queue-one chat-queued chat-scheduled">
-          <span className="chat-queue-label">{tr('ChatDock.scheduled', { value1: scheduleState(run, now) })}</span>
+          <span className="chat-queue-label">{tr(isWake(run) ? 'ChatDock.wake' : 'ChatDock.scheduled', { value1: scheduleState(run, now) })}</span>
           <span className="chat-queued-text" title={runAction(run)}>{runAction(run)}</span>
           <span className="chat-queued-actions">
             {planWaiting && approvesPlan(run) && (

@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import {
+  conversationRunRule,
   hasReadOnlyFence,
+  isWake,
+  MAX_WAKES,
+  wakeTime,
+  type Wake,
+  type WakeInput,
   agentDescriptor,
   checkRoutineProfile,
   isPlanApproval,
@@ -105,7 +111,7 @@ export type ScheduleDeps = {
     autoRuns?(): Task[]
     disableAutoRun?(id: string): void
   }
-  conversations: Pick<ConversationService, 'get' | 'create' | 'continue' | 'send' | 'runScheduled' | 'sentRef' | 'capacityAvailable' | 'unattendedStartMode'> & Partial<Pick<ConversationService, 'waitingPlanRequest' | 'leaveSpentAccount' | 'chatItem'>>
+  conversations: Pick<ConversationService, 'get' | 'create' | 'continue' | 'send' | 'runScheduled' | 'sentRef' | 'capacityAvailable' | 'unattendedStartMode'> & Partial<Pick<ConversationService, 'waitingPlanRequest' | 'leaveSpentAccount' | 'chatItem' | 'permissionModeOf'>>
   usage: { list(): AgentUsage[]; refresh(): Promise<AgentUsage[]> }
   beforeQuotaWait?(agent: AgentKind): Promise<void>
   // The mode runs start in, as the user last set it.
@@ -219,11 +225,35 @@ export class ScheduleService {
     return publicRun(this.found(id))
   }
 
+  // A wake-up an agent books for its own conversation. A run like the user's, but never in a usage
+  // limit's place: that would hold the stopped turn back until the wake-up's time.
+  wake(conversationId: string, input: WakeInput): Wake {
+    const time = wakeTime(input, this.now())
+    if ('problem' in time) throw new Rejection('wake-time', time.problem)
+    if (this.wakes(conversationId).length >= MAX_WAKES) throw new Rejection('wake-limit', `这条会话已经约了 ${MAX_WAKES} 个还没到点的叫醒，先取消一个再约`)
+    const target: ScheduledTarget = { kind: 'conversation', conversationId, text: input.note, wake: true }
+    const { title, agent } = this.describe(target)
+    checkUnattended(agent)
+    const id = this.insert(target, title, agent, time.at, this.lastPosition() + 1)
+    return { id, at: time.at, note: input.note }
+  }
+
+  // Those still to come, the earliest first.
+  wakes(conversationId: string): Wake[] {
+    return this.openFor(conversationId).flatMap((run) => run.status === 'waiting' && run.target.kind === 'conversation' && run.target.wake
+      ? [{ id: run.id, at: run.notBefore ?? run.createdAt, note: run.target.text }] : []).sort((a, b) => a.at - b.at)
+  }
+
+  cancelWake(conversationId: string, id: string): void {
+    if (!this.wakes(conversationId).some((each) => each.id === id)) throw new Rejection('wake-not-found', '这条会话没有这个还没到点的叫醒')
+    this.cancel(id)
+  }
+
   // An empty message made while a plan waits is that plan's approval: it says which, so answering
   // the plan another way first drops it rather than telling the agent to start on it again.
   private withPlan(target: RequestedTarget): RequestedTarget {
     if (target.kind !== 'conversation') return target
-    const { plan: _given, ...rest } = target
+    const { plan: _given, wake: _wake, ...rest } = target
     const plan = rest.text || rest.images?.length || rest.resumes ? null : this.deps.conversations.waitingPlanRequest?.(rest.conversationId) ?? null
     return plan ? { ...rest, plan } : rest
   }
@@ -250,7 +280,7 @@ export class ScheduleService {
     checkUnattended(agent)
     if (!held) {
       this.retireLimitCards(conversationId, 'superseded')
-      const user = this.openFor(conversationId).find((run) => run.target.kind === 'conversation')
+      const user = this.openFor(conversationId).find((run) => run.target.kind === 'conversation' && !isWake(run))
       if (user) {
         this.settle(user, { target: JSON.stringify({ ...user.target, resumes: limit }), limit_retired: 0 })
         this.limitChanged(user)
@@ -563,24 +593,31 @@ export class ScheduleService {
   }
 
   // Handing off changes who answers; the old agent's limit is no longer the conversation's.
-  conversationChanged(conversation: Pick<Conversation, 'id' | 'agent'>): void {
+  // One put away has no use for the wake-ups its agent booked.
+  conversationChanged(conversation: Pick<Conversation, 'id' | 'agent' | 'archivedAt'>): void {
+    if (conversation.archivedAt != null) this.cancelWakes(conversation.id, 'wake-archived')
     this.cancelFor((run) => run.target.kind === 'resume' && run.target.conversationId === conversation.id && run.agent !== conversation.agent, 'agent-changed')
   }
 
-  // A task started by hand, or deleted, has nothing left for its run to start; its chat resumes
-  // only while the task is planned or worked on.
+  // A task started by hand, or deleted, has nothing left for its run to start; its chat resumes, or
+  // is woken by its agent, only while the task is planned or worked on.
   taskChanged(task: Pick<Task, 'id' | 'status' | 'conversationId'>): void {
     if (this.stopped) return
     if (task.status !== 'pending') this.cancelFor((run) => run.target.kind === 'task' && run.target.taskId === task.id, 'task-started')
     if (task.conversationId && task.status !== 'pending' && task.status !== 'running') {
       const { conversationId } = task
       this.cancelFor((run) => run.target.kind === 'resume' && run.target.conversationId === conversationId, 'task-finished')
+      this.cancelWakes(conversationId, 'task-finished')
     }
     const current = this.deps.tasks.get(task.id)
     if (!current?.autoRun || current.dependsOn.length === 0) {
       this.cancelFor((run) => run.target.kind === 'task' && run.target.taskId === task.id && Boolean(run.target.afterDependencies), 'auto-run-cancelled')
     }
     if (this.deps.tasks.autoRuns) this.kick()
+  }
+
+  private cancelWakes(conversationId: string, reason: string): void {
+    this.cancelFor((run) => isWake(run) && conversationOf(run) === conversationId, reason)
   }
 
   taskDeleted(id: string): void {
@@ -779,6 +816,12 @@ export class ScheduleService {
       else await this.deps.conversations.continue(conversation.id)
       if (this.found(run.id).limitRetired) throw new Rejection('usage-limit-settled', 'this usage limit is no longer waiting')
       await this.deps.conversations.send(conversation.id, CONTINUE_TEXT, [], false, false, scheduleRef(run))
+      return conversation.id
+    }
+    const rule = conversationRunRule(target, this.deps.conversations.permissionModeOf?.(conversation.id) ?? null, mode)
+    if (rule.kind === 'kept') {
+      const goOn = () => taskId ? this.deps.tasks.resumeChat(taskId) : this.deps.conversations.continue(conversation.id)
+      await this.deps.conversations.runScheduled(conversation.id, target.text, [], 'acceptEdits', goOn, scheduleRef(run), undefined, false, { permission: rule.permission, waits: true, wake: true })
       return conversation.id
     }
     const ready = taskId

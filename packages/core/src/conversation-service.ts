@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { lstat, mkdir, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { ASK_USER_TOOL, type UserQuestionsInput, mayAskUser, isUserQuestion, splitUserQuestionNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, type ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
+import { ASK_USER_TOOL, WAKE_NOTE, WAKE_TOOL, mayWake, type Wake, type WakeInput, type UserQuestionsInput, mayAskUser, isUserQuestion, splitUserQuestionNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
 import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
@@ -39,7 +39,7 @@ import { foldersInUse, launchDir, launchLeftovers, launchRoot, removeLaunch, typ
 import { searchMessage, searchSnippet } from './conversation-search'
 import { buildHandoff } from './conversation-handoff'
 import { buildHelperContext, HELPER_CONTEXT_MESSAGES } from './helper-context'
-import { agentCallsNote, askCallerNote, askUserNote, unattendedAskUserNote, callerQuestionsNote, coordinatorNote, handedOutNote, LOOK_ONLY_NOTE, NOT_COORDINATING, PROJECT_RULES_NOTE, READ_ONLY_NOTE, SCHEDULED_GO_TEXT, teamCallsNote, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
+import { agentCallsNote, askCallerNote, askUserNote, wakeNote, unattendedAskUserNote, callerQuestionsNote, coordinatorNote, handedOutNote, LOOK_ONLY_NOTE, NOT_COORDINATING, PROJECT_RULES_NOTE, READ_ONLY_NOTE, SCHEDULED_GO_TEXT, teamCallsNote, UNATTENDED_NOTE, UNATTENDED_WAITS_NOTE } from './agent-prompt'
 import { UNATTENDED_QUESTION_WAIT_MS, channelAnswer, openChannelAnswer, refusal, unattendedAnswer } from './unattended-answer'
 import { antumiAllowsTool, antumiToolAnswer } from './antumi-tool-answer'
 import { branchHolders, createProjectBranch, projectBranches, switchProjectBranch } from './project-branches'
@@ -529,9 +529,43 @@ export class ConversationService {
   }
 
   private asksUser(conversation: Conversation): boolean {
-    return this.userQuestions !== null && mayAskUser(conversation, {
-      handedOut: Boolean(conversation.taskId && this.handedOutTask?.(conversation)), squad: this.squadLeader?.(conversation) ?? false
-    })
+    return this.userQuestions !== null && mayAskUser(conversation, this.worksFor(conversation))
+  }
+
+  private worksFor(conversation: Conversation): { handedOut: boolean; squad: boolean } {
+    return { handedOut: Boolean(conversation.taskId && this.handedOutTask?.(conversation)), squad: this.squadLeader?.(conversation) ?? false }
+  }
+
+  // The wake-ups agents book for their own conversations (wake_me), kept by the scheduler.
+  private wakes: { wake(id: string, input: WakeInput): Wake; wakes(id: string): Wake[]; cancelWake(id: string, wakeId: string): void } | null = null
+  setWakes(wakes: NonNullable<ConversationService['wakes']>): void { this.wakes = wakes }
+
+  mayWake(id: string): boolean {
+    const conversation = this.store.get(id)
+    return Boolean(conversation && this.booksWakes(conversation))
+  }
+
+  private booksWakes(conversation: Conversation): boolean {
+    return this.wakes !== null && mayWake(conversation, this.worksFor(conversation))
+  }
+
+  wakeMe(id: string, input: WakeInput): { wake: Wake; waiting: Wake[] } {
+    if (!this.wakes || !this.booksWakes(this.writable(id))) throw new Rejection('wake-unavailable', '这个会话不能约叫醒')
+    const wake = this.wakes.wake(id, input)
+    return { wake, waiting: this.wakes.wakes(id) }
+  }
+
+  cancelWake(id: string, wakeId: string): { waiting: Wake[] } {
+    this.wakes?.cancelWake(id, wakeId)
+    return { waiting: this.wakes?.wakes(id) ?? [] }
+  }
+
+  // The mode its running agent is in, else the one its next start takes; null where neither is known.
+  permissionModeOf(id: string): ChatPermissionMode | null {
+    const conversation = this.get(id)
+    const stage = this.chats.activity(id) === null ? null : this.store.activeStage(id)
+    const state = stage ? this.chats.items(this.chatStage(conversation, stage)).findLast((item) => item.kind === 'state') : null
+    return ChatPermissionMode.safeParse(state?.kind === 'state' ? state.permissionMode : this.store.chatOptions(id).permissionMode).data ?? null
   }
 
   // The stage a question is asked in now, and the turn; null with no agent running.
@@ -3121,6 +3155,7 @@ export class ConversationService {
     }
     if (agentDescriptor(agent).capabilities.antumiMcp !== false && (conversation.agentCallId || (conversation.taskId && this.handedOutTask?.(conversation)))) notes.push(askCallerNote(tool))
     if (this.asksUser(conversation)) notes.push(askUserNote(tool))
+    if (this.booksWakes(conversation)) notes.push(wakeNote(tool))
     if (memory) notes.push(memory)
     return notes.filter(Boolean).join('\n\n')
   }
@@ -4017,12 +4052,14 @@ export class ConversationService {
   // nothing is answered for them and a plan waiting stays theirs to approve.
   // lookOnly: the run is told to only look (LOOK_ONLY_NOTE), whatever its mode lets it do.
   // routine: the title of the routine it runs, named in the message for clients to show.
+  // held.wake: the agent's own wake-up (conversationRunRule): the mode it finds is left alone,
+  // whatever that is, a read-only one included.
   async runScheduled(id: string, text: string, images: readonly string[], mode: UnattendedMode, ready: () => Promise<unknown>, ref: string, references?: ChatReference[], idleOnly = false,
-    held?: { permission: ChatPermissionMode; reads?: 'only'; waits?: true }, lookOnly = false, routine?: string): Promise<void> {
+    held?: { permission: ChatPermissionMode; reads?: 'only'; waits?: true; wake?: true }, lookOnly = false, routine?: string): Promise<void> {
     const conversation = this.get(id)
     if (isHelper(conversation)) throw new Rejection('chat-option-invalid', '小助手不能无人值守执行')
     // A run that only reads keeps the fence: it goes in the agent's read-only mode.
-    if (hasReadOnlyFence(conversation) && held?.reads !== 'only') throw new Rejection('chat-option-invalid', '只读会话不能无人值守执行')
+    if (hasReadOnlyFence(conversation) && held?.reads !== 'only' && !held?.wake) throw new Rejection('chat-option-invalid', '只读会话不能无人值守执行')
     checkUnattended(conversation.agent)
     const permission = held?.permission ?? await this.unattendedChatMode(conversation, mode)
     const requireIdle = () => {
@@ -4033,7 +4070,7 @@ export class ConversationService {
     if (idleOnly) requireIdle()
     await this.leaveChangedSignIn(id)
     const run: UnattendedRun = held ? heldRun({ ...held, permission }) : { mode, permission }
-    const note = `${held?.waits ? UNATTENDED_WAITS_NOTE : UNATTENDED_NOTE}${lookOnly ? LOOK_ONLY_NOTE : ''}`
+    const note = `${held?.wake ? WAKE_NOTE : held?.waits ? UNATTENDED_WAITS_NOTE : UNATTENDED_NOTE}${lookOnly ? LOOK_ONLY_NOTE : ''}`
     const plan = idleOnly || held?.waits ? null : this.waitingPlan(conversation)
     if (plan) {
       const rollback = this.installUnattended(id, run)
@@ -4055,10 +4092,10 @@ export class ConversationService {
     const state = stage ? this.chats.items(this.chatStage(conversation, stage)).findLast((item) => item.kind === 'state') : null
     // A queued run must not change the permissions of the turn ahead of it, nor start in a mode it
     // cannot see: it waits for the turn to end.
-    if (busy && (state?.kind !== 'state' || state.permissionMode !== permission) && !conversation.planOnly) {
+    if (busy && !held?.wake && (state?.kind !== 'state' || state.permissionMode !== permission) && !conversation.planOnly) {
       throw new Rejection('chat-busy', `the chat cannot switch to ${permission} while its agent works`)
     }
-    const switched = live && (busy || await this.chats.setOption(id, 'permissionMode', permission).then(() => true, () => false))
+    const switched = live && (busy || held?.wake || await this.chats.setOption(id, 'permissionMode', permission).then(() => true, () => false))
     // A stage that cannot switch (one started without bypass allowed, say) never works on in the
     // mode it had, which may allow more than the run: an idle one starts again in the run's, a busy
     // one is tried again later. A planning stage changes nothing whatever its mode.
@@ -4068,12 +4105,13 @@ export class ConversationService {
       await this.stop(id)
     }
     if (this.chats.activity(id) === null) {
-      this.store.setChatOptions(id, { permissionMode: permission, ...(mode === 'bypass' && !held && agentDescriptor(conversation.agent).capabilities.bypass ? { allowBypass: true } : {}) })
+      if (!held?.wake) this.store.setChatOptions(id, { permissionMode: permission, ...(mode === 'bypass' && !held && agentDescriptor(conversation.agent).capabilities.bypass ? { allowBypass: true } : {}) })
       await ready()
     }
     const message = scheduledRunMessage(note, text || (images.length ? '' : SCHEDULED_GO_TEXT), routine)
     const pending = this.scheduledPrompts.get(id) ?? new Map<string, UnattendedRun>()
-    pending.set(ref, run)
+    // An automatic investigation keeps its own rules, which also refuse what a read-only one may not do.
+    if (!held?.wake || !this.automaticInvestigation?.unattended?.(id)) pending.set(ref, run)
     this.scheduledPrompts.set(id, pending)
     try {
       await this.send(id, message, images, !idleOnly && !this.chats.idle(id), false, ref, chatReferencesFor(text, message, references), false, idleOnly ? requireIdle : undefined)

@@ -385,7 +385,7 @@ function UserMessage({ conversationId, item, pending = false }: { conversationId
         {item.plugin && <span className="chat-user-origin"><PluginOriginPill pluginId={item.plugin} /></span>}
         {item.steer && <span className="chat-user-steer" title={t('ConversationChat.messageInsertedDuringTheTurn')}>{t('ConversationChat.additionalInstructions')}</span>}
         {withMainContext && <span className="chat-user-steer">{t('ConversationChat.withMainContext')}</span>}
-        {scheduled && <span className="chat-user-steer" title={scheduled.note}>{scheduled.routine ? tr('ConversationChat.routineRun', { value1: scheduled.routine }) : t('ConversationChat.scheduledRun')}</span>}
+        {scheduled && <span className="chat-user-steer" title={scheduled.note}>{scheduled.routine ? tr('ConversationChat.routineRun', { value1: scheduled.routine }) : t(scheduled.wake ? 'ConversationChat.agentWake' : 'ConversationChat.scheduledRun')}</span>}
         <ChatImageStrip images={item.images} />
         {quotes.length > 0 && <UserQuotes quotes={quotes} />}
         <ChatUserText text={body} references={chatReferencesIn(item.text, body, item.references)} />

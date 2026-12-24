@@ -452,6 +452,7 @@ export interface MessageValues {
   "labels.agentExitedWithoutLeavingAResult": NoValues
   "labels.taskHasAlreadyStarted": NoValues
   "labels.taskIsNoLongerRunning": NoValues
+  "labels.conversationArchived": NoValues
   "labels.planAnsweredBeforeItsTime": NoValues
   "labels.youResumedThisConversationYourself": NoValues
   "labels.conversationHandedOffToAnotherAgent": NoValues
@@ -1526,6 +1527,7 @@ export interface MessageValues {
   "ConversationChat.messageInsertedDuringTheTurn": NoValues
   "ConversationChat.routineRun": { value1: unknown }
   "ConversationChat.scheduledRun": NoValues
+  "ConversationChat.agentWake": NoValues
   "ConversationChat.expandFullText": NoValues
   "ConversationChat.firstMessageNotSent": { value1: unknown }
   "ConversationChat.contextCompacted": NoValues
@@ -1980,6 +1982,8 @@ export interface MessageValues {
   "antumiTools.agentReply": NoValues
   "antumiTools.agentAskCaller": NoValues
   "antumiTools.askUser": NoValues
+  "antumiTools.wakeMe": NoValues
+  "antumiTools.wakeCancel": NoValues
   "antumiTools.taskDispatch": NoValues
   "antumiTools.taskStatus": NoValues
   "antumiTools.taskMessage": NoValues
@@ -3675,6 +3679,7 @@ export interface MessageValues {
   "ChatDock.question": { value1: unknown }
   "ChatDock.requestsAwaitingYourResponse": NoValues
   "ChatDock.scheduled": { value1: unknown }
+  "ChatDock.wake": { value1: unknown }
   "ChatDock.manageSchedule": NoValues
   "ChatDock.handlePlanNow": NoValues
   "ChatDock.handlePlanNowHint": NoValues
@@ -5578,6 +5583,7 @@ export interface MessageValues {
   "schedules.resumeFromInterruptionAfterQuotaResets": NoValues
   "schedules.resumeAndSend": NoValues
   "schedules.send": NoValues
+  "schedules.wakeAgent": { note: unknown }
   "schedules.with": { pictures: unknown }
   "schedules.resumeAndSend_2646": NoValues
   "schedules.send_2647": NoValues
@@ -5586,6 +5592,7 @@ export interface MessageValues {
   "schedules.resume": NoValues
   "schedules.couldNotResumeAfterQuotaReset": NoValues
   "schedules.scheduleFailedToStart": NoValues
+  "schedules.wakeFailed": NoValues
   "TaskChat.teamPlanReady": NoValues
   "TaskChat.assignedToDevelopmentSquad": NoValues
   "TaskChat.savedExecuteAfterDependenciesFinish": NoValues

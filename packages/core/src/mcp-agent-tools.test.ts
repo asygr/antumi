@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createRpcClient, type RpcConnection } from '@antumi/protocol'
 import { agentToolsOverCore, askCallerToolOverCore } from './mcp-agent-tools'
 import { askUserToolOverCore } from './mcp-ask-user-tool'
+import { wakeToolsOverCore } from './mcp-wake-tools'
 import { createMcpHandler } from './mcp-server'
 
 describe('agent delegation MCP', () => {
@@ -45,6 +46,29 @@ describe('agent delegation MCP', () => {
     expect(await ask!.run(given)).toMatchObject({ isError: false, content: [{ text: expect.stringContaining('结束这一轮') }] })
     expect(sent.at(-1)).toMatchObject({ method: 'conversations.askUser', params: { id, ...given } })
     expect((await ask!.run(given)).content[0]?.text).toContain('取代了之前没答的提问')
+  })
+  it('books and cancels wake-ups, naming those still to come each time', async () => {
+    const id = '00000001-0000-4000-8000-000000000000'
+    const wake = { id: '00000002-0000-4000-8000-000000000000', at: Date.parse('2026-01-31T01:00:00Z'), note: `看 CI\n${'长'.repeat(200)}` }
+    const sent: unknown[] = []
+    const client = createRpcClient((data) => {
+      const frame = JSON.parse(data)
+      sent.push(frame)
+      queueMicrotask(() => client.receive(JSON.stringify({ jsonrpc: '2.0', id: frame.id, result: frame.method === 'conversations.wakeMe' ? { wake, waiting: [wake] } : { waiting: [] } })))
+    })
+    const rpc: RpcConnection = { ...client, features: ['agent-wake'], close: () => {}, closed: new Promise(() => {}) }
+    const [book, cancel] = wakeToolsOverCore(async (action) => action(rpc), id)
+    expect([book!.spec.name, cancel!.spec.name]).toEqual(['wake_me', 'wake_cancel'])
+    expect((await book!.run({ after_minutes: 5 })).isError).toBe(true)
+    expect((await book!.run({ after_minutes: 5, note: '长'.repeat(2001) })).isError).toBe(true)
+    expect(sent).toEqual([])
+    const booked = (await book!.run({ after_minutes: 5, note: '看 CI' })).content[0]!.text
+    expect(sent.at(-1)).toMatchObject({ method: 'conversations.wakeMe', params: { id, after_minutes: 5, note: '看 CI' } })
+    // The time is written as at takes it, whatever the zone here.
+    expect(Date.parse(/已约在 (\S+)/.exec(booked)![1]!)).toBe(wake.at)
+    expect(booked).toMatch(new RegExp(`- ${wake.id}.*看 CI 长+…$`))
+    expect((await cancel!.run({ id: wake.id })).content[0]!.text).toContain('没有还没到点的叫醒')
+    expect(sent.at(-1)).toMatchObject({ method: 'conversations.cancelWake', params: { id, wakeId: wake.id } })
   })
   it('exposes scoped delegation in a read-only caller and rejects invalid arguments', async () => {
     const client = createRpcClient(() => {})

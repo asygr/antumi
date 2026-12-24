@@ -235,6 +235,14 @@ Claude Code 的快速模式走同一套：`initialize` 回的模型行带 `suppo
 - 定时任务的运行留了问题时，对外读作 `awaiting`，库里仍是 `completed`，所以不会让后面的运行被跳过。来源自动化的运行则停在「等你」，答完再接着走。
 - 它只收集回答，不批准任何操作。
 
+**给自己约叫醒**（core 声明 `agent-wake`）：智能体用 `wake_me` 约一次叫醒（`after_minutes` 或带时区的 `at`，1 分钟到 30 天，每条会话同时最多 5 个没到点的），用 `wake_cancel` 取消；只能约自己这条会话。给谁由 protocol 的 `mayWake` 定：能用 `ask_user` 的会话里，外部智能体支持无人值守的那些。
+
+- 它就是一条预约：`ScheduledRun`，目标是这条会话，`ConversationTarget.wake` 标明是智能体约的（只有 core 能写，旧客户端当普通预约显示）。落盘、到点、额度和排队都走 `ScheduleService`，没有另外的定时器。
+- **权限不放宽**（纯函数 `conversationRunRule`）：用户自己建的会话预约按无人值守的规则走，会话切到全部放行，core 代答。叫醒不同：沿用会话当时的权限模式，不改它，也不改下次启动的模式；会问的照常等用户，core 不代答，待批的计划仍由用户批准。否则智能体给自己约一次叫醒就能把权限升到全部放行。事项自动化还在管着的中枢会话例外：继续按那次自动化自己的规则答。
+- 叫醒停下等用户时照常提醒。定时任务的会话只通过它的运行提醒，所以那次运行重新记为 `awaiting`，处理完、这一轮结束后，下一次检查再结算。
+- 到点的消息带 `WAKE_NOTE`，写明是它自己约的，后面是它当时写的话。这不是用户的消息：不关掉没答的问题，不算用户在场，也不拿去查外部记忆库。
+- 会话归档或删除、任务交付或放弃时，没到点的叫醒一并取消，用户自己的预约不受影响；有叫醒的会话不自动归档。额度用完后的续跑不并进叫醒，否则要等到叫醒的时间才继续。
+
 **审批不中转，但要到人**：成员的权限确认和它用外部智能体自带提问工具问的，仍只有用户能答，调用者看不到也答不了。`ConversationService` 把每个留给用户的确认和提问（`async` 的除外）连同 `requestId` 告诉 `ChannelService.requestsLeft`：会话自己的确认照旧；成员的请求按「成员会话:requestId」各说一次「在等主人确认」，说在调用者正在答的那个提问的线程里，没有在答的提问时说在最近一个提问的线程里，前提是提问人和地点仍在授权里。调用者是例程的运行时，成员在等用户期间这次运行记为在等你（`RoutineService.memberChanged`）：还没结算的直接记 `awaiting`，已经按第一回合结算的重新打开（`ScheduleService.reopenAwaiting`，并重新标为未读）；没有成员在等之后，按这次运行那一回合的结果重新结算。常驻会话里的运行只在还没结算时这样记，因为那里用户自己的回合也会委派。用户自己的通知本来就覆盖成员：`conversationAlert` 对开始等用户的子会话返回 `waiting`，桌面通知和手机推送都按它发。不为告知调用者而开它的回合。
 
 **ACP 插话**：ACP 1 没有往运行中的回合加消息的方法，多数实现收到第二个 `session/prompt` 会报错或取消上一轮。`AcpDriver` 在 `initialize` 的结果里找插话的路：Agent 声明 `_meta.steering.supported`（社区扩展，OpenCode 2.3 起、claude-agent-acp 都有）就发 `_session/steering`，带 `_meta.steering.idleBehavior: 'promptRequired'`，让回合已结束时回 `promptRequired` 而不是自己开一轮（omp 也走这条）；方言另有自己的请求时（`AcpDialect.steer`，CodeBuddy 的 `session/steer`，参数是 `contentBlocks`，回 `steered` 和 `reason`）用方言的，`since` 只在 Agent 报了版本时比较，旧版本回 `-32601` 后这个进程不再提供插话。接住的消息以 `steer: true` 的用户消息出现，接不住的普通插话转去排队，`strict` 的写 `steer-refused:<ref>`，和 Codex、Pi 一样。CodeArts 的桥自己声明扩展：会话忙时把消息 `prompt_async` 进去，它底下 OpenCode 1.x 的循环每一步前都重读消息，下一步就看到；空闲时回 `promptRequired`。DeepSeek Harness 由 `packages/dsh-runtime` 声明，回合进行中调 `agent.steer()`，在下一步的边界接住；只收文字。Kimi、Gemini、Cursor 的 ACP 入口不能插话（Kimi 只在 `kimi web` 的接口上能），Antigravity 两种后端都没能实测，不开放。
