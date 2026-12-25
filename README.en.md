@@ -32,7 +32,7 @@ Each Git task gets its own branch and worktree. Overview collects questions, app
 | [Linux](https://github.com/flyhero/antumi/releases/latest) | x64 `.deb` or `.AppImage`. |
 | Phone | [Android APK](https://github.com/flyhero/antumi/releases?q=tag:mobile-v0&expanded=true) · [iOS beta](https://testflight.apple.com/join/dgFaHhws) · [HarmonyOS HAP](https://github.com/flyhero/antumi/releases?q=tag:harmony-v0&expanded=true) ([sign it first](docs/GETTING-STARTED.en.md#harmonyos-phones-sign-and-install)) |
 | HarmonyOS PC | [Build from source](packages/harmony-pc/README.md) (Chinese) |
-| Web | Turn on **Settings → Web access** in the desktop app, then [use Antumi in a browser](docs/GETTING-STARTED.en.md#in-a-browser). Needs 0.23.4 or later (currently a [beta](https://github.com/flyhero/antumi/releases)). |
+| Web | Turn on **Settings → Web access** in the desktop app, then [use Antumi in a browser](docs/GETTING-STARTED.en.md#in-a-browser). Needs 0.23.4 or later. |
 
 ## Pick up where you left off
 
@@ -120,7 +120,7 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 Sponsorship funds development, relay services and platform certificates. Thank you to our sponsors.
 
-- **Financial support** — [聚天地之灵气](https://github.com/dashangxue), [侯明汕](https://aircompressor.work), 云, 深山鹧鸪, 铭川Milo, 小纽扣, and [Bone](https://github.com/Bone111)
+- **Financial support** — [聚天地之灵气](https://github.com/dashangxue), [侯明汕](https://aircompressor.work), 云, 深山鹧鸪, 铭川Milo, 小纽扣, [Bone](https://github.com/Bone111), ITisl, and 郑*恺
 - **Relay service support** — [urzeye](https://github.com/urzeye)
 
 <table>
