@@ -877,6 +877,7 @@ export interface MessageValues {
   "AgentChannels.pairLocked": NoValues
   "AgentChannels.pairExpired": NoValues
   "AgentChannels.pairAgain": NoValues
+  "ProfileEditor.createRoute": NoValues
   "ProfileEditor.basics": NoValues
   "ProfileEditor.modelPermissions": NoValues
   "ProfileEditor.skillsTools": NoValues
@@ -966,7 +967,7 @@ export interface MessageValues {
   "ProfileEditor.noneSelected": NoValues
   "ProfileEditor.selectedCount": { count: unknown }
   "ProfileEditor.laterNote": NoValues
-  "ProfileEditor.saveOnly": NoValues
+  "ProfileEditor.createDetails": NoValues
   "ProfileEditor.saveAndTry": NoValues
   "ProfileEditor.createHint": NoValues
   "ProfileEditor.tryPrompt": NoValues
@@ -2541,6 +2542,7 @@ export interface MessageValues {
   "SettingsPage.awakeUnavailable": { host: unknown }
   "ChatActivityStep.done": NoValues
   "ChatActivityStep.awaiting": NoValues
+  "AgentTemplates.startHint": NoValues
   "AgentTemplates.chooseHint": NoValues
   "AgentTemplates.emptyHint": NoValues
   "AgentTemplates.blank": NoValues

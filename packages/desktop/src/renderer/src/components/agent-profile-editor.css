@@ -15,9 +15,10 @@
 .profile-editor-avatar .agent-avatar { width: 100%; height: 100%; }
 /* A mascot is frameless: no tile behind it. */
 .profile-editor-avatar:has(> .agent-avatar) { background: none; }
-.profile-editor-face { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
-.profile-editor-reroll { margin: 0; font-size: 12px; line-height: 1.2; }
-.profile-editor-reroll:disabled { color: var(--text-muted); text-decoration: none; cursor: default; }
+.profile-editor-identity .profile-shuffle { width: 48px; height: 48px; flex-shrink: 0; }
+.profile-create-route { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 4px 14px; }
+.profile-create-route .profile-editor-row { border: 0; }
+.profile-editor[data-creating] .profile-editor-basics { gap: 16px; }
 .profile-editor-layout { display: grid; grid-template-columns: clamp(202px, 23%, 238px) minmax(0, 1fr); column-gap: clamp(16px, 4%, 56px); flex: 1; min-height: 0; }
 .profile-editor-sidebar { min-width: 0; overflow-y: auto; padding: 24px 0; }
 .profile-editor-badge { position: relative; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: center; padding-bottom: 16px; }
@@ -124,6 +125,7 @@
   .profile-editor-save > div { flex-basis: 100%; }
 }
 @container agent-page (max-width: 560px) {
+  .profile-editor[data-creating] .info-tip::after { max-width: 45cqi; overflow-wrap: anywhere; }
   .agents-page-header { gap: 6px; }
   .agents-page-header .agents-page-back { font-size: 0; gap: 0; }
   .agents-page-header .agent-chat-actions button { padding-inline: 6px; }
@@ -232,8 +234,8 @@
 .profile-shuffle:is(:hover, :focus-visible) .profile-shuffle-icon { background: var(--accent); color: var(--accent-text); }
 .agent-badge-photo:has(.profile-shuffle) .agent-badge-count { top: 0; bottom: auto; }
 .agent-badge-photo:has(.profile-shuffle) .agent-badge-unread { top: 5px; bottom: auto; }
-.agents-page-mark .profile-shuffle-icon { width: 16px; height: 16px; }
-.agents-page-mark .profile-shuffle-icon svg { width: 11px; height: 11px; }
+:is(.agents-page-mark, .profile-editor-identity) .profile-shuffle-icon { width: 16px; height: 16px; }
+:is(.agents-page-mark, .profile-editor-identity) .profile-shuffle-icon svg { width: 11px; height: 11px; }
 .profile-editor-badge .agent-badge-photo::before, .profile-editor-badge :is(.agent-badge-count, .agent-badge-unread) { pointer-events: none; }
 .profile-inline-name { min-width: 0; max-width: 100%; field-sizing: content; padding: 2px 4px; border: none; background: transparent; color: inherit; font: inherit; font-weight: 600; border-radius: var(--radius-sm); text-overflow: ellipsis; }
 .profile-inline-name:hover { background: var(--fill); }

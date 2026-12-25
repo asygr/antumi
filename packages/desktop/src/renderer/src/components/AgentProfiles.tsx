@@ -1,15 +1,13 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker, AgentProfileDraft } from '@antumi/protocol'
-import { agentProfileTemplateSeed, type AgentProfileTemplate } from '../agent-profile-templates'
+import type { AgentProfileFields, AgentProfile, AgentProfileDeletionBlocker } from '@antumi/protocol'
+import type { AgentProfileTemplate } from '../agent-profile-templates'
 import { openConversationTarget, selectTask, useAgentGroupsSupported, useCore, useDiscussionPresetsSupported, useHostKey, usePerform } from '../core-store'
 import { selectSquad, useWindow } from '../window-store'
 import { rememberConfigurationHost } from '../front-host'
 import { askConfirm } from '../confirm-dialog'
 import { agentProfileCopySeed } from '../configuration-copy'
 import { PROFILE_DRAFTED_KEY, PROFILE_IMPORT_DRAFT_KEY, profileCopyDraftKey, profileProposalDraftKey, saveProfileDraft } from '../agent-profile-drafts'
-import { agentProfileDraftSeed } from '../agent-profile-drafting'
 import { downloadAgentProfileMarkdown, type AgentProfileMarkdownWarning } from '../agent-profile-markdown'
-import { useInstalledAgents } from '../installed-agents'
 import { agentLabel } from '../labels'
 import { t } from '../i18n'
 import { agentStatus, useAgentFacts, type AgentState, type AgentStatus, type AgentStatusTarget } from '../agent-status'
@@ -197,7 +195,6 @@ function AgentCard({ profile, status, selecting, picked, group, tone, memories, 
 function ProfilesView() {
   const host = useHostKey()
   const perform = usePerform()
-  const installed = useInstalledAgents()
   const profiles = useCore((state) => state.agentProfiles)
   const squads = useCore((state) => state.squads)
   const channels = useChannels()
@@ -213,7 +210,6 @@ function ProfilesView() {
   const proposal = filling?.editorKey === editorKey ? filling : null
   // The agent whose page is open, as core has it now.
   const saved = profile && (profiles[profile.id] ?? profile)
-  const defaultProviders = useHostPreferences((state) => state.defaultProviders)
   const editing = view === 'editor'
   const all = useMemo(() => Object.values(profiles).sort((a, b) => b.updatedAt - a.updatedAt), [profiles])
   const archived = all.filter((item) => item.archivedAt !== null)
@@ -265,15 +261,12 @@ function ProfilesView() {
   const shownGroup = filter !== ALL_GROUPS && filter !== UNGROUPED ? filter : null
   const create = () => useProfileEditor.of(host).setState({ templatesOpen: true, importOpen: false, newGroupId: shownGroup })
   const openImport = () => useProfileEditor.of(host).setState({ templatesOpen: false, importOpen: true, newGroupId: shownGroup })
-  const blank = () => useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed: null, template: null, copyFrom: null, imported: null, drafted: null, section: undefined })
-  const pick = (template: AgentProfileTemplate) => useProfileEditor.of(host).setState({ editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null, seed: agentProfileTemplateSeed(template, installed), template, copyFrom: null, imported: null, drafted: null, section: undefined })
-  // A new draft starts from what it says, not from edits left over from an earlier one.
-  const applyDraft = (draft: AgentProfileDraft, description: string) => {
-    saveProfileDraft(host, PROFILE_DRAFTED_KEY, null)
-    useProfileEditor.of(host).setState({
-      editorKey: crypto.randomUUID(), view: 'editor', templatesOpen: false, importOpen: false, profile: null,
-      seed: agentProfileDraftSeed(draft, defaultProviders[draft.agent] ?? null), template: null, copyFrom: null, imported: null, drafted: description, section: undefined
-    })
+  const created = (saved: AgentProfile) => {
+    setQuery('')
+    setActivity('all')
+    setTab('active')
+    useProfileEditor.of(host).setState({ describing: '' })
+    openAgentProfile(host, saved.id, 'config')
   }
   const applyImport = (result: ImportedAgentMarkdown) => {
     saveProfileDraft(host, PROFILE_IMPORT_DRAFT_KEY, null)
@@ -430,7 +423,7 @@ function ProfilesView() {
       {newCard && <li><button type="button" className="squad-card squad-card-new" onClick={create}><span className="squad-card-plus"><PlusIcon /></span>{t('AgentProfiles.create')}</button></li>}
       </ul>}
     </section>}
-    {templatesOpen && <AgentProfileTemplatesDialog description={describing} onDescriptionChange={(text) => useProfileEditor.of(host).setState({ describing: text })} onDrafted={applyDraft} onPick={pick} onBlank={blank} onImportMarkdown={openImport} onClose={() => useProfileEditor.of(host).setState({ templatesOpen: false })} />}
+    {templatesOpen && <AgentProfileTemplatesDialog description={describing} onDescriptionChange={(text) => useProfileEditor.of(host).setState({ describing: text })} groupId={newGroupId} onCreated={created} onImportMarkdown={openImport} onClose={() => useProfileEditor.of(host).setState({ templatesOpen: false })} />}
     {menu && <ContextMenu at={menu.at} align="end" trigger={menu.trigger} label={t('AgentProfiles.moreActions')} onClose={() => setMenu(null)}>
       {menu.item.archivedAt === null && !forChannels(menu.item) && <>
         <MenuItem label={t('ConversationList.newConversation')} icon={<CommentAddIcon />} onSelect={() => { setMenu(null); newAgentConversation(host, menu.item.id) }} />

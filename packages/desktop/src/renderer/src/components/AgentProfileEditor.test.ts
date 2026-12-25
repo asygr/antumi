@@ -4,7 +4,7 @@ import type { StateCreator } from 'zustand'
 import { AgentProfile, Conversation, createRpcClient, type AgentMemory, type RpcConnection } from '@antumi/protocol'
 import { saveProfileDraft } from '../agent-profile-drafts'
 import { useWindow } from '../window-store'
-import { AgentsView, editAgentProfile, openAgentProfile } from './AgentProfiles'
+import { AgentsView, createAgentProfile, editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
@@ -44,6 +44,8 @@ it('shows an agent being made as one form with its other settings folded, and a 
   expect(made).toContain('更多设置')
   expect(made).toContain('用 Claude Code · 默认模型')
   expect(made).toContain('接到聊天平台、定时任务、记忆，保存后再设置。')
+  expect(made.split('class="profile-editor-more"')[0]).toContain('Agent 与模型')
+  expect(made).toContain('class="button primary">创建并查看详情')
   expect(made).toContain('保存并试一下')
   expect(made).not.toContain('这个智能体给谁用')
   openAgentProfile(TEST_HOST, profile.id)
@@ -194,4 +196,14 @@ it('says an agent cannot take library skills rather than offer a picker that doe
   const markup = page()
   expect(markup).toContain('tools/gone（已不可用）')
   expect(markup).not.toContain('kept（已不可用）')
+})
+
+it('offers the agent, model and creation action together in the initial dialog', () => {
+  createAgentProfile(TEST_HOST)
+  const dialog = page().match(/<dialog[^>]*agent-template-dialog[\s\S]*?<\/dialog>/)?.[0] ?? ''
+  expect(dialog).toContain('agent-create-identity')
+  expect(dialog).toContain('Agent 与模型')
+  expect(dialog).toContain('agent-create-instructions')
+  expect(dialog).toContain('agent-create-footer')
+  expect(dialog).not.toContain('保存并试一下')
 })

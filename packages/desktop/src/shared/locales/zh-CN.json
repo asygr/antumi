@@ -900,6 +900,7 @@
     "pairAgain": "重新生成"
   },
   "ProfileEditor": {
+    "createRoute": "Agent 与模型",
     "basics": "基本信息",
     "modelPermissions": "模型与权限",
     "skillsTools": "技能与工具",
@@ -923,7 +924,7 @@
     "connectionCount": "{count} 个接入",
     "platformOnly": "仅用于聊天平台",
     "unsaved": "有未保存的更改",
-    "rerollAvatar": "换一个",
+    "rerollAvatar": "随机更换头像",
     "rerollFace": "换个头像",
     "rerollAvatarHint": "随机换一个头像，保存后生效",
     "saved": "配置已保存",
@@ -989,9 +990,9 @@
     "noneSelected": "未选择",
     "selectedCount": "{count} 个",
     "laterNote": "接到聊天平台、定时任务、记忆，保存后再设置。",
-    "saveOnly": "仅保存",
+    "createDetails": "创建并查看详情",
     "saveAndTry": "保存并试一下",
-    "createHint": "「保存并试一下」会打开和它的新会话，问它的话已经写好，由你发送。",
+    "createHint": "创建后进入详情页。试聊会打开新会话，消息由你发送。",
     "tryPrompt": "介绍一下你自己：你能帮我做什么、不会做什么？",
     "goTo": "去「{section}」",
     "memory": "记忆",
@@ -1104,7 +1105,7 @@
     "emptyStatus": "没有符合该状态的智能体。",
     "archiveWithRoutines": "归档「{name}」？用它的 {count} 条定时任务会暂停。",
     "archiveSelectedQuestion": "归档 {count} 个智能体？可以在「已归档」里恢复。",
-    "createSubtitle": "告诉它做什么，其余可以以后再调",
+    "createSubtitle": "设置名称、Agent、模型和工作指令",
     "restart": "换个起点",
     "startingHint": "正在准备独立会话，即将开始执行。",
     "cardLabel": "委派给 {name}",
@@ -2667,6 +2668,7 @@
     "awaiting": "等待你确认或回答"
   },
   "AgentTemplates": {
+    "startHint": "写下工作指令，也可以从模板开始。创建后可在详情页继续完善。",
     "chooseHint": "选一个起点，或让 Agent 在会话里帮你建。",
     "emptyHint": "还没有智能体。从模板或空白新建一个。",
     "blank": "空白创建",

@@ -185,7 +185,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   const readOnlyUnsupported = !readsByInstruction && !forChannels(fields) && fields.capability !== 'develop' && !agentSupportsReadOnly(fields.agent)
   const { catalog, refreshing, refreshFailed, refresh } = useAgentCatalogState(readOnlyUnsupported ? null : fields.agent, true, provider, fields.modelProvider)
   const quickPreference = useHostPreferences((state) => state.quickModels[fields.agent])
-  const [modelPending, setModelPending] = useState(Boolean(template))
+  const [modelPending, setModelPending] = useState(Boolean(template && !fields.model && !fields.effort))
   // Only check imported model/effort while still targeting the imported engine/provider; if a
   // restored draft already switched engines, checking baseline against the new catalog would
   // wipe a valid model from the imported baseline.
@@ -271,6 +271,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
     setBusy(false)
     if (!saved) { setError(useWindow.getState().error); return }
     setSaved(true)
+    if (creating) setSection('config')
     onSaved(saved)
     if (!tryIt) return
     // Into the new conversation's own input, only where nothing written there would be added to.
@@ -457,15 +458,15 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
   // A new agent for the user's own use can be tried at once; one only for chat platforms cannot.
   const tries = creating && !forChannels(fields)
   const saveBlocked = away || busy || modelPending || importedModelCheck || readOnlyUnsupported || platformUnsupported
-  const createNote = draft.dirty && (copyFrom || imported || drafted) ? 'ProfileEditor.unsavedNewDiscarded' : draft.dirty && !draft.persisted ? 'ProfileEditor.draftMemory' : tries ? 'ProfileEditor.createHint' : 'ProfileEditor.saveHint'
+  const createNote = draft.dirty && (copyFrom || imported || drafted) ? 'ProfileEditor.unsavedNewDiscarded' : draft.dirty && !draft.persisted ? 'ProfileEditor.draftMemory' : tries && !proposal ? 'ProfileEditor.createHint' : 'ProfileEditor.saveHint'
   const sameAsAgent = t('ProfileEditor.sameAsAgent', { agent: agentLabel(fields.agent) })
   const whenField = <div className="squad-field">
     <div className="profile-editor-field-head" data-hint=""><label htmlFor={`${formId}-description`} className="profile-editor-label">{t('ProfileEditor.when')}</label><small>{t('ProfileEditor.whenHint')}</small></div>
     <textarea id={`${formId}-description`} className="input" rows={2} maxLength={2000} value={fields.description ?? ''} onChange={(event) => setFields({ ...fields, description: event.target.value })} />
   </div>
   const runnerRow = <>
-    <SettingRow id={`${formId}-model`} label={t('ProfileEditor.engineRoute')} hint={t('ProfileEditor.engineRouteHint')} tip={[lockedDown ? t('AgentProfiles.channelsRunHint') : null, template ? t('AgentTemplates.modelHint') : null, agentDescriptor(fields.agent).capabilities.keepsOwnMemory ? t('AgentProfiles.engineOwnMemory', { agent: agentLabel(fields.agent) }) : null].filter(Boolean).join(' ') || null}>
-      <AgentRoutePicker agent={fields.agent} agents={agents} onAgent={(agent) => { setImportedModelCheck(false); setFields({ ...fields, agent, model: null, effort: null, modelProvider: null, ...(permissionsSupported ? {} : { delegationMode: fields.delegationMode && delegationModes(agent).includes(fields.delegationMode) ? fields.delegationMode : null }) }); setModelPending(Boolean(template)) }}
+    <SettingRow id={`${formId}-model`} label={t(creating ? 'ProfileEditor.createRoute' : 'ProfileEditor.engineRoute')} hint={creating ? agentLabel(fields.agent) : t('ProfileEditor.engineRouteHint')} tip={[lockedDown ? t('AgentProfiles.channelsRunHint') : null, template ? t('AgentTemplates.modelHint') : null, agentDescriptor(fields.agent).capabilities.keepsOwnMemory ? t('AgentProfiles.engineOwnMemory', { agent: agentLabel(fields.agent) }) : null].filter(Boolean).join(' ') || null}>
+      <AgentRoutePicker agent={fields.agent} agents={agents} remember={!creating} onAgent={(agent) => { setImportedModelCheck(false); setFields({ ...fields, agent, model: null, effort: null, modelProvider: null, ...(permissionsSupported ? {} : { delegationMode: fields.delegationMode && delegationModes(agent).includes(fields.delegationMode) ? fields.delegationMode : null }) }); setModelPending(Boolean(template)) }}
         agentBlocker={(agent) => channelsEnabled && channelAgentChoices(fields, [agent], opens)[0]?.blocker ? t(ownedChannels.length > 0 ? 'ProfileEditor.agentUnfitForConnections' : 'labels.agentNoLockdown') : null}
         catalog={catalog} choice={{ model: fields.model ?? undefined, effort: fields.effort ?? undefined }} defaultSelection={agentDefaultModelChoice(fields.agent, fields.modelProvider, agentDefaultModels, catalog)} modelProvider={fields.modelProvider ?? null} size="field" disabled={busy} onRefresh={busy || readOnlyUnsupported ? undefined : refresh} refreshing={refreshing} refreshFailed={refreshFailed}
         onProvider={hasProviders ? (modelProvider) => { setImportedModelCheck(false); setFields({ ...fields, modelProvider, model: null, effort: null }); setModelPending(Boolean(template)) } : undefined}
@@ -664,13 +665,15 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
           <div className="profile-editor-field-head"><label htmlFor={`${formId}-name`} className="profile-editor-label">{t('AgentProfiles.name')}</label></div>
           <div className="profile-editor-identity">
             {faces
-              ? <span className="profile-editor-face"><span className="profile-editor-avatar" aria-hidden="true"><MascotAvatar id={faceKey} avatar={fields.avatar ?? newFace} /></span>
-                <button type="button" className="link-button profile-editor-reroll" disabled={busy} title={t('ProfileEditor.rerollAvatarHint')} onClick={() => setFields({ ...fields, avatar: rerolledAvatar(faceKey, fields.avatar ?? newFace) })}>{t('ProfileEditor.rerollAvatar')}</button></span>
+              ? <button type="button" className="profile-shuffle" disabled={busy} aria-label={t('ProfileEditor.rerollAvatar')} title={t('ProfileEditor.rerollAvatarHint')}
+                  onClick={() => setFields({ ...fields, avatar: rerolledAvatar(faceKey, fields.avatar ?? newFace) })}>
+                  <MascotAvatar id={faceKey} avatar={fields.avatar ?? newFace} /><span className="profile-shuffle-icon"><ShuffleIcon /></span>
+                </button>
               : <span className="profile-editor-avatar" aria-hidden="true"><AgentIcon agent={fields.agent} /></span>}
             <input id={`${formId}-name`} className="input" required autoFocus maxLength={60} value={fields.name} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
           </div>
         </div>}
-        {!creating && whenField}
+        {creating ? <div className="profile-create-route">{runnerRow}</div> : whenField}
         <div className="squad-field">
           <div className="profile-editor-field-head"><label htmlFor={`${formId}-instructions`} className="profile-editor-label">{t('ProfileEditor.instructions')}</label>{creating ? <small>{t('ProfileEditor.editable')}</small> : <button className="link-button" type="button" onClick={() => {
             if (instructionText.current) instructionText.current.value = fields.instructions ?? ''
@@ -700,7 +703,7 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
         <small className="profile-editor-hint">{capabilityHelp}</small>
         {capabilityError}
       </div>}
-      {creating ? more(<>{whenField}<div className="profile-editor-group">{runnerRow}{abilityRows}{permissions}{collaboration}{rules}</div></>)
+      {creating ? more(<>{whenField}<div className="profile-editor-group">{abilityRows}{permissions}{collaboration}{rules}</div></>)
         : <>
           <div className="profile-editor-group" hidden={activePanel !== 'model'}>
             {runnerRow}
@@ -767,8 +770,8 @@ export function AgentProfileEditor({ profile, seed, template, copyFrom, imported
       {creating ? <>
         <button type="button" className="button ghost" disabled={busy} onClick={onCancel}>{t('ChatCommandSettings.cancel')}</button>
         {/* First in the form's order, so Enter in a field saves without starting a conversation. */}
-        <button type="submit" form={formId} className={tries ? 'button ghost' : 'button primary'} disabled={saveBlocked}>{t(busy && !trying ? 'ProfileEditor.saving' : tries ? 'ProfileEditor.saveOnly' : 'FileEditor.save')}</button>
-        {tries && <button type="submit" form={formId} data-try-it="" className="button primary" disabled={saveBlocked}>{t(busy && trying ? 'ProfileEditor.saving' : 'ProfileEditor.saveAndTry')}</button>}
+        <button type="submit" form={formId} className="button primary" disabled={saveBlocked}>{t(busy && !trying ? 'ProfileEditor.saving' : proposal ? 'FileEditor.save' : 'ProfileEditor.createDetails')}</button>
+        {tries && <button type="submit" form={formId} data-try-it="" className="button ghost" disabled={saveBlocked}>{t(busy && trying ? 'ProfileEditor.saving' : 'ProfileEditor.saveAndTry')}</button>}
       </> : <>
         <button type="button" className="button ghost" disabled={busy || !draft.dirty} onClick={() => void discard()}>{t('ProfileEditor.discard')}</button>
         <button type="submit" form={formId} className="button primary" disabled={saveBlocked || !draft.dirty}>{t(busy ? 'ProfileEditor.saving' : 'FileEditor.save')}</button>

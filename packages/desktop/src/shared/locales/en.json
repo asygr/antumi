@@ -900,6 +900,7 @@
     "pairAgain": "New code"
   },
   "ProfileEditor": {
+    "createRoute": "Agent and model",
     "basics": "Basics",
     "modelPermissions": "Model and permissions",
     "skillsTools": "Skills and tools",
@@ -923,7 +924,7 @@
     "connectionCount": "{count} {count, plural, one {connection} other {connections}}",
     "platformOnly": "Chat platforms only",
     "unsaved": "Unsaved changes",
-    "rerollAvatar": "Shuffle",
+    "rerollAvatar": "Shuffle avatar",
     "rerollFace": "Shuffle avatar",
     "rerollAvatarHint": "Pick another face at random; saving keeps it",
     "saved": "Configuration saved",
@@ -989,9 +990,9 @@
     "noneSelected": "None",
     "selectedCount": "{count} selected",
     "laterNote": "Chat platforms, routines and memory can be set up after saving.",
-    "saveOnly": "Save only",
+    "createDetails": "Create and view details",
     "saveAndTry": "Save and try it",
-    "createHint": "Save and try it opens a new conversation with it, with a first question ready for you to send.",
+    "createHint": "Creation opens the details page. Trying it opens a new chat with a draft for you to send.",
     "tryPrompt": "Introduce yourself: what can you help me with, and what won’t you do?",
     "goTo": "Go to {section}",
     "memory": "Memory",
@@ -1104,7 +1105,7 @@
     "emptyStatus": "No agents with this status.",
     "archiveWithRoutines": "Archive “{name}”? Its {count} {count, plural, one {routine} other {routines}} will be paused.",
     "archiveSelectedQuestion": "Archive {count} agents? You can restore them under Archived.",
-    "createSubtitle": "Tell it what to do; the rest can be adjusted later",
+    "createSubtitle": "Set the name, agent, model and instructions",
     "restart": "Start over",
     "startingHint": "Preparing an independent conversation. Work will begin shortly.",
     "cardLabel": "Delegated to {name}",
@@ -2667,6 +2668,7 @@
     "awaiting": "Waiting for your approval or answer"
   },
   "AgentTemplates": {
+    "startHint": "Write instructions or start from a template. You can refine them on the details page.",
     "chooseHint": "Pick a starting point, or have an agent make one in a conversation.",
     "emptyHint": "No agents yet. Start from a template or a blank one.",
     "blank": "Start from scratch",
