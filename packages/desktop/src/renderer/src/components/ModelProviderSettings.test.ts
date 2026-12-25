@@ -7,7 +7,7 @@ import { useWindow } from '../window-store'
 import { useProviderProbes } from '../provider-probes'
 import { setLocale } from '../i18n'
 import { DEFAULT_PREFERENCES, usePreferences } from '../preferences'
-import { canRefreshProviderQuota, draftOf, draftOfPreset, inputOf, ModelListing, ModelProviderSettings, ProviderForm, providerStatus, takeAllListed, type Listing } from './ModelProviderSettings'
+import { canRefreshProviderQuota, draftOf, draftOfPreset, inputOf, ModelListing, ModelProviderSettings, ProviderForm, providerStatus, takeAllShown, type Listing } from './ModelProviderSettings'
 import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
@@ -457,7 +457,7 @@ describe('ModelListing take all', () => {
     const html = render(partly)
     expect(html).toContain('<button type="button" class="button">填入全部 2 个模型</button>')
     expect(html).toContain('使用勾选的 1 个模型')
-    expect([...takeAllListed(partly).picked]).toEqual(['glm-5', 'deepseek-v4'])
+    expect([...takeAllShown(partly).picked]).toEqual(['glm-5', 'deepseek-v4'])
     setLocale('en')
     expect(render(partly)).toContain('Use all 2 models')
     // Once every listed model is already checked, the ordinary button fills them and no second one shows.
@@ -469,5 +469,15 @@ describe('ModelListing take all', () => {
     const html = render(listing(models))
     expect(html).toContain('<button type="button" class="button" disabled="" title="一个模型服务商最多 100 个模型。">填入全部 101 个模型</button>')
     expect(html).toContain('使用勾选的 0 个模型')
+  })
+
+  it('fills only what the search leaves showing, keeping what was checked before', () => {
+    const models = [...Array.from({ length: 101 }, (_, index) => model(`m-${index}`)), model('glm-5'), model('glm-5-air')]
+    const found = { ...listing(models, ['m-0']), filter: ' GLM ' }
+    expect(render(found)).toContain('<button type="button" class="button">填入搜到的 2 个模型</button>')
+    expect([...takeAllShown(found).picked]).toEqual(['m-0', 'glm-5', 'glm-5-air'])
+    // Nothing found, or all of it checked: there is nothing to fill.
+    expect(render({ ...found, filter: 'none' })).not.toContain('填入')
+    expect(render({ ...takeAllShown(found) })).not.toContain('填入')
   })
 })

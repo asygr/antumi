@@ -6731,6 +6731,7 @@
     "listedCount": "{value1} 个模型",
     "listedTake": "使用勾选的 {value1} 个模型",
     "listedTakeAll": "填入全部 {value1} 个模型",
+    "listedTakeFound": "填入搜到的 {value1} 个模型",
     "tooManyModels": "一个模型服务商最多 {value1} 个模型。",
     "limitContext": "上下文",
     "limitOutput": "最大输出",

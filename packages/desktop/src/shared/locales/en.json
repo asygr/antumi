@@ -6731,6 +6731,7 @@
     "listedCount": "{value1} models",
     "listedTake": "Use the {value1} checked models",
     "listedTakeAll": "Use all {value1} models",
+    "listedTakeFound": "Use the {value1} models found",
     "tooManyModels": "A provider holds at most {value1} models.",
     "limitContext": "Context",
     "limitOutput": "Max output",

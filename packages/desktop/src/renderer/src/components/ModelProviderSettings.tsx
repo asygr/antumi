@@ -198,18 +198,25 @@ function VerifiedBadge({ preset }: { preset: ModelProviderPresetId }) {
 
 export type Listing = { result: ModelProviderModels; picked: ReadonlySet<string>; filter: string }
 
-export function takeAllListed(listing: Listing): Listing {
-  return { ...listing, picked: new Set(listing.result.models.map((model) => model.id)) }
+function shownModels({ result, filter }: Listing) {
+  const query = filter.trim().toLowerCase()
+  return result.models.filter((model) => !query || `${model.id} ${model.label ?? ''}`.toLowerCase().includes(query))
+}
+
+// Every model the search leaves showing, on top of those already checked: a long list is narrowed
+// to fit the limit, and a checked model the search hides is not dropped.
+export function takeAllShown(listing: Listing): Listing {
+  return { ...listing, picked: new Set([...listing.picked, ...shownModels(listing).map((model) => model.id)]) }
 }
 
 // The models the endpoints listed, to pick from: those already in the list start picked.
 export function ModelListing({ listing, current, onChange, onTake }: { listing: Listing; current: readonly string[]; onChange: (next: Listing | null) => void; onTake: (taken: Listing) => void }) {
   const { result, picked, filter } = listing
-  const shown = result.models.filter((model) => !filter.trim() || `${model.id} ${model.label ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase()))
+  const shown = shownModels(listing)
   const listed = result.models.map((model) => model.id)
   const total = pickedIds(current, listed, picked).length
-  const allPicked = listed.length > 0 && listed.every((id) => picked.has(id))
-  const allTotal = pickedIds(current, listed, new Set(listed)).length
+  const all = takeAllShown(listing)
+  const allTooMany = pickedIds(current, listed, all.picked).length > MODEL_LIMIT
   const toggle = (id: string, on: boolean) => {
     const next = new Set(picked)
     if (on) next.add(id)
@@ -243,10 +250,10 @@ export function ModelListing({ listing, current, onChange, onTake }: { listing: 
       <div className="plugin-actions">
         {total > MODEL_LIMIT && <span className="settings-note warning">{t('ModelProviderSettings.tooManyModels', { value1: MODEL_LIMIT })}</span>}
         <button type="button" className="button ghost" onClick={() => onChange(null)}>{t('ChatCommandSettings.cancel')}</button>
-        {result.models.length > 0 && !allPicked && (
-          <button type="button" className="button" disabled={allTotal > MODEL_LIMIT}
-            title={allTotal > MODEL_LIMIT ? t('ModelProviderSettings.tooManyModels', { value1: MODEL_LIMIT }) : undefined}
-            onClick={() => onTake(takeAllListed(listing))}>{t('ModelProviderSettings.listedTakeAll', { value1: allTotal })}</button>
+        {shown.some((model) => !picked.has(model.id)) && (
+          <button type="button" className="button" disabled={allTooMany}
+            title={allTooMany ? t('ModelProviderSettings.tooManyModels', { value1: MODEL_LIMIT }) : undefined}
+            onClick={() => onTake(all)}>{t(filter.trim() ? 'ModelProviderSettings.listedTakeFound' : 'ModelProviderSettings.listedTakeAll', { value1: shown.length })}</button>
         )}
         {result.models.length > 0 && <button type="button" className="button primary" disabled={total === 0 || total > MODEL_LIMIT} onClick={() => onTake(listing)}>{t('ModelProviderSettings.listedTake', { value1: total })}</button>}
       </div>

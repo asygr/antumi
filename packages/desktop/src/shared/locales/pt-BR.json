@@ -6731,6 +6731,7 @@
     "listedCount": "{value1} modelos",
     "listedTake": "Use os modelos verificados {value1}",
     "listedTakeAll": "Usar todos os {value1} modelos",
+    "listedTakeFound": "Usar os {value1} modelos encontrados",
     "tooManyModels": "Um provedor possui no máximo {value1} modelos.",
     "limitContext": "Contexto",
     "limitOutput": "Saída máxima",
