@@ -42,7 +42,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal } from '@antumi/protocol'
+import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
@@ -70,6 +70,8 @@ import type { PullRequestService } from './pull-request-service'
 import { PetLibrary } from './pet-library'
 import { DanmakuCorpusStore } from './danmaku-corpus'
 import { createRpcHandlers } from './rpc-handlers'
+import { UserQuestions } from './user-questions'
+import { Proposals } from './proposals'
 import { ConfigImportStore, ConfigTransferService } from './config-transfer'
 import { SessionImports } from './session-imports'
 import { SquadService } from './squad-service'
@@ -85,6 +87,8 @@ import { GitFavoriteStore } from './git-favorite-store'
 import { joinLinks, TaskStore } from './task-store'
 import { UsageLimitResumes } from './usage-limit-resume'
 import { ScheduleService } from './schedule-service'
+import { HomeRunNotes } from './home-run-notes'
+import { runPrecheck } from './routine-precheck'
 import { RoutineService, routineSummary } from './routine-service'
 import { UsageService } from './usage-service'
 import { ListPrices } from './list-prices'
@@ -205,6 +209,7 @@ let squadCalls: SquadCallService | undefined
 let taskCalls: TaskCallService | undefined
 let workNotes: WorkNotes | undefined
 let delegationDelivery: DelegationDeliveryService | undefined
+let userQuestions: UserQuestions | undefined
 let sourceFixes: SourceFixService | undefined
 let sourceInvestigations: SourceInvestigationService | undefined
 // A source run core stopped for its issue's change, in either stage: nothing core does on its own
@@ -314,10 +319,12 @@ const conversations = new ConversationService(
       squadCalls?.tick()
       taskCalls?.tick()
       delegationDelivery?.tick()
+      userQuestions?.tick()
       refreshAwake()
     } else if (event.type === 'deleted') {
       sourceInvestigations?.deleted(event.id)
       server?.broadcast('conversations.deleted', { id: event.id })
+      userQuestions?.forget(event.id)
       mobile.conversationDeleted(event.id)
       webhooks.conversationDeleted(event.id)
       smallModels.interruptConversation(event.id)
@@ -460,6 +467,8 @@ const service = new TaskService(
       pullRequests.current?.taskChanged(event.task)
       sourceOwnersChanged()
       if (!event.sourceOnly) schedules.taskChanged(event.task)
+      // What its agent asked no longer matters.
+      if (isTaskOver(event.task.status) && event.task.conversationId) userQuestions?.close(event.task.conversationId)
       queueMicrotask(() => void sourceFixes?.tick())
       refreshAwake()
     } else {
@@ -791,13 +800,16 @@ const schedules = new ScheduleService(paths.database, {
   emit: (runs) => {
     server?.broadcast('schedules.changed', { runs })
     refreshAwake()
+    // A source run may be waiting for its agent's wake-up.
+    queueMicrotask(() => { sourceInvestigations?.changed(); void sourceFixes?.tick() })
   },
   limitChanged: (conversationId, limit) => limits.announce(conversationId, limit),
   routines: {
     pass: () => routines.pass(),
     get: (id) => routines.get(id),
     pickAgent: (routine) => routines.pickAgent(routine),
-    runChanged: (run) => routines.runChanged(run)
+    runChanged: (run) => routines.runChanged(run),
+    runAsking: (id, ref) => routines.runAsking(id, ref)
   }
 })
 const automation = new UsageAutomation(paths.database, {
@@ -815,6 +827,8 @@ const automation = new UsageAutomation(paths.database, {
 })
 // Speaks for the scheduler on the usage-limit cards; built after it, called only once runs change.
 const limits = new UsageLimitResumes(schedules, conversations, standingUsage, notifyChatItems, Date.now, (agent, spent) => accounts.switchFrom(agent, spent, usage.list(), Date.now()))
+const homeRunNotes = new HomeRunNotes(paths.database, (id, note) => conversations.placeRunNote(id, note))
+conversations.setRunNotes(homeRunNotes)
 // Makes the scheduler's runs for what comes due; built after it, called only from its passes.
 const routines = new RoutineService(paths.database, {
   schedules,
@@ -828,12 +842,21 @@ const routines = new RoutineService(paths.database, {
     start: (id, unattended) => service.start(id, undefined, unattended)
   },
   unattendedMode: () => chatSettings.current().unattendedMode,
+  noteHome: (profileId, note) => {
+    const profile = profiles.saved(profileId)
+    const home = profile?.homeConversationId ? conversationsStore.get(profile.homeConversationId) : null
+    if (profile && home && isHome(home, profile)) homeRunNotes.add(home.id, note)
+  },
   squads: { get: (id) => squads.get(id) },
   // Work handed out as a board task or to a team: whose it is, and whether any of it waits on the user.
   handedOut: {
     by: (conversation) => taskCalls?.handedOutBy(conversation) ?? squadCalls?.handedOutBy(conversation) ?? null,
     ownerWaits: (id) => (taskCalls?.ownerWaits(id) ?? false) || (squadCalls?.ownerWaits(id) ?? false)
   },
+  asks: (runId, proposals) => userQuestions?.runAsks(runId, proposals) ?? false,
+  followUps: (runId) => userQuestions?.followUps(runId) ?? [],
+  answered: (ref) => userQuestions?.runAnswered(ref) ?? null,
+  precheck: (precheck, folder, signal) => runPrecheck(terminals, precheck, folder, signal),
   emit: (list) => {
     server?.broadcast('routines.changed', { routines: list })
     server?.broadcast('mobile.routinesChanged', { routines: list.map(routineSummary) })
@@ -911,7 +934,7 @@ const memories = new AgentMemoryService(memoryStore, {
   },
   squadRun: (id) => squads.runOf(id),
   teamCaller: (taskId) => squadCalls?.callerOf(taskId) ?? null,
-  changed: (profileId) => server?.broadcast('agentMemories.changed', { profileId }),
+  changed: (profileId, pending) => server?.broadcast('agentMemories.changed', { profileId, pending }),
   unreadable: (directory, reason) => console.error(`[antumi-core] agent memory: ${directory} is given no project entries: ${reason}`)
 })
 browser.onPageServed((conversationId) => memories.readOutside(conversationId))
@@ -931,8 +954,10 @@ conversations.setDelegationStatus((id) => {
   const agents = profiles.summary(id)
   const teams = squadCalls?.summary(id)
   const tasks = taskCalls?.summary(id)
-  return !agents && !teams?.open && !tasks?.open ? undefined
-    : { open: (agents?.open ?? 0) + (teams?.open ?? 0) + (tasks?.open ?? 0), awaiting: (agents?.awaiting ?? 0) + (teams?.awaiting ?? 0) + (tasks?.awaiting ?? 0), writing: agents?.writing ?? false }
+  const review = (teams?.review ?? 0) + (tasks?.review ?? 0)
+  const asksCaller = (agents?.asksCaller ?? 0) + (tasks?.asksCaller ?? 0)
+  return !agents && !teams?.open && !tasks?.open && !review ? undefined
+    : { ...(review ? { review } : {}), ...(asksCaller ? { asksCaller } : {}), open: (agents?.open ?? 0) + (teams?.open ?? 0) + (tasks?.open ?? 0), awaiting: (agents?.awaiting ?? 0) + (teams?.awaiting ?? 0) + (tasks?.awaiting ?? 0), writing: agents?.writing ?? false }
 })
 conversations.setDelegationAvailable((id) => profiles.delegates(id) || Boolean(squadCalls?.targets(id).length))
 
@@ -1064,7 +1089,7 @@ const chatSettings = new ChatSettingsStore(paths.chatSettings, (settings) => {
   conversations.setAgentDefaultModels(settings.agentDefaultModels ?? {})
   codingRules?.setEnabled(settings.codingRulesEnabled ?? false)
   plugins.setDeveloperMode(settings.pluginDeveloperMode ?? false)
-  conversations.setCapacity(settings, () => { schedules.kick(); squads.tick(); profiles.tick(); squadCalls?.tick(); taskCalls?.tick(); delegationDelivery?.tick(); channels?.tick(); sourceInvestigations?.changed(); void sourceFixes?.tick() })
+  conversations.setCapacity(settings, () => { schedules.kick(); squads.tick(); profiles.tick(); squadCalls?.tick(); taskCalls?.tick(); delegationDelivery?.tick(); userQuestions?.tick(); channels?.tick(); sourceInvestigations?.changed(); void sourceFixes?.tick() })
   wire.setEnabled(settings.wireLog ?? false)
   void autoArchive.sweep()
   void worktreeAutoClean.sweep()
@@ -1142,7 +1167,7 @@ service.setHandedOut({ note: (task) => handedOutTasks.note(task), withCaller: (i
 conversations.setPlanRun((conversation) => handedOutTasks.planRun(conversation))
 conversations.setHandedOutTask((conversation) => handedOutTasks.handedOutBy(conversation) !== null)
 conversations.setHandsOutTasks(true)
-const notes = new WorkNotes(paths.database, (id) => handedOutItems({ calls: profiles.calls(id), teams: teamCalls.list(id), tasks: handedOutTasks.list(id) }))
+const notes = new WorkNotes(paths.database, (id) => handedOutItems({ calls: profiles.calls(id), teams: teamCalls.list(id), tasks: handedOutTasks.list(id), recent: profiles.recentlyDone(id) }))
 workNotes = notes
 conversations.setWorkNotes(notes)
 service.setWorkspaceStarts((id) => teamCalls.starts(id))
@@ -1156,6 +1181,31 @@ delivery.register(handedOutTasks.deliverySource())
 delivery.register(handedOutTasks.questionSource())
 conversations.setDelegationDelivery(delivery)
 delegationDelivery = delivery
+const questions = new UserQuestions(paths.database, {
+  chats: conversations,
+  ready: async ({ id, taskId }) => {
+    const conversation = conversations.get(id)
+    if (!conversation.sessionId) sourceInvestigations?.userResuming(id)
+    if (!taskId) {
+      if (!conversation.sessionId) await conversations.continue(id, undefined, undefined, false, true)
+      return
+    }
+    try { service.checkChatSend(taskId, conversation) } catch { await service.resumeChat(taskId, undefined, true) }
+  },
+  checkAnswer: ({ id, taskId }) => { if (taskId) service.checkResumeChat(taskId, id) },
+  runOf: (id, ref) => routines.runAsking(id, ref),
+  runChanged: () => routines.questionChanged(),
+  proposals: new Proposals({
+    profiles, routines,
+    squad: (id) => squads.get(id),
+    providerName: (id) => modelProviders.get(id)?.name ?? null,
+    toolsOff: () => antumiToolsOff(chatSettings.current().antumiTools),
+    unattendedMode: () => chatSettings.current().unattendedMode
+  })
+})
+conversations.setUserQuestions(questions)
+userQuestions = questions
+conversations.setWakes(schedules)
 
 const terminalCommands = new TerminalCommandStore(paths.database, (commands) => server?.broadcast('terminalCommands.changed', { commands }))
 const bookmarks = new BookmarkStore(paths.database, (list) => server?.broadcast('bookmarks.changed', { bookmarks: list }))
@@ -1198,7 +1248,11 @@ usage.onManualRefresh(() => void pluginSystem?.quotas.refresh())
 const autoArchive = new ConversationAutoArchive(
   () => chatSettings.current().autoArchiveDays,
   (before) => conversationsStore.idleSince(before),
-  (id) => conversations.setArchived(id, true)
+  // One with something left open, however long, is to go on.
+  async (id) => {
+    if (conversations.leftOpen(id) || conversations.get(id).userQuestion) throw new Rejection('conversation-running')
+    await conversations.setArchived(id, true)
+  }
 )
 const worktreeAutoClean = new WorktreeAutoClean(
   () => chatSettings.current().worktreeCleanDays,
@@ -1255,7 +1309,7 @@ conversations.setAgentStartTimeoutSeconds(initialChatSettings.agentStartTimeoutS
 conversations.setAgentDefaultModels(initialChatSettings.agentDefaultModels)
 codingRules.setEnabled(initialChatSettings.codingRulesEnabled)
 plugins.setDeveloperMode(initialChatSettings.pluginDeveloperMode)
-conversations.setCapacity(initialChatSettings, () => { schedules.kick(); squads.tick(); profiles.tick(); squadCalls?.tick(); taskCalls?.tick(); delegationDelivery?.tick(); channels?.tick(); sourceInvestigations?.changed(); void sourceFixes?.tick() })
+conversations.setCapacity(initialChatSettings, () => { schedules.kick(); squads.tick(); profiles.tick(); squadCalls?.tick(); taskCalls?.tick(); delegationDelivery?.tick(); userQuestions?.tick(); channels?.tick(); sourceInvestigations?.changed(); void sourceFixes?.tick() })
 wire.setEnabled(initialChatSettings.wireLog)
 
 const hasAttachedClient = (sessionId: string): boolean => {
@@ -1284,6 +1338,8 @@ daemon.onEvent((event) => {
     }
   } else if (event.event === 'exit') {
     sessionStream.forget(sessionId)
+    // A routine's precheck: no agent, so it spent nothing and nothing it was is shown.
+    if (terminals.isQuiet(sessionId)) return terminals.handleExit(sessionId, event.exitCode)
     const installation = terminals.list().some((terminal) => terminal.sessionId === sessionId && !terminal.conversationId && terminal.command)
     notifyAttached(sessionId, (connection) => connection.notify('sessions.exit', { sessionId, exitCode: event.exitCode }))
     conversations.handleExit(sessionId, event.exitCode)
@@ -1315,6 +1371,7 @@ daemon.onConnect(() => {
       await squadCalls?.reconcile()
       await taskCalls?.reconcile()
       delegationDelivery?.tick()
+      userQuestions?.tick()
       await conversations.tidyDelegates()
       await profiles.forgetCalls()
       void environment.check(true).catch((error: unknown) => console.error('[antumi-core] agent discovery failed', error))
@@ -1402,7 +1459,9 @@ sourceInvestigations = new SourceInvestigationService(new SourceInvestigationSto
   },
   getConversation: (id) => { try { return conversations.get(id) } catch { return null } },
   idle: (id) => conversations.agentIdle(id),
-  pendingDelivery: (id) => delivery.hasPending(id),
+  pendingDelivery: (id) => delivery.hasPending(id) || questions.delivering(id),
+  leftOpen: (id) => conversations.leftOpen(id),
+  wakeCalledOff: (id) => conversations.wakeCalledOff(id),
   receipt: (id, ref) => {
     const state = conversations.sourceDeliveryReceipt(id, ref, sourceInvestigations?.pending(id)?.submitted ? 'submitted' : 'uncertain')?.state
     return state === 'submitted' || state === 'uncertain' ? state : null
@@ -1515,6 +1574,9 @@ sourceFixes = new SourceFixService(new SourceFixStore(paths.database), {
   checks: sourceRunChecks,
   stopTurn: async (task) => { if (task.conversationId) await stopSourceRunTurn(task.conversationId) },
   sent: (task, ref) => !!task.conversationId && sourceRunDelivered(task.conversationId, ref),
+  answering: (task) => !!task.conversationId && questions.delivering(task.conversationId),
+  leftOpen: (task) => task.conversationId ? conversations.leftOpen(task.conversationId) : null,
+  wakeCalledOff: (task) => !!task.conversationId && conversations.wakeCalledOff(task.conversationId),
   resume: async (task) => { await service.resumeChat(task.id) },
   questions: sourceQuestions,
   writebackSettled: (task) => writeback.settled(task.id),
@@ -1775,6 +1837,7 @@ async function shutdown(): Promise<void> {
   autoArchive.stop()
   worktreeAutoClean.stop()
   await delegationDelivery?.close()
+  await userQuestions?.stop()
   await squadCalls?.close()
   await taskCalls?.close()
   workNotes?.close()
@@ -1809,6 +1872,7 @@ async function shutdown(): Promise<void> {
   await sourceUpdates?.close()
   sourceUpdateStore.close()
   store.close()
+  homeRunNotes.close()
   conversationsStore.close()
   runs.close()
   turns.close()

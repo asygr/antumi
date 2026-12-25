@@ -10,7 +10,7 @@ export type MessageTag = typeof tag
 export type NoValues = Record<string, never>
 
 // Rich text only tr() can show.
-export type TaggedKey = "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
+export type TaggedKey = "RoutineEditor.precheckHint" | "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe" | "SchedulePicker.runsUnattendedInMode" | "ChatFind.failedToLoadEarlierMessages" | "RoutinesView.scheduledPermissions" | "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe" | "SchedulesPanel.runASpecifiedTaskOrConversationOnceStarts" | "SchedulesPanel.keepComputerAwakeIsOffSchedulesWillNot" | "SourceInboxView.syncFailed_1794" | "SourceInboxView.importedAsTaskChooseItsProjectsNext" | "SquadLaunchDialog.recommended" | "TaskDetail.cancelledReopen" | "TaskDetail.cancelledBecauseReopen"
 
 export interface MessageValues {
   "ModelRoutePicker.label": NoValues
@@ -125,6 +125,9 @@ export interface MessageValues {
   "RoutineEditor.intoHome": NoValues
   "RoutineEditor.intoNewHint": NoValues
   "RoutineEditor.intoHomeHint": { name: unknown }
+  "RoutineEditor.noteHome": NoValues
+  "RoutineEditor.noteHomeHint": NoValues
+  "RoutineEditor.noteHomeLater": NoValues
   "RoutineEditor.intoHomeAllowed": NoValues
   "RoutineEditor.handoff": NoValues
   "RoutineEditor.handoffEnable": NoValues
@@ -175,14 +178,33 @@ export interface MessageValues {
   "RoutineEditor.hourInterval": NoValues
   "RoutineEditor.triggerMinute": NoValues
   "RoutineEditor.minuteRange": NoValues
+  "RoutineEditor.precheck": NoValues
+  "RoutineEditor.precheckEvery": NoValues
+  "RoutineEditor.precheckCommand": NoValues
+  "RoutineEditor.precheckTimeout": NoValues
+  "RoutineEditor.precheckHint": { code: MessageTag }
+  "RoutineEditor.precheckTimeoutRange": { max: unknown }
+  "RoutineEditor.precheckNeedsProject": NoValues
   "RoutineEditor.runsOnlyWhenYouClickRunNow": NoValues
   "RoutineEditor.chooseAWeekday": NoValues
   "RoutineEditor.next": { value1: unknown }
   "RoutineEditor.runsUnattendedInModeNothingRunsWhileThe": { value1: unknown; settings: string; link: MessageTag }
   "RoutineEditor.create": NoValues
+  "RoutineRunNotice.completed": { at: unknown }
+  "RoutineRunNotice.failed": { at: unknown }
+  "RoutineRunNotice.interrupted": { at: unknown }
+  "RoutineRunNotice.notStarted": { at: unknown }
+  "RoutineRunNotice.open": NoValues
   "routines.agentGone": NoValues
   "routines.skippedPreviousRunAwaiting": NoValues
   "routines.pausedByFailuresNotice": { count: unknown }
+  "routines.pausedByPrecheckNotice": { count: unknown }
+  "routines.skippedPrecheck": NoValues
+  "routines.skippedPrecheckExit": { code: unknown }
+  "routines.skippedPrecheckTimeout": NoValues
+  "routines.skippedPrecheckUnavailable": NoValues
+  "routines.skippedPrecheckFolder": NoValues
+  "routines.skippedPrecheckCommand": NoValues
   "routines.tue": NoValues
   "routines.thu": NoValues
   "routines.sat": NoValues
@@ -198,6 +220,7 @@ export interface MessageValues {
   "routines.skippedPreviousRunUnfinished": NoValues
   "routines.cancelled": { value1: unknown }
   "routines.completed": { at: unknown; late: unknown }
+  "routines.completedQuiet": { at: unknown; late: unknown }
   "routines.failed": { value1: unknown; late: unknown }
   "routines.interrupted": { value1: unknown }
   "routines.interrupted_2626": NoValues
@@ -442,9 +465,13 @@ export interface MessageValues {
   "labels.previousRunIsUnfinishedSkippingThisRun": NoValues
   "labels.recurringRuleHasNoTimeSpecified": NoValues
   "labels.routineNeedsInstructionsOrAnImage": NoValues
+  "labels.precheckNotPassed": NoValues
+  "labels.precheckUnavailable": NoValues
+  "labels.routinePrecheckNoProject": NoValues
   "labels.agentExitedWithoutLeavingAResult": NoValues
   "labels.taskHasAlreadyStarted": NoValues
   "labels.taskIsNoLongerRunning": NoValues
+  "labels.conversationArchived": NoValues
   "labels.planAnsweredBeforeItsTime": NoValues
   "labels.youResumedThisConversationYourself": NoValues
   "labels.conversationHandedOffToAnotherAgent": NoValues
@@ -515,7 +542,27 @@ export interface MessageValues {
   "labels.channelNotConnected": NoValues
   "labels.worktreeRootNotIgnored": NoValues
   "labels.worktreeRootInWorktree": NoValues
-  "AgentCoordinator.coordinates": NoValues
+  "labels.memoryUndone": NoValues
+  "labels.memoryHistoryNotFound": NoValues
+  "labels.followUpOpen": NoValues
+  "labels.followUpStopped": NoValues
+  "labels.followUpWorktreeStopped": NoValues
+  "labels.followUpUndelivered": NoValues
+  "labels.followUpParentGone": NoValues
+  "labels.followUpCannotDelegate": NoValues
+  "labels.followUpMemberGone": NoValues
+  "labels.followUpAgentGone": NoValues
+  "labels.followUpNotCallable": NoValues
+  "labels.followUpReadOnly": NoValues
+  "labels.followUpAgentReads": NoValues
+  "labels.followUpFenced": NoValues
+  "labels.followUpLimit": NoValues
+  "labels.followUpMoved": NoValues
+  "labels.followUpWorktreeGone": NoValues
+  "labels.followUpWorktreeMerged": NoValues
+  "labels.followUpWorktreeUnclear": NoValues
+  "labels.followUpQuota": NoValues
+  "labels.followUpFull": NoValues
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
   "AgentCoordinator.confirm": { name: unknown }
@@ -829,16 +876,11 @@ export interface MessageValues {
   "AgentChannels.pairExpired": NoValues
   "AgentChannels.pairAgain": NoValues
   "ProfileEditor.work": NoValues
-  "ProfileEditor.workIdle": NoValues
   "ProfileEditor.none": NoValues
   "ProfileEditor.homeNone": NoValues
   "ProfileEditor.config": NoValues
   "ProfileEditor.routines": NoValues
   "ProfileEditor.routineCount": { count: number | string }
-  "ProfileEditor.routinesSaveHint": NoValues
-  "ProfileEditor.homeSaveHint": NoValues
-  "ProfileEditor.channelsSaveHint": NoValues
-  "ProfileEditor.workUnderWay": { count: unknown }
   "ProfileEditor.workWaiting": { count: unknown }
   "ProfileEditor.agentUnfitForConnections": NoValues
   "ProfileEditor.platformNoLockdown": NoValues
@@ -852,7 +894,6 @@ export interface MessageValues {
   "ProfileEditor.rerollFace": NoValues
   "ProfileEditor.rerollAvatarHint": NoValues
   "ProfileEditor.saved": NoValues
-  "ProfileEditor.savedConfiguration": NoValues
   "ProfileEditor.newDraft": NoValues
   "ProfileEditor.draftRetained": NoValues
   "ProfileEditor.draftMemory": NoValues
@@ -925,8 +966,6 @@ export interface MessageValues {
   "ProfileEditor.memory": NoValues
   "ProfileEditor.memoryOff": NoValues
   "ProfileEditor.memoryCount": { count: number | string }
-  "ProfileEditor.memoryCountWaiting": { count: unknown; waiting: unknown }
-  "ProfileEditor.memorySaveHint": NoValues
   "ProfileEditor.selectAllTargets": NoValues
   "ProfileEditor.selectNoTargets": NoValues
   "ProfileEditor.selectGroup": NoValues
@@ -939,24 +978,14 @@ export interface MessageValues {
   "AgentRoutines.create": NoValues
   "AgentRoutines.on": NoValues
   "AgentRoutines.paused": NoValues
-  "PinnedAgentSection.awaiting": NoValues
-  "PinnedAgentSection.running": NoValues
-  "PinnedAgentSection.idle": NoValues
   "PinnedAgentSection.unread": NoValues
-  "PinnedAgentSection.waiting": { count: number | string }
-  "PinnedAgentSection.toReview": { count: number | string }
-  "PinnedAgentSection.runningMany": { count: unknown }
   "PinnedAgentSection.items": { name: unknown }
   "PinnedDiscussionSection.title": NoValues
   "PinnedDiscussionSection.members": { names: unknown }
-  "AgentWork.handedOut": NoValues
   "AgentWork.handedOutTo": { name: unknown; title: unknown }
   "AgentWork.handedOutAsking": NoValues
   "AgentWork.empty": NoValues
-  "AgentWork.tasks": NoValues
-  "AgentWork.calls": NoValues
   "AgentWork.runs": NoValues
-  "AgentWork.done": NoValues
   "AgentWork.showAll": { count: unknown }
   "AgentWork.fromChannel": NoValues
   "AgentWork.awaiting": NoValues
@@ -970,6 +999,14 @@ export interface MessageValues {
   "AgentWork.runFailed": NoValues
   "AgentWork.runInterrupted": NoValues
   "AgentWork.threads": NoValues
+  "AgentWork.waiting": NoValues
+  "AgentWork.underWay": NoValues
+  "AgentWork.upcoming": NoValues
+  "AgentWork.suggestions": NoValues
+  "AgentWork.suggestionsHint": NoValues
+  "AgentWork.finished": NoValues
+  "AgentWork.wakeUp": NoValues
+  "AgentWork.cancelWake": { at: unknown }
   "AgentHome.title": NoValues
   "AgentHome.hint": NoValues
   "AgentHome.none": NoValues
@@ -1024,6 +1061,7 @@ export interface MessageValues {
   "AgentProfiles.silenceHint": { time: unknown }
   "AgentProfiles.workingHint": NoValues
   "AgentProfiles.noResult": NoValues
+  "AgentProfiles.followUp": { count: unknown }
   "AgentProfiles.details": NoValues
   "AgentProfiles.handleRequest": NoValues
   "AgentProfiles.dispatchHint": NoValues
@@ -1139,6 +1177,9 @@ export interface MessageValues {
   "AgentProfiles.deleteSelectedQuestion": { count: number }
   "AgentProfiles.deleteSelectedDescription": NoValues
   "AgentProfiles.deleteSelectedBlocked": { count: number }
+  "AgentProfiles.develops": NoValues
+  "AgentProfiles.readsOnly": NoValues
+  "AgentProfiles.dispatches": NoValues
   "SchedulePicker.schedule": NoValues
   "SchedulePicker.waitsIfQuotaOrRunSlotsAreUnavailable": NoValues
   "SchedulePicker.whenQuotaResets": NoValues
@@ -1439,6 +1480,8 @@ export interface MessageValues {
   "AutoInvestigation.status.retry-wait": NoValues
   "AutoInvestigation.status.completed": NoValues
   "AutoInvestigation.awaitingReply": NoValues
+  "AutoInvestigation.awaitingWake": NoValues
+  "AutoInvestigation.awaitingWakeReason": NoValues
   "AutoInvestigation.status.failed": NoValues
   "AutoInvestigation.status.skipped": NoValues
   "AutoInvestigation.status.cancelled": NoValues
@@ -1518,9 +1561,11 @@ export interface MessageValues {
   "ConversationChat.messageInsertedDuringTheTurn": NoValues
   "ConversationChat.routineRun": { value1: unknown }
   "ConversationChat.scheduledRun": NoValues
+  "ConversationChat.agentWake": NoValues
   "ConversationChat.expandFullText": NoValues
   "ConversationChat.firstMessageNotSent": { value1: unknown }
   "ConversationChat.contextCompacted": NoValues
+  "ConversationChat.nothingToSay": NoValues
   "ConversationChat.stopping": NoValues
   "ConversationChat.stopAndRetry": NoValues
   "ConversationChat.reconnecting": NoValues
@@ -1968,6 +2013,9 @@ export interface MessageValues {
   "antumiTools.agentSteer": NoValues
   "antumiTools.agentReply": NoValues
   "antumiTools.agentAskCaller": NoValues
+  "antumiTools.askUser": NoValues
+  "antumiTools.wakeMe": NoValues
+  "antumiTools.wakeCancel": NoValues
   "antumiTools.taskDispatch": NoValues
   "antumiTools.taskStatus": NoValues
   "antumiTools.taskMessage": NoValues
@@ -1980,6 +2028,7 @@ export interface MessageValues {
   "antumiTools.resultCount": { count: number | string }
   "antumiTools.pullRequestStatus": NoValues
   "antumiTools.pullRequestCreate": NoValues
+  "antumiTools.propose": NoValues
   "antumiTools.deviceList": NoValues
   "antumiTools.deviceOpen": NoValues
   "antumiTools.deviceClose": NoValues
@@ -2584,7 +2633,6 @@ export interface MessageValues {
   "AgentMarkdown.batchDone": NoValues
   "AgentMarkdown.batchImported": { count: unknown }
   "AgentMarkdown.exportButton": NoValues
-  "AgentMarkdown.exportShort": NoValues
   "AgentDraft.label": NoValues
   "AgentDraft.placeholder": NoValues
   "AgentDraft.generate": NoValues
@@ -2641,6 +2689,8 @@ export interface MessageValues {
   "ManagedComposer.steerHint": NoValues
   "ManagedComposer.notTaken": NoValues
   "ManagedComposer.imagesNeedSteer": NoValues
+  "ManagedComposer.followUpPlaceholder": { keys: unknown }
+  "ManagedComposer.followUpHint": NoValues
   "WechatRemote.title": NoValues
   "WechatRemote.connection": NoValues
   "WechatRemote.description": NoValues
@@ -3669,6 +3719,7 @@ export interface MessageValues {
   "ChatDock.question": { value1: unknown }
   "ChatDock.requestsAwaitingYourResponse": NoValues
   "ChatDock.scheduled": { value1: unknown }
+  "ChatDock.wake": { value1: unknown }
   "ChatDock.manageSchedule": NoValues
   "ChatDock.handlePlanNow": NoValues
   "ChatDock.handlePlanNowHint": NoValues
@@ -3920,6 +3971,9 @@ export interface MessageValues {
   "ChatRequestCards.answeredQuestions": { count: number | string }
   "ChatRequestCards.answeredQuestion": NoValues
   "ChatRequestCards.answeredWithoutSelectingOptions": NoValues
+  "ChatRequestCards.questionDismissed": NoValues
+  "ChatRequestCards.questionReplaced": NoValues
+  "ChatRequestCards.questionNoLongerNeeded": NoValues
   "ChatRequestCards.skippedQuestions": { count: number | string }
   "ChatRequestCards.skippedQuestion": NoValues
   "ChatRequestCards.customAnswer": NoValues
@@ -5196,6 +5250,8 @@ export interface MessageValues {
   "RoutinesSection.runOnceFor": { title: unknown }
   "RoutinesSection.lastFailure": { reason: unknown }
   "RoutinesSection.pausedByFailures": { count: unknown }
+  "RoutinesSection.pausedByPrecheck": { count: unknown }
+  "RoutinesSection.precheckSaidNothing": NoValues
   "RoutinesSection.pausedFor": { reason: unknown }
   "RoutinesSection.templates": NoValues
   "RoutinesSection.mine": NoValues
@@ -5572,6 +5628,7 @@ export interface MessageValues {
   "schedules.resumeFromInterruptionAfterQuotaResets": NoValues
   "schedules.resumeAndSend": NoValues
   "schedules.send": NoValues
+  "schedules.wakeAgent": { note: unknown }
   "schedules.with": { pictures: unknown }
   "schedules.resumeAndSend_2646": NoValues
   "schedules.send_2647": NoValues
@@ -5580,6 +5637,7 @@ export interface MessageValues {
   "schedules.resume": NoValues
   "schedules.couldNotResumeAfterQuotaReset": NoValues
   "schedules.scheduleFailedToStart": NoValues
+  "schedules.wakeFailed": NoValues
   "TaskChat.teamPlanReady": NoValues
   "TaskChat.assignedToDevelopmentSquad": NoValues
   "TaskChat.savedExecuteAfterDependenciesFinish": NoValues
@@ -5692,6 +5750,11 @@ export interface MessageValues {
   "TodoPanel.items": NoValues
   "TodoPanel.oneItemPerLine": NoValues
   "TodoPanel.locateInChat": NoValues
+  "TodoMarks.openLink": { text: unknown }
+  "TodoMarks.handOver": NoValues
+  "TodoMarks.handOverHint": NoValues
+  "TodoMarks.handedOver": NoValues
+  "TodoMarks.doneByAgent": NoValues
   "TranslateButton.translatedBy": { value1: unknown }
   "TranslateButton.translatedByThisAgentSDefaultModel": NoValues
   "TranslateButton.viewTranslation": { by: unknown }
@@ -7107,6 +7170,37 @@ export interface MessageValues {
   "AgentMemories.noteTitle": { name: unknown }
   "AgentMemories.noteHint": NoValues
   "AgentMemories.thisProject": { name: unknown }
+  "AgentMemories.view": NoValues
+  "AgentMemories.entries": NoValues
+  "AgentMemories.history": NoValues
+  "AgentMemories.historyEmpty": NoValues
+  "AgentMemories.historyFailed": { reason: unknown }
+  "AgentMemories.added": NoValues
+  "AgentMemories.dropped": NoValues
+  "AgentMemories.rewrote": NoValues
+  "AgentMemories.showRest": { count: unknown }
+  "AgentMemories.acceptedByYou": NoValues
+  "AgentMemories.undo": NoValues
+  "AgentMemories.undone": NoValues
+  "AgentMemories.undoPartly": { count: number | string; reasons: unknown }
+  "AgentMemories.undoNothing": { reasons: unknown }
+  "AgentMemories.undoFull": NoValues
+  "AgentMemories.undoSkip.gone": NoValues
+  "AgentMemories.undoSkip.changed": NoValues
+  "AgentMemories.undoSkip.present": NoValues
+  "AgentMemories.undoSkip.duplicate": NoValues
+  "AgentMemories.reviewHeld": { count: unknown }
+  "AgentMemories.clearConfirmUndoable": { name: unknown; count: number | string }
+  "AgentMemories.waitsAgain": NoValues
+  "AgentMemories.undoPendingFull": { count: unknown }
+  "AgentMemories.undoReviewFull": { count: unknown }
+  "AgentMemories.clearHistory": NoValues
+  "AgentMemories.clearHistoryConfirm": { name: unknown }
+  "AgentMemories.settings": NoValues
+  "AgentMemories.reviewOn": NoValues
+  "AgentMemories.reviewOff": NoValues
+  "AgentMemories.takesEffect": NoValues
+  "AgentMemories.asksFirst": NoValues
   "memoryTools.save": NoValues
   "memoryTools.saved": NoValues
   "memoryTools.notSaved": NoValues
@@ -8187,10 +8281,75 @@ export interface MessageValues {
   "HostChoice.imagesNotMoved": { host: unknown }
   "HostChoice.fixedByIssue": { host: unknown }
   "HostChoice.noHandoff": NoValues
+  "HostChoice.noPrecheck": NoValues
   "HostChoice.modeThere": { host: unknown; was: unknown }
   "ProjectWorktreeRootDialog.hint": NoValues
   "ProjectWorktreeRootDialog.followGlobal": NoValues
   "ProjectWorktreeRootDialog.current": { path: unknown }
+  "ProposalCard.agent": NoValues
+  "ProposalCard.routine": NoValues
+  "ProposalCard.tab": { name: unknown }
+  "ProposalCard.when": NoValues
+  "ProposalCard.startsPaused": { when: unknown }
+  "ProposalCard.runner": NoValues
+  "ProposalCard.agentGone": NoValues
+  "ProposalCard.unattended": NoValues
+  "ProposalCard.allowed": NoValues
+  "ProposalCard.careful": NoValues
+  "ProposalCard.waits": { mode: unknown }
+  "ProposalCard.reads": { mode: unknown }
+  "ProposalCard.projects": NoValues
+  "ProposalCard.noProjects": NoValues
+  "ProposalCard.homeProjects": NoValues
+  "ProposalCard.conversation": NoValues
+  "ProposalCard.reuse": NoValues
+  "ProposalCard.home": NoValues
+  "ProposalCard.noted": NoValues
+  "ProposalCard.handoff": NoValues
+  "ProposalCard.handoffStarts": { name: unknown }
+  "ProposalCard.handoffKept": { name: unknown }
+  "ProposalCard.handoffNote": NoValues
+  "ProposalCard.purpose": NoValues
+  "ProposalCard.engine": NoValues
+  "ProposalCard.files": NoValues
+  "ProposalCard.develops": NoValues
+  "ProposalCard.readOnly": NoValues
+  "ProposalCard.skills": NoValues
+  "ProposalCard.callable": NoValues
+  "ProposalCard.none": NoValues
+  "ProposalCard.rules": NoValues
+  "ProposalCard.rulesOff": NoValues
+  "ProposalCard.prompt": NoValues
+  "ProposalCard.instructions": NoValues
+  "ProposalCard.empty": NoValues
+  "ProposalCard.characters": { count: number }
+  "ProposalCard.decline": NoValues
+  "ProposalCard.edit": NoValues
+  "ProposalCard.create": NoValues
+  "ProposalCard.waiting": { name: unknown }
+  "ProposalCard.created": { name: unknown }
+  "ProposalCard.open": NoValues
+  "ProposalCard.declined": { name: unknown }
+  "ProposalCard.failed": { name: unknown; reason: unknown }
+  "ProposalCard.said": { name: unknown; text: unknown }
+  "ProposalCard.replaced": { name: unknown }
+  "ProposalCard.closed": { name: unknown }
+  "AgentStatus.answer": NoValues
+  "AgentStatus.confirm": NoValues
+  "AgentStatus.waiting": { count: number | string }
+  "AgentStatus.toReview": { count: number | string }
+  "AgentStatus.runningMany": { count: unknown }
+  "AgentStatus.wake": { at: unknown }
+  "AgentStatus.patrol": { at: unknown }
+  "AgentStatus.routine": { title: unknown; at: unknown }
+  "AgentStatus.idle": { ago: unknown }
+  "AgentStatus.unused": NoValues
+  "AgentStatus.suggestions": { count: number | string }
+  "AgentCallFollowUp.ask": NoValues
+  "AgentCallFollowUp.title": { name: unknown }
+  "AgentCallFollowUp.hint": NoValues
+  "AgentCallFollowUp.placeholder": NoValues
+  "AgentCallFollowUp.send": NoValues
   "DevicePanel.title": NoValues
   "DevicePanel.hide": NoValues
   "DevicePanel.emulator": NoValues

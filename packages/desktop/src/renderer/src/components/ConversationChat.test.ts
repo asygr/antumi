@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { createRpcClient, handoffMessage, type ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
+import { createRpcClient, handoffMessage, scheduledRunMessage, UNATTENDED_NOTE, type ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { useChat } from '../chat-state'
 import { useInitialMessages } from '../initial-messages'
@@ -55,6 +55,42 @@ it('offers copy without a turn time or fork on a background reply', () => {
   expect(html).not.toContain('chat-message-time')
 })
 
+it('shows a reply with nothing to say as a line, not the agent\'s word for it', () => {
+  const reply: ChatItem = { kind: 'assistant', id: 'a', stageId: 'first', at: 2, revision: 2, text: 'NO_REPLY', streaming: false, quiet: true }
+  const turn: ChatItem = { kind: 'turn', id: 'turn:next', stageId: 'first', revision: 1, at: 3, state: 'completed', error: null, durationMs: 1000, usage: null }
+  useChat.setState({ [conversation.id]: { items: [next, reply, turn], before: null } }, true)
+  const html = render()
+  expect(html).toContain('没有要告诉你的')
+  expect(html).not.toContain('NO_REPLY')
+})
+
+it('holds back a run\'s reply while it may yet be only that word, and shows it once it says more', () => {
+  const run = message('run', scheduledRunMessage(UNATTENDED_NOTE, '看一圈', '晨报', true))
+  const saying = (text: string): ChatItem => ({ kind: 'assistant', id: 'a', stageId: 'first', at: 2, revision: 1, text, streaming: true })
+  const shown = (text: string) => { useChat.setState({ [conversation.id]: { items: [run, saying(text)], before: null } }, true); return render() }
+  expect(shown('NO_REP')).not.toContain('class="chat-assistant"')
+  expect(shown('NO_REPLY')).not.toContain('class="chat-assistant"')
+  expect(shown('No changes to CI')).toContain('No changes to CI')
+})
+
+describe('a routine\'s run noted in its agent\'s home', () => {
+  const run = { ...conversation, id: '33333333-3333-4333-8333-333333333333' }
+  const noted: ChatItem = {
+    kind: 'notice', id: 'routine-run:r', stageId: 'first', at: 2, revision: 1, level: 'info', text: '旧客户端看到的文字',
+    routineRun: { runId: 'r', title: '夜间巡检', at: 0, outcome: 'completed', result: '两个检查没过', error: null, conversationId: run.id }
+  }
+
+  it('shows which it was, how its result begins and the way to it, while its conversation is there', () => {
+    useChat.setState({ [conversation.id]: { items: [next, noted], before: null } }, true)
+    testCore.setState({ conversations: { [run.id]: run } })
+    const html = render()
+    for (const text of ['夜间巡检', '完成', '两个检查没过', '打开运行']) expect(html).toContain(text)
+    expect(html).not.toContain('旧客户端看到的文字')
+    testCore.setState({ conversations: {} })
+    expect(render()).not.toContain('打开运行')
+  })
+})
+
 describe('a conversation locked down for a chat platform', () => {
   const channel = { channelId: '22222222-2222-4222-8222-222222222222', platform: 'feishu' as const, asker: 'ou_1', place: 'oc_1' }
 
@@ -83,6 +119,16 @@ describe('images in a member’s input', () => {
     const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['chat-images', 'managed-steer-images'], close() {}, closed: Promise.resolve() }
     testCore.setState({ rpc })
     saveComposerDraft(draftKey, EMPTY_DRAFT)
+  })
+
+  it('takes only words for one that is done, to go on with', () => {
+    saveComposerDraft(draftKey, { ...EMPTY_DRAFT, text: '再补一条测试' })
+    const html = renderToStaticMarkup(createElement(ManagedComposer, { conversation: member, way: 'followUp' }))
+    expect(html).toContain('它做完了')
+    expect(html).toContain('结果照常交回主会话')
+    expect(html).not.toContain('type="file"')
+    expect(html).not.toContain('data-working')
+    expect(html).toContain('class="button ghost chat-steer-button">交给它</button>')
   })
 
   it('shows the image picker and makes an image-only draft sendable as a steer', () => {

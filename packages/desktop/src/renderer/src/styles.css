@@ -8448,7 +8448,24 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-ask-count { font-size: 12px; font-variant-numeric: tabular-nums; }
 .chat-ask-async { flex-shrink: 0; font-size: 12px; white-space: nowrap; }
 .chat-ask-question { font-weight: 600; overflow-wrap: anywhere; }
+.chat-ask-context { margin: 0; max-height: 120px; overflow-y: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-ask-hint { margin-left: 8px; font-size: 12px; font-weight: 400; }
+
+/* What an agent proposes the user make: its facts as named rows, then the text it would be told. */
+.chat-proposal { gap: 10px; }
+.chat-proposal-head { display: flex; align-items: center; gap: 8px; }
+.chat-proposal-head > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--text-muted); }
+.chat-proposal-head > .chat-ask-chip { flex-shrink: 0; }
+.chat-proposal-facts { display: grid; gap: 4px; margin: 0; font-size: 12px; }
+.chat-proposal-facts > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 8px; }
+.chat-proposal-facts dt { color: var(--text-muted); }
+.chat-proposal-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-proposal-path { display: block; }
+.chat-proposal-text > summary { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; list-style: none; }
+.chat-proposal-text > summary svg { width: 12px; height: 12px; }
+.chat-proposal-text[open] > summary svg { transform: rotate(90deg); }
+.chat-proposal-text > pre { margin: 6px 0 0; padding: 8px 10px; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-proposal-reason { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 
 .chat-ask-options {
   display: flex;
@@ -8655,6 +8672,26 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-notice-toggle { flex-shrink: 0; padding: 1px 0 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .chat-notice-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .chat-notice-text[data-open] { white-space: pre-wrap; overflow-wrap: anywhere; cursor: auto; }
+
+/* How a routine's run came out, noted in its agent's home conversation. */
+.chat-routine-run {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--chat-font-small, 12px);
+}
+.chat-routine-run-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-routine-run-head > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--text-muted); }
+.chat-routine-run-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.chat-routine-run-state { flex-shrink: 0; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chat-routine-run-state:is([data-outcome='failed'], [data-outcome='not-started']) { color: var(--danger); }
+.chat-routine-run-head > .link-button { flex-shrink: 0; margin-left: auto; }
+.chat-routine-run > p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+/* The start of it: the run has the rest. */
+.chat-routine-run-result { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; white-space: pre-line; }
 
 /* A mark across the conversation, such as where its context was compacted. */
 .chat-divider {
@@ -11264,6 +11301,7 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .overview-todo-line-sourced { align-items: flex-start; padding-block: 4px; }
 .overview-todo-line-sourced > input { margin-top: 3px; }
 .overview-todo-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.overview-todo-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .overview-todo-source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .overview-todo-source { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
 .overview-todo-source > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -11566,6 +11604,10 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .routine-run-when { min-width: 72px; font-variant-numeric: tabular-nums; }
 .routine-run-open { font-size: 12px; flex-shrink: 0; }
 .routine-run-result { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.routine-run:has(.routine-run-precheck[open]) { align-items: baseline; }
+.routine-run-precheck { flex: 1; min-width: 0; }
+.routine-run-precheck summary { width: fit-content; cursor: pointer; }
+.routine-run-precheck pre { max-height: 240px; margin: 4px 0 6px; padding: 8px 10px; overflow: auto; border-radius: var(--radius-sm); background: var(--surface-muted); color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .routine-run-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The routine editor: a dialog over the page, its schedule set from presets. */
@@ -11602,6 +11644,13 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .routine-editor-handoff-start { display: inline-flex; align-items: center; gap: 6px; }
 .routine-editor-handoff-note { display: grid; gap: 4px; }
 .routine-editor-handoff-note .input { width: 100%; min-height: 48px; padding: 8px 10px; resize: vertical; font: inherit; font-size: 13px; line-height: 1.5; }
+.routine-editor-precheck > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; cursor: pointer; }
+.routine-editor-precheck > summary > svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-muted); }
+.routine-editor-precheck[open] > summary > svg { transform: rotate(90deg); }
+.routine-editor-precheck-now { min-width: 0; overflow: hidden; color: var(--text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.routine-editor-precheck-fields { display: grid; gap: 8px; padding-top: 6px; }
+.routine-editor-precheck-command { width: 100%; min-height: 48px; padding: 8px 10px; resize: vertical; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.routine-editor-precheck-time { width: 88px; height: 32px; padding: 0 8px; }
 /* Templates to start a routine from: rows of the same list the routines are, with what each does
    and when. The tabs above choose between the two lists. */
 .routine-template-when { display: inline-flex; align-items: center; gap: 4px; }
@@ -12602,7 +12651,14 @@ button.squad-member-main { cursor: pointer; }
 .todo-items { margin: 0; padding: 4px 0; list-style: none; }
 .todo-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 12px; font-size: 13px; }
 .todo-item:hover { background: var(--fill); }
-.todo-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.todo-item-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.todo-item-text { min-width: 0; overflow-wrap: anywhere; }
+/* The page a to-do is about, and what became of it: in the panel and the overview alike. */
+.todo-page { flex-shrink: 0; align-self: center; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--radius-xs); color: var(--text-3); }
+.todo-page:hover { background: var(--fill-2); color: var(--text); }
+.todo-page:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.todo-page svg { width: 12px; height: 12px; }
+.todo-mark { flex-shrink: 0; font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .todo-locate-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .todo-item:not([data-done]) .todo-locate-button:hover { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 2px; }
 .todo-locate-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }

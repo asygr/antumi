@@ -271,7 +271,7 @@ export function createRpcHandlers(
     if (!wechat) throw new Rejection('wechat-unavailable')
     return wechat
   }
-  const hello = () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: packageJson.version, home: { path: homedir(), windows: process.platform === 'win32' }, worktreesDefault: worktrees.defaultRoot(), maxFrameBytes: RPC_MAX_FRAME_BYTES, hostId, hostName: hostName(), features: CORE_FEATURES.filter((feature) => (feature !== 'agent-proxy' || Boolean(agentProxy)) && (!['web-access', 'web-scan-sign-in'].includes(feature) || Boolean(web)) && (feature !== 'devices' || Boolean(devices)) && (!['agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups', 'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions', 'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles', 'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile', 'caller-permission-mode', 'read-only-by-instruction', 'agent-avatar', 'agent-profile-draft', 'agent-profile-markdown-url', 'agent-profile-markdown-folder'].includes(feature) || Boolean(profiles)) && (!['agent-memory', 'agent-memory-review'].includes(feature) || Boolean(memories)) && (feature !== 'project-star' || Boolean(projectStar)) && (feature !== 'bookmarks' || Boolean(bookmarks)) && (feature !== 'browser-history' || Boolean(browserHistory)) && (feature !== 'browser-sites' || Boolean(browserSites)) && (!['pets', 'pets-ecosystem', 'pets-community-thumbnails'].includes(feature) || Boolean(pets)) && (!['squads', 'source-squads', 'squad-permission-mode', 'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'].includes(feature) || Boolean(squads)) && (!['squad-calls', 'squad-call-projects'].includes(feature) || Boolean(squadCalls)) && (feature !== 'task-calls' || Boolean(taskCalls && profiles)) && pluginFeatureReady(feature, plugins, pluginParts) && (!['skills-library', 'skills-search', 'skills-activation', 'skills-import-folder', 'skills-learned'].includes(feature) || Boolean(skills)) && (feature !== 'mcp-servers' || Boolean(mcpServers)) && (feature !== 'small-model-stats' || Boolean(smallModels)) && (!['model-providers', 'model-provider-models', 'model-provider-gemini', 'new-api-quota-refresh', 'cc-switch-import'].includes(feature) || Boolean(modelProviders)) && (feature !== 'agent-accounts' || Boolean(accounts)) && (!['pull-requests', 'pull-requests-gitlab', 'pull-requests-cnb'].includes(feature) || Boolean(pullRequests)) && (!['mobile', 'mobile-project-folders', 'mobile-draft-completions'].includes(feature) || Boolean(mobile)) && (feature !== 'mobile-push-harmony' || Boolean(mobile?.pushesToHarmony())) && (feature !== 'webhook-notices' || Boolean(webhooks)) && (feature !== 'wechat-remote' || Boolean(wechat)) && (feature !== 'wechat-agents' || Boolean(wechat && profiles)) && (!['channels', 'channel-readiness', 'channel-tasks', 'channel-task-reports', 'channel-task-cards', 'channel-platform-tools'].includes(feature) || Boolean(channels)) && (feature !== 'channel-task-profile' || Boolean(channels && profiles)) && (feature !== 'attachment-sweep' || Boolean(attachments.sweeper)) && (feature !== 'discussion-presets' || Boolean(discussionPresets)) && (feature !== 'coding-rules' || Boolean(codingRules)) && (feature !== 'config-transfer' || Boolean(configTransfer)) && (!['source-writeback', 'source-writeback-lanes', 'source-writeback-per-type'].includes(feature) || Boolean(writeback))) })
+  const hello = () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: packageJson.version, home: { path: homedir(), windows: process.platform === 'win32' }, worktreesDefault: worktrees.defaultRoot(), maxFrameBytes: RPC_MAX_FRAME_BYTES, hostId, hostName: hostName(), features: CORE_FEATURES.filter((feature) => (feature !== 'agent-proxy' || Boolean(agentProxy)) && (!['web-access', 'web-scan-sign-in'].includes(feature) || Boolean(web)) && (feature !== 'devices' || Boolean(devices)) && (!['agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups', 'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions', 'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles', 'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile', 'caller-permission-mode', 'read-only-by-instruction', 'agent-avatar', 'agent-profile-draft', 'agent-profile-markdown-url', 'agent-profile-markdown-folder'].includes(feature) || Boolean(profiles)) && (!['agent-memory', 'agent-memory-review', 'agent-memory-history', 'agent-memory-pending'].includes(feature) || Boolean(memories)) && (feature !== 'project-star' || Boolean(projectStar)) && (feature !== 'bookmarks' || Boolean(bookmarks)) && (feature !== 'browser-history' || Boolean(browserHistory)) && (feature !== 'browser-sites' || Boolean(browserSites)) && (!['pets', 'pets-ecosystem', 'pets-community-thumbnails'].includes(feature) || Boolean(pets)) && (!['squads', 'source-squads', 'squad-permission-mode', 'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'].includes(feature) || Boolean(squads)) && (!['squad-calls', 'squad-call-projects'].includes(feature) || Boolean(squadCalls)) && (feature !== 'task-calls' || Boolean(taskCalls && profiles)) && pluginFeatureReady(feature, plugins, pluginParts) && (!['skills-library', 'skills-search', 'skills-activation', 'skills-import-folder', 'skills-learned'].includes(feature) || Boolean(skills)) && (feature !== 'mcp-servers' || Boolean(mcpServers)) && (feature !== 'small-model-stats' || Boolean(smallModels)) && (!['model-providers', 'model-provider-models', 'model-provider-gemini', 'new-api-quota-refresh', 'cc-switch-import'].includes(feature) || Boolean(modelProviders)) && (feature !== 'agent-accounts' || Boolean(accounts)) && (!['pull-requests', 'pull-requests-gitlab', 'pull-requests-cnb'].includes(feature) || Boolean(pullRequests)) && (!['mobile', 'mobile-project-folders', 'mobile-draft-completions'].includes(feature) || Boolean(mobile)) && (feature !== 'mobile-push-harmony' || Boolean(mobile?.pushesToHarmony())) && (feature !== 'webhook-notices' || Boolean(webhooks)) && (feature !== 'wechat-remote' || Boolean(wechat)) && (feature !== 'wechat-agents' || Boolean(wechat && profiles)) && (!['channels', 'channel-readiness', 'channel-tasks', 'channel-task-reports', 'channel-task-cards', 'channel-platform-tools'].includes(feature) || Boolean(channels)) && (feature !== 'channel-task-profile' || Boolean(channels && profiles)) && (feature !== 'attachment-sweep' || Boolean(attachments.sweeper)) && (feature !== 'discussion-presets' || Boolean(discussionPresets)) && (feature !== 'coding-rules' || Boolean(codingRules)) && (feature !== 'config-transfer' || Boolean(configTransfer)) && (!['source-writeback', 'source-writeback-lanes', 'source-writeback-per-type'].includes(feature) || Boolean(writeback))) })
   const presetService = (): DiscussionPresetService => {
     if (!discussionPresets) throw new Rejection('discussion-presets-unavailable')
     return discussionPresets
@@ -542,12 +542,17 @@ export function createRpcHandlers(
     if (settle && !(agentCallId && parentConversationId)) await conversations.settled(id)
     return OK
   }
-  const respondAsUser = async (id: string, requestId: string, answer: ChatAnswer) => {
+  const answeredAsUser = async <T>(id: string, requestId: string, answer: () => Promise<T>): Promise<T> => {
     notChannel(id)
     squads?.guardUser(id)
     conversations.userAnswers(id, requestId)
-    await conversations.respond(id, requestId, answer)
+    const answered = await answer()
+    schedules.userSeen(id)
     sources.automatic?.answered(id)
+    return answered
+  }
+  const respondAsUser = async (id: string, requestId: string, answer: ChatAnswer) => {
+    await answeredAsUser(id, requestId, () => conversations.respond(id, requestId, answer))
     return OK
   }
   const continueAsUser = (id: string, allowBypass?: boolean, skipProjectSetup?: boolean, beforeStart?: () => void) => {
@@ -645,6 +650,8 @@ export function createRpcHandlers(
     conversations.get(id)
     return todos
   }
+  // The routine whose runs' to-dos an agent in this conversation may read and tick.
+  const todoRoutine = (id: string) => conversations.get(id).routineId ?? routines.todoRun(id)?.routineId ?? null
   const createFromSourceDraft = async (id: string, draftId: string, task: RpcParsedParams<'tasks.create'>) => {
     const automatic = sources.automatic
     const run = automatic?.pending(id)
@@ -764,7 +771,8 @@ export function createRpcHandlers(
         conversations: conversations.list(),
         handedOut: (conversationId) => ({
           calls: profileService().calls(conversationId), teams: squadCalls?.list(conversationId) ?? [], tasks: taskCalls?.list(conversationId) ?? []
-        })
+        }),
+        asks: (conversationId) => conversations.userAsks(conversationId)
       })
     },
     'agentProfiles.finishedCalls': ({ id }) => ({ count: profileService().finishedCalls(id) }),
@@ -775,6 +783,10 @@ export function createRpcHandlers(
     'agentMemories.accept': ({ id }) => memoryService().accept(id),
     'agentMemories.clear': ({ profileId }) => { memoryService().clear(profileId); return OK },
     'agentMemories.configure': ({ profileId, ...settings }) => { memoryService().configure(profileId, settings); return OK },
+    'agentMemories.pending': () => ({ counts: memoryService().pendingCounts() }),
+    'agentMemories.history': ({ profileId, limit }) => ({ records: memoryService().history(profileId, limit) }),
+    'agentMemories.clearHistory': ({ profileId }) => { memoryService().clearHistory(profileId); return OK },
+    'agentMemories.undo': ({ id }) => memoryService().undo(id),
     'agentMemories.scope': ({ conversationId }) => memoryService().of(conversationId),
     'agentMemories.remember': ({ conversationId, ...input }) => memoryService().remember(conversationId, input),
     'agentMemories.forget': ({ conversationId, id }) => ({ ...OK, text: memoryService().forget(conversationId, id).text }),
@@ -797,7 +809,7 @@ export function createRpcHandlers(
     'agentCalls.resumeCheck': ({ id, callId }) => profileService().resumeCheck(id, callId),
     'agentCalls.resume': ({ id, callId, note }) => profileService().resume(id, callId, note),
     'agentCalls.redirect': ({ id, callId, note }) => profileService().redirect(id, callId, note),
-    'agentCalls.steer': async ({ id, callId, text }) => { await profileService().steer(id, callId, text); return OK },
+    'agentCalls.steer': async ({ id, callId, text, by }) => { const followUp = await profileService().steer(id, callId, text, by); return { ...OK, ...(followUp ? { followUp } : {}) } },
     // One answer tool for both: a task call's question is answered as a member's is.
     'agentCalls.reply': ({ id, callId, questionId, answer, by }, connection) => {
       // A phone answers as the user, never as the caller's agent.
@@ -806,6 +818,13 @@ export function createRpcHandlers(
         ? taskCalls.reply(id, callId, answer, by ?? 'user', questionId)
         : profileService().reply(id, callId, answer, by ?? 'user', questionId)
     },
+    'conversations.askUser': ({ id, ...asked }) => conversations.askUser(id, asked),
+    'conversations.propose': ({ id, proposal }) => conversations.propose(id, proposal),
+    'conversations.acceptProposal': ({ id, requestId, edited }) => answeredAsUser(id, requestId, async () => conversations.acceptProposal(id, requestId, edited)),
+    'conversations.mayAskUser': ({ id }) => ({ allowed: conversations.mayAskUser(id) }),
+    'conversations.wakeMe': ({ id, ...input }) => conversations.wakeMe(id, input),
+    'conversations.cancelWake': ({ id, wakeId }) => conversations.cancelWake(id, wakeId),
+    'conversations.mayWake': ({ id }) => ({ allowed: conversations.mayWake(id) }),
     'conversations.askCaller': ({ id, text, options }) => !conversations.get(id).agentCallId && taskCalls?.ofConversation(id)
       ? taskCalls.ask(id, text, options)
       : profileService().ask(id, text, options),
@@ -1266,11 +1285,17 @@ export function createRpcHandlers(
     },
     'todos.routineOpen': ({ id }) => {
       const store = todosOf(id)
-      const { routineId } = conversations.get(id)
-      if (!routineId) return []
-      return store.openInRoutine(id, routineId, (other) => { try { return conversations.get(other).routineId ?? null } catch { return null } })
+      const routineId = todoRoutine(id)
+      return routineId ? store.openInRoutine(id, routineId) : []
     },
     'todos.add': ({ id, ...group }) => todosOf(id).add(id, group),
+    'todos.agentAdd': ({ id, ...group }) => {
+      const store = todosOf(id)
+      const run = routines.todoRun(id)
+      return run ? store.addInRun(id, group, run) : { groups: store.add(id, group), refused: [] }
+    },
+    'todos.agentCheck': ({ id, groupId, itemId, done }) => todosOf(id).checkByAgent(id, groupId, itemId, done, todoRoutine(id), routines.todoRun(id) !== null),
+    'todos.handOver': ({ id, groupId, itemId }) => todosOf(id).handOver(id, groupId, itemId),
     'todos.check': ({ id, groupId, itemId, done }) => todosOf(id).check(id, groupId, itemId, done),
     'todos.checkMany': ({ items, done }) => {
       if (!todos) throw new Rejection('todos-unavailable')
