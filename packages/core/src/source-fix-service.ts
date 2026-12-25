@@ -130,6 +130,11 @@ export class SourceFixService {
     return record?.state === 'opening-pr' && run && this.deps.allowed(run) === true ? record.revision : null
   }
   taskRun(taskId: string): string | null { return this.store.forTask(taskId)?.id ?? null }
+  // Whether core advances the task by itself, and hands its pull requests back to its agent.
+  followsPulls(taskId: string): boolean {
+    const record = this.store.forTask(taskId)
+    return !!record && !record.settled && !['failed', 'skipped', 'handed-over'].includes(record.state)
+  }
   // Stopped for its issue's change: nothing is to wake the task's agent until the user goes on.
   halted(taskId: string): boolean {
     const record = this.store.forTask(taskId)

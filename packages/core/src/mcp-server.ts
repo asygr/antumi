@@ -484,7 +484,7 @@ export async function serveMcp(home: string | undefined, conversationId?: string
       ...(needsStepChecklist(scope) ? { stepProgress: stepProgressTools() } : {}),
       ...(todos && scope?.todos !== false ? { todo: todoToolsOverCore(withCore, conversationId) } : {}),
       ...(scope?.memory ? { memory: memoryToolsOverCore(withCore, conversationId) } : {}),
-      ...(scope?.features.includes('pull-requests') && !off.includes('pullRequests') ? { pullRequests: pullRequestToolsOverCore(withCore, conversationId) } : {}),
+      ...(scope?.features.includes('pull-requests') && !off.includes('pullRequests') ? { pullRequests: pullRequestToolsOverCore(withCore, conversationId, scope.wakes && scope.features.includes('pull-request-watch')) } : {}),
       ...(scope?.writeback ? { source: sourceToolsOverCore(withCore, conversationId, { tasks: scope.hubTasks, audience: scope.audience }) } : {})
     } : {}),
     ...(history ? { history: historyToolsOverCore(withCore, conversationId ?? null) } : {})

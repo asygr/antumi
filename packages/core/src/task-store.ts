@@ -763,7 +763,28 @@ export const MIGRATIONS = [
   // same way: proposal, a Proposal as JSON, made as it stands once the user agrees; asked holds its
   // card. outcome, a ProposalOutcome as JSON, once they dealt with it.
   `ALTER TABLE user_questions ADD COLUMN proposal TEXT;
-   ALTER TABLE user_questions ADD COLUMN outcome TEXT;`
+   ALTER TABLE user_questions ADD COLUMN outcome TEXT;`,
+  // A plain conversation's pull request in each of its projects, kept as a task's are (pull_requests),
+  // which an earlier Antumi goes on reading as they were; the view reads both by whose they are.
+  `CREATE TABLE conversation_pull_requests(
+     conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+     repo_path TEXT NOT NULL,
+     data TEXT NOT NULL,
+     suppressed TEXT NOT NULL DEFAULT '[]',
+     PRIMARY KEY(conversation_id, repo_path)
+   );
+   CREATE VIEW owned_pull_requests AS
+     SELECT task_id AS owner, repo_path, data, suppressed FROM pull_requests
+     UNION ALL SELECT conversation_id, repo_path, data, suppressed FROM conversation_pull_requests;`,
+  // The pull requests core watches for an owner's agent, apart from the links, which every fetch
+  // writes whole: PullRequestWatchRecord as JSON.
+  `CREATE TABLE pull_request_watches(
+     owner TEXT NOT NULL,
+     repo_path TEXT NOT NULL,
+     number INTEGER NOT NULL,
+     data TEXT NOT NULL,
+     PRIMARY KEY(owner, repo_path)
+   );`
 ]
 
 

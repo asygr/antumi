@@ -2040,6 +2040,7 @@ export interface MessageValues {
   "antumiTools.devicePress": NoValues
   "antumiTools.deviceApp": NoValues
   "antumiTools.deviceLogs": NoValues
+  "antumiTools.pullRequestWatch": NoValues
   "ChatCommandSettings.emptyTitle": NoValues
   "ChatCommandSettings.emptyHint": NoValues
   "ChatCommandSettings.startFromExample": NoValues
@@ -6781,21 +6782,14 @@ export interface MessageValues {
   "PullRequest.problem.notFoundGitlab": NoValues
   "PullRequest.problem.rateLimitedGitlab": NoValues
   "PullRequest.problem.requestFailedGitlab": NoValues
-  "PullRequest.tab": NoValues
-  "PullRequest.tabMr": NoValues
-  "PullRequest.none": NoValues
   "PullRequest.mergeable.conflicting": { base: unknown }
-  "PullRequest.mergeable.mergeable": NoValues
   "PullRequest.refreshing": NoValues
   "PullRequest.fetchedAt": { time: unknown }
   "PullRequest.refreshNow": NoValues
   "PullRequest.checksHeading": NoValues
   "PullRequest.noChecks": NoValues
-  "PullRequest.checks.failedOne": NoValues
   "PullRequest.handoffChecks": NoValues
   "PullRequest.handoffChecksCount": { count: unknown }
-  "PullRequest.unpushed": { count: number | string }
-  "PullRequest.unpushedMr": { count: number | string }
   "PullRequest.push": NoValues
   "PullRequest.pushing": NoValues
   "PullRequest.reviewsHeading": NoValues
@@ -6826,6 +6820,48 @@ export interface MessageValues {
   "PullRequest.mergeConfirm": { number: unknown; base: unknown; method: unknown }
   "PullRequest.mergeConfirmMr": { number: unknown; base: unknown; method: unknown }
   "PullRequest.cutLooseOpen": NoValues
+  "PullRequest.panel": NoValues
+  "PullRequest.openInBrowser": NoValues
+  "PullRequest.chip.checks": { done: unknown; total: unknown }
+  "PullRequest.chip.failed": { count: unknown }
+  "PullRequest.chip.unpushed": { count: number }
+  "PullRequest.chip.conflict": NoValues
+  "PullRequest.chip.mergeable": NoValues
+  "PullRequest.checksPassed": { count: unknown }
+  "PullRequest.expand": NoValues
+  "PullRequest.collapse": NoValues
+  "PullRequest.unlink": NoValues
+  "PullRequest.add": NoValues
+  "PullRequest.addTitle": NoValues
+  "PullRequest.addHint": NoValues
+  "PullRequest.addButton": NoValues
+  "PullRequest.notHere": NoValues
+  "PullRequest.linkElsewhere": NoValues
+  "PullRequest.row.waiting": { name: unknown; done: unknown; total: unknown }
+  "PullRequest.row.merged": { name: unknown }
+  "PullRequest.chip.unread": { count: number }
+  "PullRequest.chip.pushFailed": NoValues
+  "PullRequest.paused.fixes": NoValues
+  "PullRequest.paused.comments": NoValues
+  "PullRequest.paused.othersPushed": NoValues
+  "PullRequest.paused.undelivered": NoValues
+  "PullRequest.pausedHint": NoValues
+  "PullRequest.watch.on": NoValues
+  "PullRequest.watch.push": NoValues
+  "PullRequest.watch.unavailable": NoValues
+  "PullRequest.watch.elsewhere": NoValues
+  "PullRequest.watch.pushElsewhere": NoValues
+  "PullRequest.event.told": { name: unknown }
+  "PullRequest.event.checksFailed": { count: number }
+  "PullRequest.event.comments": { count: number }
+  "PullRequest.event.conflict": NoValues
+  "PullRequest.event.checksPassed": NoValues
+  "PullRequest.event.merged": NoValues
+  "PullRequest.event.closed": NoValues
+  "PullRequest.event.pushed": { count: number }
+  "PullRequest.event.pushFailed": NoValues
+  "PullRequest.notice.checksPassed": { name: unknown }
+  "PullRequest.notice.closed": { name: unknown }
   "TaskChannelSource.original": { platform: unknown }
   "TaskChannelSource.metadata": { asker: unknown; place: unknown; message: unknown }
   "TaskChannelSource.open": NoValues

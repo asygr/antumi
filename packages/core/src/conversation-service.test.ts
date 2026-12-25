@@ -1538,6 +1538,15 @@ describe('ConversationService', () => {
       expect(service.isUnattended(chat.id)).toBe(true)
     })
 
+    it('sends news of a watched pull request as it is', async () => {
+      const chat = await service.create('claude', [], undefined, { permissionMode: 'ask' })
+      await service.runScheduled(chat.id, 'PR #7 有新情况', [], 'acceptEdits', async () => {}, 'pr-watch:1', undefined, false, { permission: 'ask', waits: true, wake: true, told: true })
+      await settle()
+      expect(service.chatPage(chat.id).items.find((item) => item.id === 'u:pr-watch:1')).toMatchObject({ kind: 'user', text: 'PR #7 有新情况' })
+      service.placePullRequestNote(chat.id, 'n', { number: 7, host: 'github', url: 'https://github.com/o/r/pull/7', event: 'checks-failed', count: 1, names: ['unit'] })
+      expect(service.chatPage(chat.id).items.find((item) => item.id === 'n')).toMatchObject({ kind: 'notice', level: 'warning', text: '#7 有 1 项检查没通过：unit', pullRequest: { event: 'checks-failed' } })
+    })
+
     it('installs the queued run only when its prompt starts, before an immediate approval', async () => {
       const chat = await service.create('claude', [], true, { permissionMode: 'bypass' })
       await service.setOption(chat.id, 'permissionMode', 'bypass')

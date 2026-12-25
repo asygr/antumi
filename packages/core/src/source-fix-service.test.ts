@@ -1267,6 +1267,8 @@ describe('after the handover', () => {
     expect(tasks.get(task.id)?.status).toBe('running')
     expect(store.get(id)).toMatchObject({ state: 'working', cycle: 1, message: 'PR #1 要求修改的评审已交回 Agent（这个 PR 第 1 次）', notice: { kind: 'handed-back' } })
     expect(service.taskRun(task.id)).toBe(id)
+    // Not for PullRequestWatcher to wake as well.
+    expect([service.followsPulls(task.id), service.followsPulls('another')]).toEqual([true, false])
     await redelivered()
     expect(delivered).toBe(2)
     // The same review, still on the pull request, is not handed back again.

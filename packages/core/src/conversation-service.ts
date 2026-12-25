@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { lstat, mkdir, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { ASK_USER_TOOL, WAKE_NOTE, WAKE_TOOL, mayWake, leftOpen, type LeftOpen, type Wake, type WakeInput, type UserQuestionsInput, type Proposal, type EditedProposal, mayAskUser, isUserQuestion, splitUserQuestionNote, routineRunNoticeText, splitRoutineRunsNote, withoutRoutineRunsNote, withoutUserQuestionNote, type RoutineRunNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
+import { pullRequestNoteText, type PullRequestNote, ASK_USER_TOOL, WAKE_NOTE, WAKE_TOOL, mayWake, leftOpen, type LeftOpen, type Wake, type WakeInput, type UserQuestionsInput, type Proposal, type EditedProposal, mayAskUser, isUserQuestion, splitUserQuestionNote, routineRunNoticeText, splitRoutineRunsNote, withoutRoutineRunsNote, withoutUserQuestionNote, type RoutineRunNote, accountsSupported, isAgentKind, isAuthoritativeCatalog, keptServiceTier, offersServiceTier, DEFAULT_AGENT_CONCURRENCY, hasReadOnlyFence, readOnlyManaged, workspaceReadOnlyFor, ownEntry, channelPlatform, coordinates, coordinating, agentMode, answersAttended, delegatesUnattended, heldMode, isHome, followedModel, agentMaybeLost, agentOutdated, agentTold, openedWith, tellsRole, agentUpdateMessage, hasAgentUpdateNote, withoutAgentUpdateNote, withoutMessageNotes, scheduledRunMessage, RENEWED_HOME_NOTE, renewedHomeMessage, hasRenewedHomeNote, hasWorkNote, withoutWorkNote, workNoteMessage, hasMemoryUpdateNote, withoutMemoryUpdateNote, memoryUpdateMessage, type KnownMemory, type MemoryChanges, branchSwitchMessage, delegationWritingMessage, withoutDelegationWritingNote, chatReferencesFor, chatReferencesIn, canHaveHelper, helperAllowsMode, isHelper, agentDescriptor, agentSupportsReadOnly, modelPrice, providerEndpoint, type CostBaseline, canAddConversationProject, checkEditAdditionalProjects, checkSwitchBranch, checkMoveConversationProject, conversationProject, handoffMessage, isPlanApproval, parseHandoffMessage, MAX_TASK_REPOS, type AgentKind, type ChatCatalog, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatSettings, type CommitPushResult, type CommitResult, type PushResult, type Conversation, type ConversationMessage, type ConversationSearchHit, type ConversationStage, type FileDiff, type FolderChanges, type ProjectBranches, type ProjectHead, type ChatDecision, type KnowledgeBase, type TaskSource, type UnattendedMode, ChatPermissionMode, needsCatalogForMode, startModes, unattendedPermission, agentBypassMode, restorePermissionMode, isAntumiRequest , PROCESS_OWNER_ENV, processOwner, parseProcessOwner } from '@antumi/protocol'
 import type { DaemonEvent, SessionInfo } from '@antumi/protocol/node'
 import { AGENT_CALL_TOOLS, ALLOW_SITE_ALWAYS, BACKGROUND_ASSISTANT_PREFIX, CHANNEL_MCP_SERVER_NAME, MEMORY_NOTE_TOOL, SQUAD_CALL_TOOLS, canReuseConversation, conversationAsking, conversationWaiting, forChannels, isLocked, DEFAULT_ACCOUNT, plainTeamMentions, type ConversationChannel, type ConversationConfiguration, type TaskLaunchOptions } from '@antumi/protocol'
 import { channelPrompt, openChannelNote } from './channel-prompt'
@@ -632,6 +632,17 @@ export class ConversationService {
     return stage.id
   }
 
+  // A line on the pull request core watches here, the same way.
+  placePullRequestNote(id: string, itemId: string, note: PullRequestNote): void {
+    const conversation = this.store.get(id)
+    const stage = conversation && this.store.stages(id).at(-1)
+    if (!stage || stage.rewoundAt != null) return
+    this.chats.addItem(this.chatStage(conversation, stage), {
+      id: itemId, stageId: stage.id, revision: 1, at: Date.now(), kind: 'notice',
+      level: ['checks-failed', 'conflict', 'paused', 'push-failed'].includes(note.event) ? 'warning' : 'info', text: pullRequestNoteText(note), pullRequest: note
+    })
+  }
+
   questionChanged(id: string): void {
     const conversation = this.store.get(id)
     if (conversation) this.changed(conversation)
@@ -1057,6 +1068,8 @@ export class ConversationService {
     if (!found) throw new Rejection('conversation-not-found', `no conversation ${id}`)
     return this.withChat(found)
   }
+
+  find(id: string): Conversation | null { return this.store.get(id) ?? null }
 
   previewRoot(id: string) {
     return { path: path.join(this.sessionsRoot, `${id}.previews`), anchor: this.sessionsRoot }
@@ -4118,7 +4131,7 @@ export class ConversationService {
   // held.wake: the agent's own wake-up (conversationRunRule): the mode it finds is left alone,
   // whatever that is, a read-only one included.
   async runScheduled(id: string, text: string, images: readonly string[], mode: UnattendedMode, ready: () => Promise<unknown>, ref: string, references?: ChatReference[], idleOnly = false,
-    held?: { permission: ChatPermissionMode; reads?: 'only'; waits?: true; wake?: true }, lookOnly = false, routine?: string): Promise<void> {
+    held?: { permission: ChatPermissionMode; reads?: 'only'; waits?: true; wake?: true; told?: true }, lookOnly = false, routine?: string): Promise<void> {
     const conversation = this.get(id)
     if (isHelper(conversation)) throw new Rejection('chat-option-invalid', '小助手不能无人值守执行')
     // A run that only reads keeps the fence: it goes in the agent's read-only mode.
@@ -4133,10 +4146,10 @@ export class ConversationService {
     if (idleOnly) requireIdle()
     await this.leaveChangedSignIn(id)
     const run: UnattendedRun = held ? heldRun({ ...held, permission }) : { mode, permission }
-    const note = `${held?.wake ? WAKE_NOTE : held?.waits ? UNATTENDED_WAITS_NOTE : UNATTENDED_NOTE}${lookOnly ? LOOK_ONLY_NOTE : ''}`
+    const note = held?.told ? '' : `${held?.wake ? WAKE_NOTE : held?.waits ? UNATTENDED_WAITS_NOTE : UNATTENDED_NOTE}${lookOnly ? LOOK_ONLY_NOTE : ''}`
     // One the user booked here themselves they wait to hear of, and an automatic investigation's
     // rules read what its agent says.
-    const mayBeQuiet = (routine !== undefined || held?.wake === true) && !this.automaticInvestigation?.unattended?.(id)
+    const mayBeQuiet = (routine !== undefined || (held?.wake === true && !held.told)) && !this.automaticInvestigation?.unattended?.(id)
     const plan = idleOnly || held?.waits ? null : this.waitingPlan(conversation)
     if (plan) {
       const rollback = this.installUnattended(id, run)
@@ -4360,23 +4373,23 @@ export class ConversationService {
     // itself (a form's redirect), which the gate is not there to stop; and there is no chat to ask
     // in, so asking would refuse it and leave the tab on a blank error page.
     if (!this.store.get(id)?.sessionId && !this.launching.has(id)) return Promise.resolve('allow')
-    return this.askUser(id, { kind: 'browser-host', host, url })
+    return this.askInChat(id, { kind: 'browser-host', host, url })
       .then((answer) => answer.choice === ALLOW_SITE_ALWAYS && answer.decision !== 'deny' ? ALLOW_SITE_ALWAYS : answer.decision)
   }
 
   // Asks the user, in the running chat, whether a command the agent wants may run in a terminal
   // of its own; the same card, and the same answers, as a site the browser would open.
   askTerminal(id: string, command: string, cwd: string): Promise<ChatDecision> {
-    return this.askUser(id, { kind: 'terminal-run', command, cwd }).then((answer) => answer.decision)
+    return this.askInChat(id, { kind: 'terminal-run', command, cwd }).then((answer) => answer.decision)
   }
 
   // Asks the user, in the running chat, whether the agent may open the pull request it drafted
   // (its title, and branch → base); the same card and answers again.
   askPullRequest(id: string, title: string, detail: string): Promise<ChatDecision> {
-    return this.askUser(id, { kind: 'pull-request', title, detail }).then((answer) => answer.decision)
+    return this.askInChat(id, { kind: 'pull-request', title, detail }).then((answer) => answer.decision)
   }
 
-  private askUser(id: string, ask: AntumiAsk): Promise<ChatAnswer> {
+  private askInChat(id: string, ask: AntumiAsk): Promise<ChatAnswer> {
     return new Promise((resolve, reject) => { this.chats.ask(id, ask, (requestId) => this.asks.set(requestId, { resolve, reject })) })
   }
 

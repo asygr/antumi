@@ -11742,28 +11742,43 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .conversation-task-status[data-state='running'], .conversation-task-status[data-status='review'] { color: var(--status-color); }
 .conversation-task-status[data-state='failed'] { color: var(--danger); }
 /* The inspector's PR tab: each pull request with its checks and reviews, picked to hand over. */
-.pr-panel { display: flex; flex-direction: column; gap: 20px; padding: 12px; }
-.pr-panel-link { display: flex; flex-direction: column; gap: 6px; }
-.pr-panel-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pr-panel-project { font-size: 12px; color: var(--text-muted); }
-.pr-panel-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; text-align: left; }
-.pr-panel-route, .pr-panel-refresh, .pr-panel-empty { margin: 0; font-size: 12px; }
+.pr-status { display: inline-flex; min-width: 0; }
+.pr-status[data-place='dock'] .menu { top: auto; bottom: calc(100% + 4px); }
+.pr-status .menu { width: 420px; max-width: calc(100vw - 16px); max-height: min(560px, 70vh); padding: 14px; font-size: 13px; white-space: normal; }
+.pr-status-text[data-tone='bad'] { color: var(--danger); }
+.pr-status-text[data-tone='wait'] { color: var(--warning); }
+.pr-status-text[data-tone='ok'] { color: var(--status-done); }
+.pr-panel { display: flex; flex-direction: column; gap: 8px; }
+.pr-panel-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.pr-panel-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.pr-panel-open { flex-shrink: 0; margin-left: auto; font-size: 12px; }
+.pr-panel-route { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .pr-panel-conflict { color: var(--danger); }
 .pr-panel-problem { margin: 0; font-size: 12px; color: var(--danger); }
-.pr-panel-heading { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.pr-list { margin: 0; padding: 0; list-style: none; }
-.pr-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: 13px; }
-.pr-item-mark { width: 13px; text-align: center; color: var(--text-muted); }
+.pr-list { margin: 0; padding: 4px 0 0; border-top: 1px solid var(--border); list-style: none; }
+.pr-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.pr-item-mark { flex-shrink: 0; width: 14px; text-align: center; color: var(--text-muted); }
 .pr-item[data-state='success'] .pr-item-mark { color: var(--status-done); }
+.pr-item[data-state='failure'] .pr-item-mark { color: var(--danger); }
 .pr-item[data-state='running'] .pr-item-mark, .pr-item[data-state='queued'] .pr-item-mark { color: var(--warning); }
 .pr-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.pr-item-state { font-size: 12px; color: var(--danger); }
 .pr-review-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 12px; }
 .pr-review-state[data-state='changes_requested'] { color: var(--danger); }
 .pr-review-state[data-state='approved'] { color: var(--status-done); }
-.pr-review-body { margin-top: 2px; white-space: pre-wrap; }
-.pr-panel-actions { display: flex; justify-content: flex-end; }
-.pr-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.pr-review-body { margin-top: 2px; max-height: 120px; overflow-y: auto; white-space: pre-wrap; }
+.pr-panel-actions { display: flex; justify-content: flex-end; padding: 4px 0; }
+.pr-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.pr-panel-unlink { margin-left: auto; font-size: 12px; }
+.pr-panel-paused { margin: 0; font-size: 12px; color: var(--warning); }
+.pr-watch { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.pr-watch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pr-event { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: var(--chat-font-small, 12px); color: var(--text-muted); }
+.pr-event-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:is(.pr-event-text, .pr-item) > a { color: var(--text); text-decoration: none; }
+:is(.pr-event-text, .pr-item) > a:hover { text-decoration: underline; }
+.pr-event-text > a { font-weight: 500; }
+.pr-add-dialog { width: min(460px, calc(100vw - 32px)); }
+.pr-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pr-push-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--warning) 12%, transparent); }
 .pr-push-note { flex: 1; min-width: 0; font-size: 12px; }
 .pr-merge-method { width: auto; }
@@ -12243,6 +12258,8 @@ button.island-compact:focus-visible { outline: 2px solid var(--focus); outline-o
 .agent-status-mark[data-glyph='unseen'] .agent-status-ring { border-color: var(--accent); border-style: dotted; }
 .agent-status-mark[data-glyph='failed'] .agent-status-ring { border-color: var(--danger); }
 .agent-status-mark[data-glyph='awaiting'] .agent-status-ring { border-color: var(--warning); }
+/* At rest until its pull request's checks are done: open, and still, unlike one waiting on the user. */
+.agent-status-mark[data-glyph='waiting'] .agent-status-ring { border-width: 1.5px; border-color: color-mix(in srgb, var(--warning) 60%, transparent); }
 .conversation-row:has(> .agent-status-mark:not([data-glyph='idle'])) { --mark-clearance: 4px; }
 /* Standard density: avatars extend into the gap so titles stay aligned with the group heading. */
 .conversation-list[data-density='comfortable'] .conversation-row:not(:is(.conversation-family-child, .pinned-agent-items > li) > *) { grid-template-columns: 28px minmax(0, 1fr) auto; }

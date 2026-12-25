@@ -154,6 +154,7 @@ export * from './agent-memory'
 export * from './agent-memory-list'
 export * from './agent-memory-history'
 export * from './pull-request'
+export * from './pull-request-note'
 
 export * from './source-comments'
 export * from './mobile'

@@ -67,6 +67,7 @@ import { pluginInfoFor } from './plugin-rpc-handlers'
 import { ProjectStar } from './project-star'
 import { PullRequestStore } from './pull-request-store'
 import type { PullRequestService } from './pull-request-service'
+import type { PullRequestWatcher } from './pull-request-watcher'
 import { PetLibrary } from './pet-library'
 import { DanmakuCorpusStore } from './danmaku-corpus'
 import { createRpcHandlers } from './rpc-handlers'
@@ -248,7 +249,7 @@ const web = new WebAccessService({
 const devices = new DeviceService({ dir: paths.devices, changed: (status) => server?.broadcast('devices.changed', { status }) })
 let awake: ComputerAwakeService | null = null
 // Built with the RPC handlers, which own the Git service it reads branches through.
-const pullRequests: { current: PullRequestService | null } = { current: null }
+const pullRequests: { current: PullRequestService | null; watcher: PullRequestWatcher | null } = { current: null, watcher: null }
 const refreshAwake = () => awake?.refresh(conversations.workingCount(), schedules.openCount())
 
 const notifyChatItems = (conversationId: string, items: ChatItem[], replaceStage?: string) => {
@@ -313,7 +314,10 @@ const conversations = new ConversationService(
       schedules.conversationChanged(event.conversation)
       routines.conversationChanged(event.conversation)
       discussions.conversationChanged(event.conversation)
-      if (conversation.archivedAt != null) devices.conversationEnded(conversation.id)
+      if (conversation.archivedAt != null) {
+        devices.conversationEnded(conversation.id)
+        pullRequests.watcher?.ended(conversation.taskId ?? conversation.id)
+      }
       squads.conversationChanged(event.conversation)
       profiles.tick()
       squadCalls?.tick()
@@ -331,6 +335,8 @@ const conversations = new ConversationService(
       pluginOrigins.forgetConversation(event.id)
       pluginSystem?.conversationDeleted(event.id)
       schedules.conversationDeleted(event.id)
+      pullRequests.current?.taskDeleted(event.id)
+      pullRequests.watcher?.ended(event.id)
       routines.conversationDeleted(event.id)
       sources.tasksChanged()
       todos.drop(event.id)
@@ -345,6 +351,7 @@ const conversations = new ConversationService(
     }
     else if (event.type === 'workFailed') notifyWorkFailure(event.notice)
     else if (event.type === 'prompt') {
+      pullRequests.watcher?.turnStarted(event.conversationId)
       const helper = conversations.get(event.conversationId)
       if (helper.helperOf) smallModels.begin({
         id: `${event.stageId}/turn:${event.ref}`, kind: 'helper', agent: helper.agent,
@@ -371,7 +378,8 @@ const conversations = new ConversationService(
       routines.observe(event.conversationId, event.items)
       discussions.observe(event.conversationId, event.items)
       squads.observe(event.conversationId, event.items)
-      const ended = event.items.some((item) => item.kind === 'turn')
+      const turn = event.items.findLast((item) => item.kind === 'turn')
+      const ended = turn !== undefined
       // A turn the service refused the account's sign-in on: renewed, or the account says it is signed out, rather than only the error.
       for (const item of event.items) {
         if (item.kind !== 'turn' || item.state !== 'failed' || !item.error) continue
@@ -379,6 +387,8 @@ const conversations = new ConversationService(
         if (stage?.account && adapterOf(stage.agent).accounts?.loginRefused?.(item.error)) void accounts.chatRefused(stage.agent, stage.account).catch((error: unknown) => console.error('[antumi-core] renewing a refused sign-in failed', error))
       }
       pluginSystem?.chatItems(event.conversationId, event.items)
+      if (ended) void pullRequests.current?.discover(event.conversationId, true)
+      if (turn?.kind === 'turn') pullRequests.watcher?.turnEnded(event.conversationId, turn.state === 'completed')
       if (ended) { profiles.tick(); squadCalls?.tick(); taskCalls?.tick() }
       // A calling conversation switched to another mode takes its team along.
       else if (event.items.some((item) => item.kind === 'state')) squadCalls?.tick()
@@ -465,6 +475,7 @@ const service = new TaskService(
       squadCalls?.tick()
       taskCalls?.tick()
       pullRequests.current?.taskChanged(event.task)
+      if (isTaskOver(event.task.status)) pullRequests.watcher?.ended(event.task.id)
       sourceOwnersChanged()
       if (!event.sourceOnly) schedules.taskChanged(event.task)
       // What its agent asked no longer matters.
@@ -478,6 +489,7 @@ const service = new TaskService(
       squadCalls?.tick()
       taskCalls?.tick()
       pullRequests.current?.taskDeleted(event.id)
+      pullRequests.watcher?.ended(event.id)
       schedules.taskDeleted(event.id)
       sources.tasksChanged()
     }
@@ -1250,7 +1262,7 @@ const autoArchive = new ConversationAutoArchive(
   (before) => conversationsStore.idleSince(before),
   // One with something left open, however long, is to go on.
   async (id) => {
-    if (conversations.leftOpen(id) || conversations.get(id).userQuestion) throw new Rejection('conversation-running')
+    if (conversations.leftOpen(id) || conversations.get(id).userQuestion || pullRequests.watcher?.watches(id)) throw new Rejection('conversation-running')
     await conversations.setArchived(id, true)
   }
 )
@@ -1752,8 +1764,8 @@ server = await startRpcServer({
     // Each client gets the links on hosts it reads (pull-request-readers).
     { store: pullRequestStore, changed: (taskId, links) => {
       server?.connections.forEach((connection) => connection.notify('pullRequests.changed', { taskId, links: linksFor(connection, links) }))
-      pluginSystem?.pullRequestsChanged(taskId, links)
-    }, ready: (service) => { pullRequests.current = service } }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices)
+      if (service.find(taskId)) pluginSystem?.pullRequestsChanged(taskId, links)
+    }, ready: (service, watcher) => { pullRequests.current = service; pullRequests.watcher = watcher }, followed: (id, taskId) => Boolean(sourceInvestigations?.managed(id)) || (taskId !== null && Boolean(sourceFixes?.followsPulls(taskId))) }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices)
 })
 await writeCoreEndpoint({ port: server.port, token, pid: process.pid, protocolVersion: PROTOCOL_VERSION, version: packageJson.version })
 console.log(`[antumi-core] pid ${process.pid} published endpoint after ${process.uptime().toFixed(1)}s`)
@@ -1779,6 +1791,7 @@ modelProviders.startQuotaMonitoring(quotaAlerts)
 planUsage.start()
 pluginSystem.quotas.start()
 pullRequests.current?.start()
+pullRequests.watcher?.start()
 analytics.start()
 automation.start()
 announcements.start()
@@ -1847,6 +1860,7 @@ async function shutdown(): Promise<void> {
   sourceUpdates?.stop()
   sourceQuestions.stop()
   pullRequests.current?.stop()
+  pullRequests.watcher?.stop()
   sourceInvestigations?.suspend()
   sources.stop()
   await pluginSystem?.close()
