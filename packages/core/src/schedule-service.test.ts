@@ -137,6 +137,12 @@ describe('ScheduleService', () => {
     return new AttachmentStore(dir)
   }
 
+  function offersOpusAndSonnet(): void {
+    const models = ['opus', 'sonnet'].map((id) => ({ id, label: id, description: null, efforts: [], isDefault: id === 'sonnet' }))
+    vi.spyOn(conversations, 'chatCatalog').mockResolvedValue({ models })
+    daemon.models = models.map(({ id }) => ({ value: id, displayName: id }))
+  }
+
   function exhausted(resetsAt: number | null): AgentUsage[] {
     return [{ agent: 'claude', status: 'ok', plan: null, error: null, updatedAt: clock, resetCredits: null,
       windows: [{ kind: 'session', model: null, usedPercent: 100, windowMinutes: 300, resetsAt }] }]
@@ -467,6 +473,72 @@ describe('ScheduleService', () => {
     expect([run(b!.id)?.status, run(c!.id)?.status]).toEqual(['started', 'waiting'])
     await due()
     expect(run(c!.id)?.status).toBe('started')
+  })
+
+  describe('with a cap on one model', () => {
+    const capped = (resetsAt: number): AgentUsage[] => [{ agent: 'claude', status: 'ok', plan: null, error: null, updatedAt: clock, resetCredits: null, windows: [
+      { kind: 'session', model: null, usedPercent: 10, windowMinutes: 300, resetsAt: clock + 4 * HOUR },
+      { kind: 'weekly', model: 'Opus', usedPercent: 100, windowMinutes: 10_080, resetsAt }
+    ] }]
+    beforeEach(() => { offersOpusAndSonnet() })
+    const message = async (model?: string) => {
+      const chat = await conversations.create('claude', [], undefined, { model })
+      return schedules.create({ kind: 'conversation', conversationId: chat.id, text: 'go' }, null)
+    }
+
+    it('holds back the runs on that model until it resets, and starts the others side by side', async () => {
+      const resetsAt = clock + 48 * HOUR
+      usage = capped(resetsAt)
+      daemon.reply = () => {}
+      const opus = await message('opus')
+      const others = [await message('sonnet'), await message()]
+      await due()
+      await due()
+      expect(run(opus.id)).toMatchObject({ status: 'waiting', resetsAt })
+      expect(others.map((each) => run(each.id)?.status)).toEqual(['started', 'started'])
+
+      clock = resetsAt + 5_000
+      usage = []
+      for (const { conversationId } of others.map((each) => run(each.id)!)) schedules.userActed(conversationId!, clock)
+      await due()
+      expect(run(opus.id)?.status).toBe('started')
+    })
+
+    it('looks again before the reset, as the conversation may be on another model by then', async () => {
+      usage = capped(clock + 48 * HOUR)
+      const chat = await conversations.create('claude', [], undefined, { model: 'opus' })
+      const scheduled = schedules.create({ kind: 'conversation', conversationId: chat.id, text: 'go' }, null)
+      await due()
+      expect(run(scheduled.id)?.status).toBe('waiting')
+      await conversations.setOption(chat.id, 'model', 'sonnet')
+      clock += 15 * 60_000
+      usage = capped(clock + 47 * HOUR)
+      await due()
+      expect(run(scheduled.id)?.status).toBe('started')
+    })
+
+    it('goes by the model a task is set to start on', async () => {
+      usage = capped(clock + 48 * HOUR)
+      task = { ...pendingTask(), launch: { model: 'opus' } }
+      const scheduled = schedules.create({ kind: 'task', taskId: 'task-1' }, null)
+      await due()
+      expect(run(scheduled.id)?.status).toBe('waiting')
+      expect(starts).toEqual([])
+      task = { ...pendingTask(), launch: { model: 'sonnet' } }
+      clock += 15 * 60_000
+      usage = capped(clock + 47 * HOUR)
+      await due()
+      expect(starts).toHaveLength(1)
+    })
+
+    it('asks for no other account or reset, which the cap on one model is not for', async () => {
+      const asked: AgentKind[] = []
+      beforeQuotaWait = async (agent) => { asked.push(agent) }
+      usage = capped(clock + 48 * HOUR)
+      await message('opus')
+      await due()
+      expect(asked).toEqual([])
+    })
   })
 
   it('starts a task carried out unattended, and drops it once the task is started by hand or deleted', async () => {
@@ -1150,6 +1222,21 @@ describe('ScheduleService', () => {
       }
     }
     const rows = () => withTestDatabase(database, (raw) => raw.prepare('SELECT id, status, conversation_id AS conversationId, routine_id AS routineId, due_at AS dueAt, finished_at AS finishedAt, outcome, seen_at AS seenAt, error FROM scheduled_runs ORDER BY created_at').all())
+
+    it('waits for the cap on the model a routine is set to, not on another', async () => {
+      const resetsAt = clock + 48 * HOUR
+      offersOpusAndSonnet()
+      usage = [{ agent: 'claude', status: 'ok', plan: null, error: null, updatedAt: clock, resetCredits: null,
+        windows: [{ kind: 'weekly', model: 'Opus', usedPercent: 100, windowMinutes: 10_080, resetsAt }] }]
+      routine = daily({ model: 'opus' })
+      const made = schedules.insertRoutineRun(routine, clock - 60_000, 'claude')!
+      await due()
+      expect(run(made.id)).toMatchObject({ status: 'waiting', resetsAt })
+      routine = daily({ model: 'sonnet' })
+      clock += 15 * 60_000
+      await due()
+      expect(rows()[0]).toMatchObject({ id: made.id, status: 'started' })
+    })
 
     it('runs a routine on its saved provider despite exhausted native quota', async () => {
       const credentials = new CredentialStore(path.join(root, 'credentials.json'))

@@ -17,6 +17,7 @@ import {
   isPlanApproval,
   isTaskOver,
   limitOf,
+  capCounts,
   quotaVerdict,
   routineProfileRun,
   routineReads,
@@ -162,8 +163,9 @@ export class ScheduleService {
   private stopped = false
   private ticking: Promise<void> | null = null
   private queued: Promise<void> | null = null
-  // When each agent's used-up quota came back, or is to; kept in memory only.
-  private readonly refilledAt = new Map<AgentKind, number>()
+  // When each agent's used-up quota came back, or is to, by the model it caps (null: every model);
+  // kept in memory only.
+  private readonly refilledAt = new Map<AgentKind, Map<string | null, number>>()
 
   constructor(
     file: string,
@@ -785,10 +787,11 @@ export class ScheduleService {
       const checked = new Set<AgentKind>()
       for (const run of this.rows("WHERE status = 'waiting' ORDER BY position")) {
         const quotaDelay = run.target.kind === 'resume' && run.resetsAt !== null && run.notBefore === run.resetsAt + GRACE_MS
-        if ((!quotaDelay && run.notBefore !== null && run.notBefore > now) || this.autoRunBlocked(run) || this.onProvider(run)) continue
+        if ((!quotaDelay && run.notBefore !== null && run.notBefore > now) || this.autoRunBlocked(run) || this.routeOf(run).onProvider) continue
         if (run.target.kind === 'task' && this.deps.tasks.scheduleBlocker(run.target.taskId)) continue
         const agent = this.agentOf(run)
-        if (agent && !checked.has(agent) && this.exhausted(agent) && !this.holder(agent)) {
+        // Another account or a reset is for the quota every model shares, so no model is named.
+        if (agent && !checked.has(agent) && this.exhausted(agent, null) && !this.holder(agent)) {
           checked.add(agent)
           await this.deps.beforeQuotaWait(agent)
           if (this.stopped) return
@@ -817,17 +820,22 @@ export class ScheduleService {
         this.limitChanged(run)
         continue
       }
-      // Every run of an agent whose quota is used up waits for the reset, and says when it is; one
-      // on a model provider spends the provider's, not the agent's.
-      const exhausted = this.onProvider(run) ? null : this.exhausted(agent)
+      // Every run of an agent whose quota, or whose model's own, is used up waits for the reset, and
+      // says when it is; one on a model provider spends the provider's, not the agent's.
+      const { onProvider, model } = this.routeOf(run)
+      const exhausted = onProvider ? null : this.exhausted(agent, model)
       if (exhausted) {
-        const resetsAt = exhausted.resetsAt
-        this.refilledAt.set(agent, Math.max(this.refilledAt.get(agent) ?? 0, resetsAt ?? this.now()))
-        this.settle(run, { agent, resets_at: resetsAt, held_by: null, check_at: resetsAt !== null && resetsAt > this.now() ? resetsAt + GRACE_MS : this.now() + UNKNOWN_RESET_MS })
+        const { resetsAt, model: cap } = exhausted
+        const refills = this.refilledAt.get(agent) ?? new Map<string | null, number>()
+        this.refilledAt.set(agent, refills.set(cap, Math.max(refills.get(cap) ?? 0, resetsAt ?? this.now())))
+        const recheck = this.now() + UNKNOWN_RESET_MS
+        const reset = resetsAt !== null && resetsAt > this.now() ? resetsAt + GRACE_MS : recheck
+        // A model's own cap holds only while the run is on that model, which the user may change.
+        this.settle(run, { agent, resets_at: resetsAt, held_by: null, check_at: cap === null ? reset : Math.min(reset, recheck) })
         this.limitChanged(run)
         continue
       }
-      const holder = held.get(agent) ?? (this.spare(agent) ? null : this.holder(agent))
+      const holder = held.get(agent) ?? (this.spare(agent, model) ? null : this.holder(agent))
       if (holder) {
         held.set(agent, holder)
         this.holdBehind(run, holder.title)
@@ -1108,12 +1116,12 @@ export class ScheduleService {
   }
 
   // Whether the agent's quota has room for runs side by side: a fresh reading of it, well clear of
-  // the cap, and not just back from used up.
-  private spare(agent: AgentKind): boolean {
+  // the cap, and not just back from used up. A cap on another model says nothing of this one.
+  private spare(agent: AgentKind, model: string | null): boolean {
     const now = this.now()
-    const verdict = quotaVerdict(this.deps.usage.list().find((usage) => usage.agent === agent), now)
+    const verdict = quotaVerdict(this.deps.usage.list().find((usage) => usage.agent === agent), now, model)
     if (verdict.state !== 'ok' || verdict.stale || !verdict.window || usageLevel(verdict.window.usedPercent) !== 'normal') return false
-    return now - (this.refilledAt.get(agent) ?? 0) >= REFILL_MS
+    return [...this.refilledAt.get(agent) ?? []].every(([cap, at]) => !capCounts(cap, model) || now - at >= REFILL_MS)
   }
 
   // Says which run this one waits behind, writing only a change: the pass runs every minute.
@@ -1121,21 +1129,30 @@ export class ScheduleService {
     if ((run.heldBy ?? null) !== title) this.settle(run, { held_by: title })
   }
 
-  // Whether the run goes to a model provider: its conversation runs on one, or the task it starts
-  // is launched on one.
-  private onProvider(run: Row): boolean {
+  // Whether the run goes to a model provider, and the model it runs on (null: the agent's default):
+  // as its conversation does, or as the task or routine it starts is set to, or its saved agent. A
+  // task starts on the model picked for it, whatever its planning ran on.
+  private routeOf(run: Row): { onProvider: boolean; model: string | null } {
     const { target } = run
     const task = target.kind === 'task' ? this.deps.tasks.get(target.taskId) : null
     const conversationId = target.kind === 'task' ? task?.conversationId : target.kind === 'routine' ? this.homeOf(target.routineId) ?? this.routineConversationId(run) : target.conversationId
     const conversation = conversationId ? this.conversation(conversationId) : null
-    if (conversation) return Boolean(conversation.modelProvider)
     const routine = target.kind === 'routine' ? this.deps.routines.get(target.routineId)?.target : null
-    return Boolean(task?.launch.modelProvider || (routine?.kind === 'new' ? routine.modelProvider : routine && this.deps.profiles?.saved(routine.profileId)?.modelProvider))
+    const profileId = task?.profileId ?? (routine?.kind === 'profile' ? routine.profileId : null)
+    const profile = profileId ? this.deps.profiles?.saved(profileId) : null
+    const set = task?.launch ?? (routine?.kind === 'new' ? routine : null)
+    if (conversation) {
+      // null picks the default over what the conversation ran on.
+      const model = task && (task.launch.model !== undefined || profile) ? task.launch.model ?? profile?.model : conversation.chatOptions?.model
+      return { onProvider: Boolean(conversation.modelProvider), model: model ?? null }
+    }
+    return { onProvider: Boolean(profile?.modelProvider ?? set?.modelProvider), model: set?.model ?? profile?.model ?? null }
   }
 
-  private exhausted(agent: AgentKind): { resetsAt: number | null } | null {
-    const verdict = quotaVerdict(this.deps.usage.list().find((usage) => usage.agent === agent), this.now())
-    return verdict.state === 'exhausted' ? { resetsAt: verdict.window?.resetsAt ?? null } : null
+  // The used-up quota that holds back a run on this model: when it resets, and the one model it caps.
+  private exhausted(agent: AgentKind, model: string | null): { resetsAt: number | null; model: string | null } | null {
+    const { state, window } = quotaVerdict(this.deps.usage.list().find((usage) => usage.agent === agent), this.now(), model)
+    return state === 'exhausted' ? { resetsAt: window?.resetsAt ?? null, model: window?.model ?? null } : null
   }
 
   private cancelFor(matches: (run: Row) => boolean, reason: string): void {
