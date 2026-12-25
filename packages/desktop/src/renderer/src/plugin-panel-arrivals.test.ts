@@ -5,6 +5,7 @@ import { coreOf, hostKeys, removeHost } from './hosts'
 import { startPluginPanels } from './plugin-panel-arrivals'
 import { BOX, byId, chat, connected, fakeCore, HERE, outOfReach, task, uuid } from './test-two-hosts'
 import { pluginPanelKind } from './utility-panel-order'
+import { usePreferences } from './preferences'
 import { setConversationInspectorOpen, setSettingsOpen, toggleGitPanel, togglePluginPanel, togglePortsPanel, useWindow } from './window-store'
 
 const REVIEW = pluginPanelKind('a.one', 'review')
@@ -19,6 +20,7 @@ const rpc = () => fakeCore({}, ['plugin-views']).rpc
 let stop = () => {}
 beforeEach(() => {
   useWindow.setState(useWindow.getInitialState(), true)
+  usePreferences.setState({ splitPanes: [] })
   connected(HERE, { rpc: rpc(), plugins: [plugin()], conversations: byId(chat(1, 'PR', from('pull')), chat(2, 'Issue', from('issues')), chat(3, 'Other PR', from('pull'))), tasks: byId(task(4, 'PR task', from('pull'))) })
   connected(BOX, { rpc: rpc(), plugins: [plugin()], conversations: byId(chat(5, 'PR there', from('pull'))) })
   stop = startPluginPanels()
@@ -38,6 +40,14 @@ it('shows the panel beside a pull request and puts it away beside anything else'
   selectTask(uuid(4))
   expect(order()).toEqual([REVIEW])
   selectTask(null)
+  expect(order()).toEqual([])
+})
+
+it('leaves two conversations shown side by side their room', () => {
+  usePreferences.setState({ splitPanes: [uuid(1), uuid(3)] })
+  selectConversation(uuid(1))
+  expect(order()).toEqual([])
+  selectConversation(uuid(3))
   expect(order()).toEqual([])
 })
 

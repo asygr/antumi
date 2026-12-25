@@ -1,6 +1,8 @@
+import { shownPanes, splitPanesOf } from './conversation-split'
 import { coreOf, followCores, hostOf } from './hosts'
 import { panelsAsking } from './plugin-panel-when'
 import { panelTarget, PLUGIN_VIEWS_FEATURE } from './plugin-view-surfaces'
+import { usePreferences } from './preferences'
 import { arrivePluginPanels, useWindow } from './window-store'
 import type { PluginInfo } from '@antumi/protocol'
 
@@ -20,7 +22,8 @@ function inFront(): Seen & { arrive: () => void } {
     visit, plugins,
     arrive: () => {
       const source = target && (target.kind === 'task' ? tasks : conversations)[target.id]?.source
-      arrivePluginPanels(host, { visit, asking: target === null ? [] : plugins && panelsAsking(plugins, source) })
+      const split = target?.kind === 'conversation' && shownPanes(splitPanesOf(usePreferences.getState().splitPanes), target.id) !== null
+      arrivePluginPanels(host, { visit, asking: target === null ? [] : plugins && panelsAsking(plugins, source), split })
     }
   }
 }

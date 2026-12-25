@@ -18,7 +18,9 @@ export type AutoPanels = {
 export const NO_AUTO_PANELS: AutoPanels = { visit: null, tried: [], shown: [], putAway: [] }
 
 // asking: the panels whose condition holds there; null while its host's plugins are not known.
-export type Arrival = { visit: string | null; asking: readonly PluginPanelKind[] | null }
+// split: it shows beside another conversation, where a panel opening by itself would take the room
+// the two need.
+export type Arrival = { visit: string | null; asking: readonly PluginPanelKind[] | null; split?: boolean }
 // order: what is open. inspectorOpen: the one beside this page, which a panel opening would close.
 export type Dock = { order: readonly UtilityPanelKind[]; maximized: UtilityPanelKind | undefined; inspectorOpen: boolean }
 
@@ -37,14 +39,14 @@ export function panelsAsking(plugins: readonly PluginInfo[], source: Pick<TaskSo
 
 // The user came to another page, or the plugins changed: what to open and close, only ever closing
 // what Antumi opened and only opening where there is room.
-export function arrived(before: AutoPanels, { visit, asking }: Arrival, dock: Dock): { autoPanels: AutoPanels; open: PluginPanelKind[]; close: PluginPanelKind[] } {
+export function arrived(before: AutoPanels, { visit, asking, split = false }: Arrival, dock: Dock): { autoPanels: AutoPanels; open: PluginPanelKind[]; close: PluginPanelKind[] } {
   const moved = visit !== before.visit
   // Its host is away for a moment: everything stays as it is.
   if (!moved && asking === null) return { autoPanels: before, open: [], close: [] }
   const wanted = asking ?? []
   const shown = before.shown.filter((kind) => dock.order.includes(kind))
   const close = moved ? shown.filter((kind) => !wanted.includes(kind)) : []
-  const covered = dock.inspectorOpen || (dock.maximized !== undefined && !(isPluginPanel(dock.maximized) && close.includes(dock.maximized)))
+  const covered = split || dock.inspectorOpen || (dock.maximized !== undefined && !(isPluginPanel(dock.maximized) && close.includes(dock.maximized)))
   const room = covered ? 0 : Math.max(0, MAX_UTILITY_PANELS - dock.order.length + close.length)
   const open = wanted.filter((kind) => !dock.order.includes(kind)
     && (moved || !before.tried.includes(kind))

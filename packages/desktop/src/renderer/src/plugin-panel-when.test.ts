@@ -43,6 +43,8 @@ describe('arriving at a task or conversation', () => {
   })
   it('stays out of the way of an inspector or a maximized panel', () => {
     expect(arrived(NO_AUTO_PANELS, { visit: 'task:1', asking: [REVIEW] }, dock([], { inspectorOpen: true })).open).toEqual([])
+    // Beside another conversation it would take the room the two need.
+    expect(arrived(NO_AUTO_PANELS, { visit: 'conversation:1', asking: [REVIEW], split: true }, dock()).open).toEqual([])
     expect(arrived(NO_AUTO_PANELS, { visit: 'task:1', asking: [REVIEW] }, dock(['files'], { maximized: 'files' })).open).toEqual([])
     // One that leaves with this very move is in nobody's way.
     expect(arrived(at('task:1', { shown: [CI] }), { visit: 'task:2', asking: [REVIEW] }, dock([CI], { maximized: CI }))).toMatchObject({ open: [REVIEW], close: [CI] })
