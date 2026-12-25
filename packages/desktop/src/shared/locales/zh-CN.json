@@ -4528,6 +4528,7 @@
     "stopInvestigatingThisIssue": "不分析这个 issue",
     "switchToRegularConversation": "改成普通会话",
     "greeting": "{part, select, morning {早上好，想做点什么？} afternoon {下午好，想做点什么？} night {夜深了，想做点什么？} other {晚上好，想做点什么？}}",
+    "festivalGreeting": "{festival, select, newYear {新年快乐，想做点什么？} dragonBoat {端午安康，想做点什么？} springEve {除夕快乐，想做点什么？} other {春节快乐，想做点什么？}}",
     "askAgent": "想让 {agent} 做点什么？",
     "chooseAnAgent": "选择 Agent",
     "agentReadsTheOriginalIssueAndInvestigatesIn": "Agent 先读这个 issue 的原文，只读分析，给出结论和方案后停下；确认后可以切换模式，就在这个会话里动手。",
@@ -9202,5 +9203,21 @@
     "clipboardDescription": "在模拟器里复制的文字会进入这台电脑的剪贴板。",
     "agentTools": "允许智能体使用模拟器",
     "agentToolsDescription": "从智能体下次启动起生效。"
+  },
+  "Letters": {
+    "open": "有你的一封信，点开看看",
+    "stampDay": "第{day}天",
+    "hello": "你好：",
+    "today": "今天是你用 Antumi 的第 {day} 天。",
+    "weekAwkward": "刚开始用一个新工具，多少会有点不顺手。要是哪里别扭，多半是我没做好，不是你没用对。",
+    "weekThanks": "谢谢你愿意花时间试它。慢慢来，有事就交给它。",
+    "did": "这些天里，智能体替你干了 {turns, plural, other {#}} 轮活{tasks, plural, =0 {} other {，做完了 # 个任务}}。",
+    "night": "{date}凌晨 {time}，还有一个在忙，希望你那会儿已经睡了。",
+    "monthThanks": "它能在你手边留一个月，我很高兴。哪里不好用，随时告诉我，我接着改。",
+    "hundredThanks": "Antumi 还很年轻，毛病也不少。谢谢你在它还不完善的时候，就把手上的活交给它。",
+    "noReply": "不用回信，接着忙你的吧。",
+    "author": "Antumi 作者",
+    "countedHere": "数字只在这台电脑上统计，不会上传",
+    "putAway": "收好"
   }
 }

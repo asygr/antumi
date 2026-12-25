@@ -4528,6 +4528,7 @@
     "stopInvestigatingThisIssue": "Parar de analisar esta issue",
     "switchToRegularConversation": "Mudar para uma conversa normal",
     "greeting": "{part, select, morning {Bom dia. Em que vamos trabalhar?} afternoon {Boa tarde. Em que vamos trabalhar?} night {Já é tarde. Em que vamos trabalhar?} other {Boa noite. Em que vamos trabalhar?}}",
+    "festivalGreeting": "{festival, select, newYear {Feliz Ano-Novo. Em que vamos trabalhar?} dragonBoat {Feliz Festival do Barco-Dragão. Em que vamos trabalhar?} springEve {Feliz véspera do Ano-Novo Lunar. Em que vamos trabalhar?} other {Feliz Ano-Novo Lunar. Em que vamos trabalhar?}}",
     "askAgent": "Em que {agent} deve trabalhar?",
     "chooseAnAgent": "Escolha um agente",
     "agentReadsTheOriginalIssueAndInvestigatesIn": "O Agent lê a issue original e a analisa no modo somente leitura, depois para com as descobertas e um plano. Após a aprovação, alterne os modos para trabalhar nela nesta conversa.",
@@ -9202,5 +9203,21 @@
     "clipboardDescription": "O texto copiado no emulador vai para a área de transferência deste computador.",
     "agentTools": "Permitir que os agentes usem emuladores",
     "agentToolsDescription": "Vale a partir da próxima inicialização do agente."
+  },
+  "Letters": {
+    "open": "Uma carta para você. Abra",
+    "stampDay": "Dia {day}",
+    "hello": "Olá,",
+    "today": "Hoje é o seu dia {day} com o Antumi.",
+    "weekAwkward": "Uma ferramenta nova leva um tempo para se ajeitar. Se algo parecer estranho, a falha deve ser minha, não sua.",
+    "weekThanks": "Agradeço por experimentar. Vá com calma e entregue a ele o que quiser.",
+    "did": "Desde o começo, seus agentes trabalharam {turns, plural, one {# rodada} other {# rodadas}}{tasks, plural, =0 {} one { e concluíram # tarefa} other { e concluíram # tarefas}}.",
+    "night": "Em {date}, às {time} da madrugada, um deles ainda trabalhava. Espero que você já estivesse dormindo.",
+    "monthThanks": "Fico feliz que o Antumi esteja ao seu lado há um mês. Se algo atrapalhar, me conte, que eu continuo melhorando.",
+    "hundredThanks": "O Antumi ainda é jovem e tem seus defeitos. Agradeço por confiar seu trabalho a ele antes de estar pronto.",
+    "noReply": "Não precisa responder. Pode seguir com o seu trabalho.",
+    "author": "Autor do Antumi",
+    "countedHere": "Contado só neste computador, nunca enviado",
+    "putAway": "Guardar"
   }
 }

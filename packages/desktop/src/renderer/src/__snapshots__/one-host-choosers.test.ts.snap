@@ -248,6 +248,8 @@ exports[`a window on one host > draws the new conversation page as before 1`] = 
 </div>
 <label class="chat-draft-worktree" data-tooltip-side="top" data-tooltip="Create a branch and worktree from each project&#x27;s current commit. Uncommitted changes are excluded. Uncheck to work in the project directories directly">
 <input type="checkbox"/>New worktree</label>
+<div class="occasion-ornament">
+</div>
 </div>
 <div class="chat-input-card" data-tour-target="composer">
 <div aria-autocomplete="list" aria-expanded="false" aria-label="First message" class="chat-input-field">

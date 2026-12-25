@@ -4221,6 +4221,7 @@ export interface MessageValues {
   "ConversationDraft.stopInvestigatingThisIssue": NoValues
   "ConversationDraft.switchToRegularConversation": NoValues
   "ConversationDraft.greeting": { part: string }
+  "ConversationDraft.festivalGreeting": { festival: string }
   "ConversationDraft.askAgent": { agent: unknown }
   "ConversationDraft.chooseAnAgent": NoValues
   "ConversationDraft.agentReadsTheOriginalIssueAndInvestigatesIn": NoValues
@@ -8463,4 +8464,18 @@ export interface MessageValues {
   "DeviceSettings.clipboardDescription": NoValues
   "DeviceSettings.agentTools": NoValues
   "DeviceSettings.agentToolsDescription": NoValues
+  "Letters.open": NoValues
+  "Letters.stampDay": { day: unknown }
+  "Letters.hello": NoValues
+  "Letters.today": { day: unknown }
+  "Letters.weekAwkward": NoValues
+  "Letters.weekThanks": NoValues
+  "Letters.did": { turns: number; tasks: number }
+  "Letters.night": { date: unknown; time: unknown }
+  "Letters.monthThanks": NoValues
+  "Letters.hundredThanks": NoValues
+  "Letters.noReply": NoValues
+  "Letters.author": NoValues
+  "Letters.countedHere": NoValues
+  "Letters.putAway": NoValues
 }

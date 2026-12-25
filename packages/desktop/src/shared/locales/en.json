@@ -4528,6 +4528,7 @@
     "stopInvestigatingThisIssue": "Stop analyzing this issue",
     "switchToRegularConversation": "Switch to regular conversation",
     "greeting": "{part, select, morning {Good morning. What shall we work on?} afternoon {Good afternoon. What shall we work on?} night {It’s late. What shall we work on?} other {Good evening. What shall we work on?}}",
+    "festivalGreeting": "{festival, select, newYear {Happy New Year. What shall we work on?} dragonBoat {Happy Dragon Boat Festival. What shall we work on?} springEve {Happy Lunar New Year’s Eve. What shall we work on?} other {Happy Lunar New Year. What shall we work on?}}",
     "askAgent": "What should {agent} work on?",
     "chooseAnAgent": "Choose an agent",
     "agentReadsTheOriginalIssueAndInvestigatesIn": "Agent reads the original issue and analyzes it in read-only mode, then stops with findings and a plan. After approval, switch modes to work on it in this conversation.",
@@ -9202,5 +9203,21 @@
     "clipboardDescription": "Text copied in the emulator goes to this computer's clipboard.",
     "agentTools": "Let agents use emulators",
     "agentToolsDescription": "Takes effect the next time an agent starts."
+  },
+  "Letters": {
+    "open": "A letter for you. Open it",
+    "stampDay": "Day {day}",
+    "hello": "Hello,",
+    "today": "Today is your day {day} with Antumi.",
+    "weekAwkward": "A new tool takes some getting used to. If something feels off, it is most likely my doing, not yours.",
+    "weekThanks": "Thank you for giving it a try. Take your time, and hand it whatever you like.",
+    "did": "Since you started, your agents have worked {turns, plural, one {# turn} other {# turns}}{tasks, plural, =0 {} one { and finished # task} other { and finished # tasks}}.",
+    "night": "On {date}, one of them was still at it at {time} in the night. I hope you were asleep by then.",
+    "monthThanks": "I am glad Antumi has stayed at your side for a month. If anything gets in your way, tell me, and I will keep improving it.",
+    "hundredThanks": "Antumi is still young and has its flaws. Thank you for trusting it with your work before it was finished.",
+    "noReply": "No need to write back. Carry on.",
+    "author": "Author of Antumi",
+    "countedHere": "Counted on this computer only, never uploaded",
+    "putAway": "Put away"
   }
 }

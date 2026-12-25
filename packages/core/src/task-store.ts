@@ -784,7 +784,9 @@ export const MIGRATIONS = [
      number INTEGER NOT NULL,
      data TEXT NOT NULL,
      PRIMARY KEY(owner, repo_path)
-   );`
+   );`,
+  // When this home was first used (MilestoneStore), one row written once.
+  `CREATE TABLE first_use (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);`
 ]
 
 
