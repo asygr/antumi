@@ -6149,6 +6149,8 @@ export interface MessageValues {
   "ModelProviderSettings.listedContext": { value1: unknown }
   "ModelProviderSettings.listedCount": { value1: unknown }
   "ModelProviderSettings.listedTake": { value1: unknown }
+  "ModelProviderSettings.listedTakeAll": { value1: unknown }
+  "ModelProviderSettings.listedTakeFound": { value1: unknown }
   "ModelProviderSettings.tooManyModels": { value1: unknown }
   "ModelProviderSettings.limitContext": NoValues
   "ModelProviderSettings.limitOutput": NoValues
