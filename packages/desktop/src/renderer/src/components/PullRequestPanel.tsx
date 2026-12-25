@@ -5,6 +5,7 @@ import { timeAgo } from '../conversation-state'
 import { usePerform } from '../core-store'
 import { t } from '../i18n'
 import { pullRequestProblemText } from '../labels'
+import { commentText } from '../pull-request-comment-text'
 import { PAUSED } from '../pull-request-headline'
 import { checksProgress, checksSummary, openPullRequest, pullRequestName, refreshPullRequests, unlinkPullRequests, usePullRequestWatchSupported } from '../pull-requests'
 
@@ -47,7 +48,7 @@ export function PullRequestPanel({ link, unpushed, onClose, onCreate }: { link: 
     <section className="pr-panel" aria-label={pullRequestName(link)}>
       <header className="pr-panel-head">
         <strong className="pr-panel-title" title={status?.title}>{status?.title ?? pullRequestName(link)}</strong>
-        <span className="mono muted">{pullRequestName(link)}</span>
+        <span className="mono muted pr-panel-number">{pullRequestName(link)}</span>
         <button type="button" className="link-button pr-panel-open" title={link.url} onClick={() => openPullRequest(link)}>{t('PullRequest.openInBrowser')}</button>
       </header>
       <p className="pr-panel-route muted">
@@ -88,7 +89,7 @@ export function PullRequestPanel({ link, unpushed, onClose, onCreate }: { link: 
                 {'state' in item ? <span className="pr-review-state" data-state={item.state}>{REVIEW_LABEL[item.state]()}</span> : item.path ? <span className="mono muted">{item.path}{item.line ? `:${item.line}` : ''}</span> : null}
                 <span className="muted">{timeAgo(timeOf(item), Date.now())}</span>
               </div>
-              {item.body && <div className="pr-review-body">{item.body}</div>}
+              {commentText(item.body) && <div className="pr-review-body">{commentText(item.body)}</div>}
             </div>
           </li>
         ))}

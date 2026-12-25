@@ -11751,6 +11751,7 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .pr-panel { display: flex; flex-direction: column; gap: 8px; }
 .pr-panel-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .pr-panel-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.pr-panel-number { flex-shrink: 0; }
 .pr-panel-open { flex-shrink: 0; margin-left: auto; font-size: 12px; }
 .pr-panel-route { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .pr-panel-conflict { color: var(--danger); }
