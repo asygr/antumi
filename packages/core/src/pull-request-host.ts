@@ -42,6 +42,10 @@ export type HostPull = {
 
 export type CreatePullFields = { title: string; body: string; head: string; base: string; draft: boolean }
 
+// Whose reviews and comments go to an agent on their own: people the repo trusts, by the standing
+// the host gives them. Anyone can review a public repo's pull request.
+export const REPO_MEMBERS: ReadonlySet<string> = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+
 export interface PullRequestHost {
   // Whether any credential for the repo's host is at hand, without asking it; the `auth` blocker.
   available(repo?: PullRequestRepo): Promise<boolean>

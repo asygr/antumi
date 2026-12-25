@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { PullRequestCheck, PullRequestComment, PullRequestReview, PullRequestStatus } from '@antumi/protocol'
+import { REPO_MEMBERS } from './pull-request-host'
 
 // What is new on a watched pull request, against what its agent was last told of (the baseline).
 
@@ -36,8 +37,11 @@ const hashOf = (item: Said) => createHash('sha1').update(`${'state' in item ? it
 // thread, nor a review with nothing in it (what was said is in its comments, an approval asks for
 // nothing). A program's counts only when it is new and either on the diff or a review asking for
 // changes, which is where findings are; its summaries, thanks and progress reports are not news.
+// Nor somebody the host says is no member of the repo: a stranger on a public one is not to set an
+// agent to work. The user can still hand those over.
 function worthTelling(item: Said, known: boolean, own: ReadonlySet<string>): boolean {
   if (own.has(item.author.toLowerCase())) return false
+  if (!item.bot && item.association !== undefined && !REPO_MEMBERS.has(item.association)) return false
   if ('path' in item) return item.resolved !== true && (!item.bot || (!known && item.path !== null))
   if (item.bot) return !known && item.state === 'changes_requested'
   return item.state === 'changes_requested' || item.body.trim() !== ''

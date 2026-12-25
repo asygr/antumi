@@ -75,6 +75,8 @@ export const PullRequestComment = z.object({
   createdAt: z.number(),
   // A comment on the diff made as part of a review, by that review's id. Older cores leave it out.
   reviewId: z.string().max(200).optional(),
+  // As a review's; left out where the host does not say.
+  association: z.string().max(50).optional(),
   bot: z.boolean().optional()
 })
 export type PullRequestComment = z.infer<typeof PullRequestComment>

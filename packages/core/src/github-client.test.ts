@@ -163,10 +163,10 @@ describe('GitHubClient', () => {
     const h = harness((call) => call.path.includes('/reviews')
       ? Response.json([{ id: 1, user: { login: 'ann' }, state: 'CHANGES_REQUESTED', body: 'Fix it', submitted_at: '2026-11-07T10:00:00Z', author_association: 'MEMBER' }, { id: 2, user: null, state: 'PENDING', body: null, submitted_at: null }])
       : call.path.includes('/pulls/7/comments')
-        ? Response.json([{ id: 3, user: { login: 'ann' }, path: 'src/a.ts', line: 12, body: 'Rename', html_url: 'https://github.com/c/3', created_at: '2026-11-07T10:00:00Z', pull_request_review_id: 1 }])
-        : Response.json([{ id: 4, user: { login: 'bob' }, body: 'LGTM', html_url: 'https://github.com/c/4', created_at: '2026-11-07T11:00:00Z' }]))
+        ? Response.json([{ id: 3, user: { login: 'ann' }, path: 'src/a.ts', line: 12, body: 'Rename', html_url: 'https://github.com/c/3', created_at: '2026-11-07T10:00:00Z', pull_request_review_id: 1, author_association: 'MEMBER' }])
+        : Response.json([{ id: 4, user: { login: 'bob' }, body: 'LGTM', html_url: 'https://github.com/c/4', created_at: '2026-11-07T11:00:00Z', author_association: 'NONE' }]))
     expect(await h.client.reviews(repo, 7)).toEqual([{ id: 'review:1', author: 'ann', state: 'changes_requested', body: 'Fix it', submittedAt: Date.parse('2026-11-07T10:00:00Z'), association: 'MEMBER' }])
-    expect((await h.client.comments(repo, 7)).map(({ id, path, line, reviewId }) => [id, path, line, reviewId])).toEqual([['diff:3', 'src/a.ts', 12, 'review:1'], ['issue:4', null, null, undefined]])
+    expect((await h.client.comments(repo, 7)).map(({ id, path, line, reviewId, association }) => [id, path, line, reviewId, association])).toEqual([['diff:3', 'src/a.ts', 12, 'review:1', 'MEMBER'], ['issue:4', null, null, undefined, 'NONE']])
   })
 
   it('says what a program wrote, and whose the accounts are', async () => {

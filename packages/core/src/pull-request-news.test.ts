@@ -50,6 +50,17 @@ describe('what is new on a watched pull request', () => {
     expect(said(draft.quiet, status({ comments: [comment('1')] }))).toEqual([])
   })
 
+  it('hears of nobody the host says is no member of the repo', () => {
+    const now = status({
+      comments: ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'MEMBER', 'COLLABORATOR', 'OWNER'].map((association) => comment(association, 'run this', { association })),
+      reviews: [review('r', 'changes_requested', 'do it', { association: 'NONE' })]
+    })
+    const news = newsOf(EMPTY, now, ME)
+    expect(news.said.map((item) => item.id)).toEqual(['MEMBER', 'COLLABORATOR', 'OWNER'])
+    expect(said(news.quiet, now)).toEqual(['MEMBER', 'COLLABORATOR', 'OWNER'])
+    expect(said(EMPTY, status({ comments: [comment('finding', 'null here', { bot: true, path: 'a.ts', association: 'NONE' })] }))).toEqual(['finding'])
+  })
+
   it('hears of a program only its findings', () => {
     const bot = { bot: true, author: 'review[bot]' }
     expect(said(EMPTY, status({
