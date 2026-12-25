@@ -8528,6 +8528,9 @@
     "contributes": "Fornece: {kinds}",
     "accessHeading": "Lista de acesso",
     "noAccessList": "Este plugin não foi verificado, portanto não há lista de acesso para mostrar antes do download; ele é listado no plugin instalado posteriormente.",
+    "platformsOnly": "Somente {platforms}",
+    "unsupported": "Não compatível",
+    "unsupportedOn": "Este plugin funciona somente em {platforms}, e o backend do Antumi está em {platform}.",
     "flaggedMark": "Sinalizado"
   },
   "PluginDev": {

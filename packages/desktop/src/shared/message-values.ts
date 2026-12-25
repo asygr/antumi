@@ -7851,6 +7851,9 @@ export interface MessageValues {
   "PluginMarket.contributes": { kinds: unknown }
   "PluginMarket.accessHeading": NoValues
   "PluginMarket.noAccessList": NoValues
+  "PluginMarket.platformsOnly": { platforms: unknown }
+  "PluginMarket.unsupported": NoValues
+  "PluginMarket.unsupportedOn": { platforms: unknown; platform: unknown }
   "PluginMarket.flaggedMark": NoValues
   "PluginDev.switch": NoValues
   "PluginDev.switchDescription": NoValues

@@ -127,6 +127,18 @@ const created = await host.call('conversations.create', { projects: [repo], agen
 
 同一版里，manifest 的面板多了可选的 `when`：用户打开符合条件的任务或会话时，面板自己出现，例如 `"when": { "source": { "providers": ["github"], "pullRequest": true } }` 只在 GitHub 的 PR 旁显示。用了它，`engines.antumi` 要从 `>=0.23.5-beta.1` 写起。完整说明见 docs/PLUGINS.md「让面板自己出现」。
 
+## 0.23.0：支持的系统
+
+manifest 可以写 `platforms`，值是 `windows`、`macos`、`linux` 里的一个或几个，表示插件只能在这些系统上用；不写就是都支持。原有的不变，旧插件不用改。
+
+```json
+"platforms": ["windows"]
+```
+
+- 看的是 Antumi 后台运行的系统。不符时市场里标明并且不能安装，已经装着的不加载。
+- 更早的 SDK 打包时会去掉这一项，所以要先升级 SDK 再构建。
+- 不用提高 `engines.antumi`：旧 Antumi 忽略它，照样能装上，插件自己仍要在不支持的系统上给出清楚的报错。
+
 ## 0.22.0：改写还没发出的消息
 
 manifest 的命令可以写 `draft: true`（要范围 `composer:draft`）：从输入框的按钮运行时，处理函数的 `args.draft` 是用户还没发出的文字，返回 `{ draft }` 就把它换掉，由用户看过再发。原有的不变，旧插件不用改。

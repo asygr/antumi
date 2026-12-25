@@ -8528,6 +8528,9 @@
     "contributes": "提供：{kinds}",
     "accessHeading": "访问清单",
     "noAccessList": "这个插件没有经过扫描，下载前没有访问清单可看；装好后会列在已安装的插件里。",
+    "platformsOnly": "仅 {platforms}",
+    "unsupported": "不支持此系统",
+    "unsupportedOn": "这个插件只支持 {platforms}，而 Antumi 后台运行在 {platform} 上。",
     "flaggedMark": "被标记"
   },
   "PluginDev": {
