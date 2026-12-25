@@ -82,6 +82,9 @@ export const PluginConversation = z.object({
   pinned: z.boolean(),
   source: PluginSourceRef.nullable(),
   plugin: z.string().max(120).optional(),
+  // Whether it only reads, as its workspace is given it. Absent from an Antumi that takes no
+  // readOnly at conversations.create: there, one asked to read only was opened as any other.
+  readOnly: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number()
 })
@@ -220,9 +223,10 @@ export const pluginDataMethods = {
     result: z.object({ items: z.array(PluginChatItem), before: z.string().max(1000).nullable() }), scope: 'conversations:content'
   },
   // With agent, or the saved agent profileId; in the mode the user starts new conversations in,
-  // or holds that agent to. No mode, model or account can be given.
+  // or holds that agent to. No mode, model or account can be given. readOnly: it only reads, in its
+  // agent's read-only mode where it has one and told so either way; a plugin may narrow, never widen.
   'conversations.create': {
-    params: z.object({ projects: Projects, agent: AgentKind.optional(), profileId: z.string().uuid().optional(), title: z.string().trim().min(1).max(100).optional() }),
+    params: z.object({ projects: Projects, agent: AgentKind.optional(), profileId: z.string().uuid().optional(), title: z.string().trim().min(1).max(100).optional(), readOnly: z.boolean().optional() }),
     result: pluginWriteResult({ conversation: PluginConversation }), scope: 'conversations:send'
   },
   // Into the conversation's current mode, waiting behind a turn that runs. ref: the message's own,

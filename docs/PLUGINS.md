@@ -762,7 +762,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `conversations.list` | 列出会话 | `conversations:read` | 默认只列没有归档的、不属于任务的会话；`tasks` 加上任务里的，`archived: true` 只列已归档的；聊天平台的会话、小助手会话和委派、团队、群聊成员的会话不列，按 ID 读、设徽标、开视图、通知跳转也一律当作不存在（`not-found`） |
 | `conversations.get` | 读一个会话的标题和状态 | `conversations:read` | 不含对话内容 |
 | `conversations.items` | 分页读会话里说过的话 | `conversations:content` | 最新的在最后；`limit` 最多 100（默认 50），一页最多约 256 KiB；文字每条最多 16,000 字符并标 `truncated`；工具调用只给摘要和最多 1000 字符的节选；没有推理过程，图片只给张数 |
-| `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的；智能体和已保存的智能体二选一；不能指定模式、模型和账号 |
+| `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的；智能体和已保存的智能体二选一；不能指定模式、模型和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话) |
 | `conversations.send` | 向会话发一条消息 | `conversations:send` | 最多 16,000 字符；任务里的会话、已归档的、聊天平台的、自动分析的会话一律拒绝；返回这条消息的 `ref` |
 | `conversations.archive` | 归档一个会话 | `conversations:manage` | 有 `conversations:read` 时返回带 `conversation`，下面两个也一样；智能体还在工作（`chat-busy`）、任务里的会话（`task-conversation`）等用户自己也归档不了的一律拒绝，另见下文；没有取消归档和删除 |
 | `conversations.rename` | 给会话改名 | `conversations:manage` | 最多 200 字符；改过之后 Antumi 不再自动起名，和用户自己改名一样 |
@@ -784,7 +784,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 读到的都是为插件定制的记录（`PluginTask`、`PluginConversation`、`PluginChatItem`、`PluginPullRequest` 等），不是 Antumi 内部的数据：没有凭据、账号、模型服务商的原始数据，也没有项目和它的 worktree 以外的路径。智能体的种类是字符串，Antumi 新增智能体不会让旧插件读不了。主要记录的字段：
 
 - `PluginTask`：`id`、`title`、`details`、`status`（`pending`、`running`、`review`、`done`、`abandoned`）、`agent`、`profileName`、`projects`（`path`、`branch`、`worktreePath`、`reference`，第一个是主项目）、`dependsOn`、`source`（来源事项）、`conversationId`、`awaitingInput`、`plugin`、`createdAt`、`updatedAt`。
-- `PluginConversation`：`id`、`title`、`agent`、`profileName`、`projects`、`taskId`、`routineId`、`state`（`stopped`、`starting`、`idle`、`running`、`waiting`）、`lastTurn`（`completed`、`interrupted`、`failed`）、`archived`、`pinned`、`source`、`plugin`、`createdAt`、`updatedAt`。
+- `PluginConversation`：`id`、`title`、`agent`、`profileName`、`projects`、`taskId`、`routineId`、`state`（`stopped`、`starting`、`idle`、`running`、`waiting`）、`lastTurn`（`completed`、`interrupted`、`failed`）、`archived`、`pinned`、`source`、`plugin`、`readOnly`、`createdAt`、`updatedAt`。
 - `PluginChatItem`，按 `kind` 分：`user` 和 `assistant`（`text`、`truncated`，用户的还有 `images` 张数和 `plugin`，助手的有 `streaming`）、`tool`（`name`、`summary`、`status`、`excerpt`）、`turn`（`state`、`durationMs`、`failure`、`usage`）。
 - `PluginPullRequest`：`project`、`number`、`url`、`headBranch`、`base`、`state`、`draft`、`title`、`mergeable`、`checks`、`fetchedAt`；还没读过的字段是 `null`。
 - 其余（`PluginProjectChanges`、`PluginSourceItem`、`PluginSourceInbox`、`PluginSourceDetail`、`PluginAgents`、`PluginUsage`）按协议里的定义，所有字段都有，没有值是 `null`，处理时不用判断 `undefined`。
@@ -820,6 +820,23 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 读（包括读存储），以及 `tasks.start`、`tasks.complete` 和 `ui.clearBadge`，不限次数。计数在 Antumi 重启时清零。
 
 宿主也永远不给：其他插件的数据、任何凭据的明文、内置浏览器里用户自己的标签页和 Cookie、流式输出的逐字文本、终端的原始输出。
+
+### 只读的会话
+
+需要 SDK 0.23.0 和 Antumi 0.23.5-beta.1。插件不能给新开的会话指定模式，但可以收紧它：`conversations.create` 带上 `readOnly: true`，这个会话就只读。适合审查、分析这类不该动文件的事。
+
+```ts
+const created = await host.call('conversations.create', { projects: [repo], agent: 'claude', title: '审查改动', readOnly: true })
+if (created.ok && created.conversation.readOnly !== true) {
+  // 旧的 Antumi 不认识 readOnly，会话是按用户的默认模式开的
+}
+```
+
+- 智能体有只读模式时，会话以那个模式开始，哪怕用户给这个已保存的智能体定了别的模式：插件只能把用户的设置收紧，不能放宽。
+- 不管有没有只读模式，Antumi 都会在开场说明里告诉智能体只读、不改文件。没有只读模式的智能体只靠这句话约束，仍用用户新开会话的默认模式。
+- 这不是锁定：用户可以像对别的会话一样在会话里切换模式。
+- 只读的会话里，智能体只拿得到标了 `readOnly` 的[插件工具](#给智能体的工具)。
+- `PluginConversation.readOnly` 说一个会话现在是不是只读，对插件读到的每个会话都有；旧 Antumi 的结果里没有这个字段。
 
 ### 事件
 
@@ -1458,6 +1475,8 @@ SDK 0.11.0 在此之上加了视图、引用来源、补充上下文和页面订
 记忆库（`memory`）要 SDK 0.21.0，`runPlugin` 多一个可选参数 `memory`。`engines.antumi` 必须从 `>=0.23.4-beta.4` 或更高写起，见[记忆库](#记忆库)。旧的桌面端连着新的 core 时，附上的记忆显示成普通的补充上下文。
 
 读写草稿的命令（`draft`），以及 `model.ask` 的 `modelProvider` 和 `maxTokens`，要 SDK 0.22.0。旧 Antumi 不认识范围 `composer:draft`，会拒绝安装用它的插件，所以 `engines.antumi` 要从 `>=0.23.4-beta.4` 写起。见[改写还没发出的消息](#改写还没发出的消息)。
+
+只读的会话（`conversations.create` 的 `readOnly` 和 `PluginConversation.readOnly`）要 SDK 0.23.0。旧 Antumi 会忽略 `readOnly`，把会话按用户的默认模式打开，所以 `engines.antumi` 要从 `>=0.23.5-beta.1` 写起，或者检查返回的 `conversation.readOnly`。见[只读的会话](#只读的会话)。
 
 插件设置的 `bindsCredential` 和 `requiredUnless` 也是 SDK 0.21.0 加的。用了其中任何一个，`engines.antumi` 也必须从 `>=0.23.4-beta.4` 或更高写起，见[插件设置](#插件设置)。旧的桌面端连着新的 core 时，密钥仍由 core 清除，只是表单里不提前说明，`requiredUnless` 的那一项在它的表单里也一直必填。
 

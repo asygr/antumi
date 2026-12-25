@@ -67,9 +67,12 @@ describe('plugin conversations', () => {
     const mapped = pluginConversation(full)
     expect(mapped).toEqual({
       id: ID, title: 'Chat', agent: 'claude', profileName: 'Reviewer', projects: ['/code/app'], taskId: 't1', routineId: null,
-      state: 'waiting', lastTurn: 'failed', archived: false, pinned: true, source: null, plugin: 'acme.board', createdAt: 1, updatedAt: 2
+      state: 'waiting', lastTurn: 'failed', archived: false, pinned: true, source: null, plugin: 'acme.board', readOnly: false, createdAt: 1, updatedAt: 2
     })
     expect(Object.keys(mapped).sort()).toEqual(Object.keys(PluginConversation.shape).sort())
+    // One that only reads says so, a team's leader (read-only by its brief alone, in a task) does not.
+    expect(pluginConversation(conversation({ workspaceReadOnly: true, readOnlyByInstruction: true })).readOnly).toBe(true)
+    expect(pluginConversation(conversation({ workspaceReadOnly: true, readOnlyByInstruction: true, taskId: 't1' })).readOnly).toBe(false)
     expect(JSON.stringify(mapped)).not.toMatch(/bypass|opus|work@|my-key|secret instructions|rm -rf|say yes/)
     // A folder Antumi made is no project, and no path of the machine's is given for it.
     expect(pluginConversation(conversation({ managedWorkspace: true, workspacePath: '/home/me/.antumi/sessions/x/workspace', projectPaths: [] })).projects).toEqual([])
@@ -226,7 +229,9 @@ describe('plugin conversations', () => {
     { name: 'the user\'s default', agent: 'claude' as const, choice: { held: null, profile: null, globalDefault: 'acceptEdits' as const, offered: ['ask', 'acceptEdits'] as const }, mode: 'acceptEdits' },
     { name: 'a default the agent lacks', agent: 'claude' as const, choice: { held: null, profile: null, globalDefault: 'bypass' as const, offered: ['ask', 'acceptEdits'] as const }, mode: 'ask' },
     { name: 'the mode the agent is held to', agent: 'codex' as const, choice: { held: 'readOnly' as const, profile: { capability: 'develop' as const }, globalDefault: 'bypass' as const, offered: ['readOnly', 'ask'] as const }, mode: 'readOnly' },
-    { name: 'an agent that only reads', agent: 'codex' as const, choice: { held: null, profile: { capability: 'readOnly' as const }, globalDefault: 'bypass' as const, offered: [] as const }, mode: 'readOnly' }
+    { name: 'an agent that only reads', agent: 'codex' as const, choice: { held: null, profile: { capability: 'readOnly' as const }, globalDefault: 'bypass' as const, offered: [] as const }, mode: 'readOnly' },
+    { name: 'reading only where the plugin asks, over the mode the agent is held to', agent: 'codex' as const, choice: { held: 'bypass' as const, profile: { capability: 'develop' as const }, globalDefault: 'bypass' as const, offered: ['readOnly', 'ask', 'bypass'] as const, readOnly: true }, mode: 'readOnly' },
+    { name: 'the user\'s default where the agent has no read-only mode to be asked for', agent: 'kimi' as const, choice: { held: null, profile: null, globalDefault: 'acceptEdits' as const, offered: ['ask', 'acceptEdits'] as const, readOnly: true }, mode: 'acceptEdits' }
   ])('starts a conversation in $name', ({ agent, choice, mode }) => {
     expect(pluginStartMode(agent, choice)).toBe(mode)
   })
@@ -240,6 +245,23 @@ describe('plugin conversations', () => {
     await kept.call('conversations.create', { projects: [], profileId: profile.id })
     expect(kept.chats.create).toHaveBeenCalledWith('codex', [], true, expect.objectContaining({ permissionMode: 'bypass', model: 'gpt-x', modelProvider: 'my-key', profile, plugin: 'acme.board' }))
     expect(kept.chats.runScheduled).not.toHaveBeenCalled()
+  })
+
+  it('opens a conversation that only reads where the plugin asks, by its brief and never fenced', async () => {
+    const { chats, call } = setup(undefined, { defaultPermissionMode: 'bypass' })
+    await call('conversations.create', { projects: ['/code/app'], agent: 'codex', readOnly: true })
+    expect(chats.create).toHaveBeenCalledWith('codex', ['/code/app'], false, expect.objectContaining({ permissionMode: 'readOnly', readOnly: true, readOnlyByInstruction: true, plugin: 'acme.board' }))
+    // An agent with no read-only mode is told to read only, in the mode the user starts new ones in.
+    const told = setup(undefined, { defaultPermissionMode: 'ask' })
+    await told.call('conversations.create', { projects: [], agent: 'kimi', readOnly: true })
+    expect(told.chats.create).toHaveBeenCalledWith('kimi', [], false, expect.objectContaining({ permissionMode: 'ask', readOnly: true, readOnlyByInstruction: true }))
+    // Over the mode a saved agent is held to: a plugin narrows what the user set, and only narrows.
+    const kept = setup(undefined, {}, 'bypass')
+    await kept.call('conversations.create', { projects: [], profileId: profile.id, readOnly: true })
+    expect(kept.chats.create).toHaveBeenCalledWith('codex', [], false, expect.objectContaining({ permissionMode: 'readOnly', readOnly: true, readOnlyByInstruction: true, profile }))
+    const plain = setup()
+    await plain.call('conversations.create', { projects: [], agent: 'claude', readOnly: false })
+    expect(plain.chats.create.mock.calls[0]![3]).not.toHaveProperty('readOnly')
   })
 
   it.each([

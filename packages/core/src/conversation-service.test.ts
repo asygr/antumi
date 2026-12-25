@@ -7233,6 +7233,12 @@ describe('ConversationService', () => {
     const reader = AgentProfile.parse({ id: randomUUID(), name: 'Reader', agent: 'gemini', capability: 'readOnly', archivedAt: null, createdAt: 0, updatedAt: 0 })
     const created = await service.create('gemini', [], false, { profile: reader, permissionMode: 'ask', deferStart: true, deferWorkspace: true })
     expect(service.get(created.id)).toMatchObject({ workspaceReadOnly: true, readOnlyByInstruction: true, chatOptions: { permissionMode: 'ask' } })
+    // One a plugin opened to only read is told so as well; one it opened as any other is not.
+    const asked = await service.create('claude', [], false, { readOnly: true, readOnlyByInstruction: true, plugin: 'acme.board' })
+    expect(service.get(asked.id)).toMatchObject({ workspaceReadOnly: true, readOnlyByInstruction: true, plugin: 'acme.board' })
+    expect(JSON.stringify(daemon.spawns.at(-1)!.args)).toContain('你只读，不改文件')
+    await service.create('claude', [], false, { plugin: 'acme.board' })
+    expect(JSON.stringify(daemon.spawns.at(-1)!.args)).not.toContain('你只读，不改文件')
   })
 
   it('starts whoever runs as an agent without the CLI\'s own memory, and leaves it to the user\'s own conversations', async () => {

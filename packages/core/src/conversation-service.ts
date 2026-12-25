@@ -2974,8 +2974,9 @@ export class ConversationService {
     if (conversation.channel && !isLocked(conversation)) {
       notes.push(openChannelNote(conversation.channel, this.channelTools?.instructions?.(conversation.id), this.channelTools?.tools(conversation.id).includes('task_create'), delegates))
     }
-    // One of an agent that only reads, as its own: told so, as no mode holds it to reading.
-    if (conversation.readOnlyByInstruction && conversation.profile?.capability === 'readOnly' && ownEntry(conversation)) notes.push(READ_ONLY_NOTE)
+    // One of an agent that only reads, or one a plugin opened to only read, as its own: told so, as
+    // no mode holds it to reading.
+    if (conversation.readOnlyByInstruction && (conversation.profile?.capability === 'readOnly' || conversation.plugin) && ownEntry(conversation)) notes.push(READ_ONLY_NOTE)
     const coordination = this.coordination(conversation, agent)
     if (coordination) notes.push(coordination)
     if (delegates) {
