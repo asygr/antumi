@@ -3912,6 +3912,10 @@ export interface MessageValues {
   "ChatProjects.primaryProject": { primary: unknown }
   "ChatProjects.conversationProjects_445": NoValues
   "ChatProjects.primaryProjectFixedAfterConversationStarts": NoValues
+  "ChatProjects.primaryProjectHeading": NoValues
+  "ChatProjects.replace": NoValues
+  "ChatProjects.replacePrimaryConfirm": { project: unknown }
+  "ChatProjects.replaceWhenDelegationEnds": NoValues
   "ChatProjects.additionalProjects": NoValues
   "ChatProjects.chooseFolder": NoValues
   "ChatProjects.noRecentProjects": NoValues
