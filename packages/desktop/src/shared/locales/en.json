@@ -2645,8 +2645,8 @@
     "configTransferDescription": "Export agents, teams, commands, model providers and MCP servers to import on another computer.",
     "general": "General",
     "generalDescription": "Manage the interface language and everyday Antumi preferences.",
-    "pauseBackgroundAnimations": "Pause background animations",
-    "pauseBackgroundAnimationsDescription": "Uses fewer resources.",
+    "playBackgroundAnimations": "Background animations",
+    "playBackgroundAnimationsDescription": "Keep looping animations playing while the window is in the background.",
     "awakeUnavailable": "Not available on {host}"
   },
   "ChatActivityStep": {

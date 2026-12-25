@@ -2524,8 +2524,8 @@ export interface MessageValues {
   "SettingsPage.configTransferDescription": NoValues
   "SettingsPage.general": NoValues
   "SettingsPage.generalDescription": NoValues
-  "SettingsPage.pauseBackgroundAnimations": NoValues
-  "SettingsPage.pauseBackgroundAnimationsDescription": NoValues
+  "SettingsPage.playBackgroundAnimations": NoValues
+  "SettingsPage.playBackgroundAnimationsDescription": NoValues
   "SettingsPage.awakeUnavailable": { host: unknown }
   "ChatActivityStep.done": NoValues
   "ChatActivityStep.awaiting": NoValues

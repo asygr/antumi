@@ -2645,8 +2645,8 @@
     "configTransferDescription": "导出智能体、团队、命令、模型服务商和 MCP，换电脑导入。",
     "general": "通用",
     "generalDescription": "管理界面语言和 Antumi 的常用偏好。",
-    "pauseBackgroundAnimations": "后台暂停循环动画",
-    "pauseBackgroundAnimationsDescription": "减少资源占用。",
+    "playBackgroundAnimations": "后台播放动画",
+    "playBackgroundAnimationsDescription": "窗口不在前台时，继续播放循环动画。",
     "awakeUnavailable": "在 {host} 上不可用"
   },
   "ChatActivityStep": {

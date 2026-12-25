@@ -196,8 +196,8 @@ function GeneralSettings() {
           options={languageOptions(OFFERED_LANGUAGES)} />} />
       {canManageLoginItem() && <StartupSettings />}
       {closeBehavior && <WindowTraySettings />}
-      <SettingsRow label={t('SettingsPage.pauseBackgroundAnimations')} description={t('SettingsPage.pauseBackgroundAnimationsDescription')}
-        control={(labelId) => <Toggle labelId={labelId} checked={pauseBackgroundAnimations} onChange={(next) => setPreference('pauseBackgroundAnimations', next)} />} />
+      <SettingsRow label={t('SettingsPage.playBackgroundAnimations')} description={t('SettingsPage.playBackgroundAnimationsDescription')}
+        control={(labelId) => <Toggle labelId={labelId} checked={!pauseBackgroundAnimations} onChange={(next) => setPreference('pauseBackgroundAnimations', !next)} />} />
     </SettingsGroup></ThisComputersRows>
   )
 }
@@ -1110,7 +1110,7 @@ function generalSection(loginItem: boolean, closeBehavior: boolean, storage: boo
     description: t('SettingsPage.generalDescription'),
     own: [
       'language', 'locale', ...OFFERED_LANGUAGES.map(nativeLanguageName), '语言', t('language.interfaceLanguage'),
-      'performance', 'battery', '性能', '省电', t('SettingsPage.pauseBackgroundAnimations'), t('SettingsPage.pauseBackgroundAnimationsDescription'),
+      'performance', 'battery', '性能', '省电', t('SettingsPage.playBackgroundAnimations'), t('SettingsPage.playBackgroundAnimationsDescription'),
       ...(loginItem ? [
         'startup', 'launch', 'login', 'boot', 'autostart', 'auto start', '启动', '开机', '登录', '自动启动',
         t('Startup.title'), t('Startup.openAtLoginLabel')

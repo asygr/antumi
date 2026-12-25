@@ -709,7 +709,7 @@ worktree 里可能是 Agent 工作的唯一副本，所以 Antumi 只在你手�
 | 想做什么 | 去哪里 |
 | --- | --- |
 | 换浅色 / 深色主题，改配色、聊天和终端的字体字号、聊天宽度、Markdown 主题，设自定义背景 | [设置 → 外观](antumi:settings/appearance) |
-| 改界面语言；让后台暂停循环动画省资源 | [设置 → 通用](antumi:settings/general) |
+| 改界面语言；关掉后台播放动画省资源 | [设置 → 通用](antumi:settings/general) |
 | 登录系统时自动启动 Antumi；点关闭按钮时是最小化到托盘、直接退出还是每次问 | 设置 → 通用（「启动」「窗口与托盘」，部分系统没有） |
 | 看附件和图片占了多少磁盘，清理没人用的，开关自动清理 | 设置 → 通用 →「存储」 |
 | 系统通知、屏幕顶部的灵动岛（关闭 / 需要我时弹出 / 始终）、弹幕 | [设置 → 通知](antumi:settings/notifications) |
@@ -834,7 +834,7 @@ worktree 里可能是 Agent 工作的唯一副本，所以 Antumi 只在你手�
 
 **Agent 连不上网，要走代理怎么办？** [设置 → 外部智能体](antumi:settings/agents) 的「代理」页签：选「跟随系统」或手动填地址，点「测试代理」确认通；也可以给某个 Agent 单独设成使用或不使用代理。新启动的 Agent 进程立即生效，已在运行的会话要重启或新开。
 
-**点关闭按钮想直接退出，或不想开机自动启动？** 在 [设置 → 通用](antumi:settings/general) 里改「点击关闭按钮时」和「登录时启动 Antumi」。界面语言、后台暂停动画也在这一页。
+**点关闭按钮想直接退出，或不想开机自动启动？** 在 [设置 → 通用](antumi:settings/general) 里改「点击关闭按钮时」和「登录时启动 Antumi」。界面语言、后台播放动画也在这一页。
 
 **怎么从源码运行？** 需要 Node ≥ 22.14 和 pnpm 12：`git clone` 后 `pnpm install`，再用 `ANTUMI_HOME=~/.antumi-demo pnpm dev`。把 `ANTUMI_HOME` 指到一个测试目录，避免碰到自己的真实数据。
 

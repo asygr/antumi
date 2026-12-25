@@ -105,7 +105,7 @@ export const Preferences = z.object({
   showUsage: z.boolean().catch(true),
   // Off, nothing is said when the window is not in front; the dock count stays.
   notifications: z.boolean().catch(true),
-  pauseBackgroundAnimations: z.boolean().catch(true),
+  pauseBackgroundAnimations: z.boolean().catch(false),
   // Ask before switching a runtime location; the dialog's「不再提醒」turns this off.
   // Where an agent held up on the user shows outside the window: on a card at the top of the
   // screen when its request comes while they are in another app; on macOS always, as an island at
