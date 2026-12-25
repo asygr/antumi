@@ -1660,6 +1660,7 @@
     "modifiedFiles": "修改了 {value1} 个文件",
     "review": "审查",
     "viewAllProjectChangesInInspector": "在检查器里查看项目的全部改动",
+    "outsideProjectClickToPreview": "{value1}\n项目外的文件，点开预览",
     "outsideProjectClickToViewThisTurnS": "{value1}\n项目外的文件，点开看这一轮的编辑",
     "outsideProject": "项目外",
     "new": "新建",

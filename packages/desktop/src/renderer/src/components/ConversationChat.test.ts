@@ -11,7 +11,8 @@ import { ConversationChat } from './ConversationChat'
 import { dismissConversationFailure, resetDismissedPetFailures } from '../pet-dismissed-failures'
 import { conversationSurface, readOnlySurface } from './chat-surface'
 import { ManagedComposer } from './ManagedComposer'
-import { testCore, renderToStaticMarkup } from '../test-host'
+import { openedFile, updateFileTabs } from '../file-tabs'
+import { TEST_HOST, testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
   vi.stubGlobal('window', { antumi: undefined, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
@@ -675,5 +676,47 @@ describe('unexpected exit recovery notice', () => {
     expect(renderToStaticMarkup(createElement(ConversationChat, { conversation: crashed, variant: 'compact' }))).not.toContain('chat-exit-notice')
     const locked = { ...crashed, channel: { channelId: '22222222-2222-4222-8222-222222222222', platform: 'feishu' as const, asker: 'ou_1', place: 'oc_1' } }
     expect(renderToStaticMarkup(createElement(ConversationChat, { conversation: locked, surface: readOnlySurface(locked) }))).not.toContain('chat-exit-notice')
+  })
+})
+
+describe('the files a turn changed', () => {
+  const edit = (path: string, change: 'add' | 'delete'): ChatItem => ({
+    kind: 'tool', id: `edit:${path}`, stageId: 'first', at: 2, revision: 1, name: 'Write', title: path, input: '', output: '',
+    status: 'done', diffs: [{ path, change, patch: '+a' }]
+  })
+  const reveals = (html: string) => html.match(/<button[^>]*chat-changes-reveal/g)?.length ?? 0
+
+  beforeEach(() => {
+    const rpc: RpcConnection = { ...createRpcClient(() => {}), features: ['file-preview'], close() {}, closed: Promise.resolve() }
+    testCore.setState({ rpc })
+    useChat.setState({ [conversation.id]: { items: [
+      first, edit('/repo/notes.md', 'add'), edit('/repo/old.md', 'delete'),
+      { kind: 'assistant', id: 'reply', stageId: 'first', at: 3, revision: 1, text: '写好了', streaming: false },
+      { kind: 'turn', id: 'end', stageId: 'first', revision: 1, at: 4, state: 'completed', error: null, durationMs: 1000, usage: null }
+    ], before: null } }, true)
+  })
+
+  it('offers the folder of a file still there, only where this app reaches the files', () => {
+    expect(reveals(render())).toBe(0)
+    vi.stubGlobal('window', { ...window, antumi: { revealFile: async () => null } })
+    try {
+      expect(reveals(render())).toBe(1)
+    } finally {
+      vi.stubGlobal('window', { ...window, antumi: undefined })
+    }
+  })
+
+  it('marks the file the files panel shows, while the panel is open', () => {
+    const file = { path: '/repo/notes.md', root: '/repo', relative: 'notes.md', kind: 'file' as const }
+    updateFileTabs(TEST_HOST, '/repo', (state) => openedFile(state, file, null))
+    expect(render()).not.toContain('data-active')
+    useWindow.setState({ filesPanelOpen: true })
+    expect(render()).toContain('data-file-path="/repo/notes.md" data-active="true"')
+  })
+
+  it('says a file outside the projects opens as a preview, and a deleted one at its edit', () => {
+    const html = render({ ...conversation, projectPaths: ['/elsewhere'] })
+    expect(html).toContain('/repo/notes.md\n项目外的文件，点开预览')
+    expect(html).toContain('/repo/old.md\n项目外的文件，点开看这一轮的编辑')
   })
 })
