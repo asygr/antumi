@@ -306,7 +306,8 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
       const path = parsed.error.issues[0]?.path ?? []
       const limit = refusedLimit(path)
       setError(limit ? t('AgentChannels.limitRange', { field: t(CHANNEL_LIMIT_LABELS[limit]), min: CHANNEL_LIMITS[limit].min, max: CHANNEL_LIMITS[limit].max })
-        : t('AgentChannels.invalid', { field: path.join('.') }))
+        : path[0] === 'openTurnTimeoutSec' ? t('AgentChannels.openTimeoutRange', { min: 1, max: MAX_OPEN_TURN_TIMEOUT_SEC / 60 })
+          : t('AgentChannels.invalid', { field: path.join('.') }))
       return
     }
     // Opening it is said out loud once, before it takes effect: allowed people's words then drive the agent.

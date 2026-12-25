@@ -698,6 +698,7 @@
     "openTimeoutCustom": "Minutes",
     "openTimeoutNone": "No limit",
     "openTimeoutMinutes": "Minutes",
+    "openTimeoutRange": "Longest run when open must be from {min} to {max} minutes.",
     "openTimeoutHint": "Work takes longer than an answer, so an open agent can have a limit of its own. With no limit, a run ends only when it finishes, fails or you stop it.",
     "hintDetail": "It answers only from the projects you pick and reaches nothing else {place, select, there {on {host}} other {on this computer}}.",
     "daemonOutdated": "Antumi's backend {place, select, there {on {host}} other {on this computer}} is an older version, so every question from a chat platform fails. It is replaced by itself once no agent or terminal runs. To replace it now, {place, select, there {end the process with PID {pid} there and connect to it again} other {quit Antumi, end the process with PID {pid} in Activity Monitor or Task Manager, and open Antumi again}}; running agents and terminals are interrupted.",

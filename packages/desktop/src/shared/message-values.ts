@@ -677,6 +677,7 @@ export interface MessageValues {
   "AgentChannels.openTimeoutCustom": NoValues
   "AgentChannels.openTimeoutNone": NoValues
   "AgentChannels.openTimeoutMinutes": NoValues
+  "AgentChannels.openTimeoutRange": { min: unknown; max: unknown }
   "AgentChannels.openTimeoutHint": NoValues
   "AgentChannels.hintDetail": { place: string; host: unknown }
   "AgentChannels.daemonOutdated": { place: string; host: unknown; pid: unknown }

@@ -698,6 +698,7 @@
     "openTimeoutCustom": "自定分钟数",
     "openTimeoutNone": "不限",
     "openTimeoutMinutes": "分钟",
+    "openTimeoutRange": "放开时单次最长需填 {min} 到 {max} 分钟。",
     "openTimeoutHint": "干活比答疑慢，放开的智能体可以单独设时限。不限时，只在它做完、出错或你停止它时结束。",
     "hintDetail": "它只读你选的项目来回答，碰不到{place, select, there { {host} 上} other {这台电脑上}}别的东西。",
     "daemonOutdated": "{place, select, there {{host} 上} other {这台电脑上}}的 Antumi 后台是旧版本，聊天平台上的提问都会失败。没有 Agent 和终端在运行时，它会自动换成新版。想马上换：{place, select, there {在那台机器上结束 PID 为 {pid} 的进程，再重新连接} other {退出 Antumi，在活动监视器或任务管理器里结束 PID 为 {pid} 的进程，再重新打开}}；正在运行的 Agent 和终端会被中断。",

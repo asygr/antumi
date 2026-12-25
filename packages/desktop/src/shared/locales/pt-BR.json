@@ -698,6 +698,7 @@
     "openTimeoutCustom": "Minutos",
     "openTimeoutNone": "Sem limite",
     "openTimeoutMinutes": "Minutos",
+    "openTimeoutRange": "Maior duração quando aberto deve ser de {min} a {max} minutos.",
     "openTimeoutHint": "O trabalho leva mais tempo do que uma resposta, então um agente aberto pode ter seu próprio limite. Sem limite, uma execução só termina quando termina, falha ou você a interrompe.",
     "hintDetail": "Ele responde apenas aos projetos que você escolhe e não alcança mais nada {place, select, there {em {host}} other {neste computador}}.",
     "daemonOutdated": "O backend de Antumi {place, select, there {em {host}} other {neste computador}} é uma versão mais antiga, então todas as perguntas de uma plataforma de bate-papo falham. Ele é substituído por si mesmo quando nenhum agente ou terminal é executado. Para substituí-lo agora, {place, select, there {finalize lá o processo com PID {pid} e conecte-se de novo} other {saia Antumi, finalize o processo com PID {pid} no Activity Monitor ou Task Manager e abra Antumi novamente}}; agentes e terminais em execução são interrompidos.",
