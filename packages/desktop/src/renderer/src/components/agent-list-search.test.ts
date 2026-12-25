@@ -83,13 +83,28 @@ it('says on a card how the agent stands, leading to what waits, with its tool an
   })
   const card = () => /<article class="squad-card agent-profile-card"[\s\S]*?<\/article>/.exec(renderToStaticMarkup(createElement(AgentsView)))?.[0] ?? ''
   testCore.setState({ rpc: connection(['agent-profiles', 'agent-home']), agentProfiles: { [profile.id]: { ...profile, model: 'haiku', capability: 'develop', coordinator: true, permissions: { mode: 'bypass' } } } })
-  expect(card()).toMatch(/<p class="agent-profile-status" data-state="idle"[^>]*>.*?还没用过/)
-  expect(card()).toContain('Claude Code · haiku · 可改文件 · 只分派 · <span class="agent-profile-allowed">全部放行</span>')
+  expect(card()).toContain('class="agent-badge-photo" data-state="idle" aria-label="还没用过"')
+  expect(card()).toContain('title="Claude Code · haiku · 可改文件 · 只分派 · 全部放行">haiku · <span class="agent-profile-allowed">全部放行</span>')
+  expect(card()).toContain('聊天</button>')
+  expect(card()).toContain('aria-label="聊天选项"')
+  expect(card()).toContain('配置</button>')
   expect(card()).not.toContain('agent-profile-mark"')
   expect(card()).not.toContain('agent-profile-card-actions')
   expect(card()).toContain('aria-label="打开常驻会话"')
   testCore.setState({ conversations: { [chat.id]: chat } })
-  expect(card()).toMatch(/<button type="button" class="agent-profile-status" data-state="awaiting"[^>]*>.*?等你回答 · 先回滚吗？/)
+  expect(card()).toContain('<button type="button" class="agent-badge-photo" data-state="awaiting" aria-label="等你回答 · 先回滚吗？"')
+  expect(card()).toContain('class="agent-badge-count">1</span>')
+})
+
+it('offers only a new conversation without homes and no chat for platform-only agents', () => {
+  testCore.setState({ agentProfiles: { [profile.id]: profile } })
+  const render = () => renderToStaticMarkup(createElement(AgentsView))
+  expect(render()).toContain('新建会话</button>')
+  expect(render()).not.toContain('聊天选项')
+  testCore.setState({ rpc: connection(['agent-profiles', 'agent-home']), agentProfiles: { [profile.id]: { ...profile, audience: 'channels' } } })
+  expect(render()).not.toContain('聊天</button>')
+  expect(render()).not.toContain('新建会话</button>')
+  expect(render()).toContain('配置</button>')
 })
 
 describe('agent list search boxes', () => {

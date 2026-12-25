@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AgentProfile, AgentWork, Conversation } from '@antumi/protocol'
 import type { AgentWaiting } from './agent-status'
-import { asksKey, hasWork, openThreadsKey, workCallText, workListed, workRunText } from './agent-work'
+import { asksKey, openThreadsKey, workCallText, workListed, workRunText } from './agent-work'
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
 
@@ -46,20 +46,6 @@ describe('workListed', () => {
   it('puts finished tasks and the runs that ended together, the latest first', () => {
     const { finished } = listed({ tasks: [task(3, 'done')], runs: [run(1, { outcome: 'completed' }), run(2, {}), run(4, { outcome: 'awaiting' }), run(5, { status: 'failed' }), run(6, { status: 'cancelled' })] })
     expect(finished.map((each) => [each.kind, each.at])).toEqual([['run', 5], ['task', 3], ['run', 1]])
-  })
-})
-
-describe('hasWork', () => {
-  const run = { id: id(7), routineId: id(8), title: '晨报', status: 'started', outcome: 'completed', conversationId: null, at: 1 }
-  it.each([
-    ['nothing', {}, false],
-    ['only routine runs, listed with its routines', { runs: [run] }, false],
-    ['a finished task', { tasks: [{ id: id(1), title: 't', status: 'done', awaitingInput: false, via: 'assigned', updatedAt: 1 }] }, true],
-    ['a delegation', { calls: [{ id: id(5), parentId: id(6), parentTitle: '主会话', conversationId: id(9), instruction: '查一下', state: 'running', updatedAt: 1 }] }, true],
-    ['only a thread, listed with its connections', { threads: [{ conversationId: id(2), title: 't', platform: 'slack', place: 'C1', asker: 'U1', awaiting: false, working: false, updatedAt: 1 }] }, false],
-    ['only what its conversations handed out', { handedOut: [handed('review')] }, true]
-  ])('%s', (_name, fields, expected) => {
-    expect(hasWork(AgentWork.parse({ tasks: [], calls: [], runs: [], ...fields }))).toBe(expected)
   })
 })
 

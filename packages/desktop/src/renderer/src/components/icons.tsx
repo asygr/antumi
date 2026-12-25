@@ -892,6 +892,15 @@ export function ChartIcon() {
   )
 }
 
+export function ShuffleIcon() {
+  return (
+    <svg {...stroked}>
+      <path d="M3 5h1.5c4.5 0 6 10 10.5 10h2m-2.5-2.5L17 15l-2.5 2.5" />
+      <path d="M3 15h1.5c1.7 0 3-1.4 4.2-3.1M11.3 8.1C12.5 6.4 13.6 5 15 5h2m-2.5-2.5L17 5l-2.5 2.5" />
+    </svg>
+  )
+}
+
 export function RefreshIcon() {
   return (
     <svg {...stroked}>

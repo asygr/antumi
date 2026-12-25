@@ -16,7 +16,7 @@ export { agentUpcoming, agentWorking, type AgentState, type AgentStatusTarget, t
 export type AgentFacts = Facts
 // text: the line. unread: something of its finished unseen. latest: when anything of its last
 // moved, null before anything has.
-export type AgentStatus = { state: AgentState; text: string; unread: boolean; latest: number | null; target: AgentStatusTarget | null }
+export type AgentStatus = { waiting?: number; state: AgentState; text: string; unread: boolean; latest: number | null; target: AgentStatusTarget | null }
 // label: what the user is to do.
 export type AgentWaiting = Waiting & { label: string }
 
@@ -35,7 +35,7 @@ export function workingOn(profileId: string, facts: AgentFacts, conversation: Co
 export function agentStatus(profileId: string, facts: AgentFacts, now: number): AgentStatus {
   const standing = agentStanding(profileId, facts)
   const { state, unread, latest, target } = standing
-  const said = (text: string): AgentStatus => ({ state, text, unread, latest, target })
+  const said = (text: string): AgentStatus => ({ state, text, unread, latest, target, waiting: standing.state === 'awaiting' ? standing.count : undefined })
   switch (standing.state) {
     case 'awaiting': {
       const { about, asked, count } = standing

@@ -28,7 +28,13 @@
 .agent-work-more .link-button { margin-left: 0; }
 .agent-work-group h4 { display: inline-flex; align-items: center; gap: 4px; }
 /* Waiting on the user, as the entries waiting in its memory are headed. */
-.agent-work-group[data-waiting] h4 { color: var(--warning); }
+.profile-editor .agent-work-group[data-waiting] { padding: 16px; border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border)); background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+.agent-work-group[data-waiting] h4, .agent-work-group[data-waiting] .agent-work-state[data-waiting] { color: var(--accent); }
+.profile-editor .agent-work-group > header { justify-content: flex-start; gap: 8px; }
+.profile-editor .agent-work-group > ul { border-top: 0; }
+.profile-editor .agent-work-group > ul > li:last-child { border-bottom: 0; }
+.profile-editor .agent-work-row { padding-block: 12px; }
+.profile-editor .agent-work-title { font-weight: 500; }
 .agent-work-row > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--text-3); }
 /* A row with something to do beside it. */
 .agent-work-line { display: flex; align-items: center; gap: 4px; }

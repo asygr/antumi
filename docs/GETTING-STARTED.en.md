@@ -72,7 +72,7 @@ It is the same CLI underneath. An agent adds a fixed identity: its instructions,
 | --- | --- | --- |
 | Agent (external agent) | The underlying command-line tool, such as Claude Code, Codex or Cursor. Antumi drives it and does not replace it | Settings → External agents |
 | Agent profile (also called a bot) | A “position” on top of an agent: a name, instructions, model, skills, memory and permissions | **Agents** in the sidebar |
-| Home conversation | An agent's fixed chat entry; changes to its instructions and permissions apply from the next message | Agent card → **Home conversation** |
+| Home conversation | An agent's fixed chat entry; changes to its instructions and permissions apply from the next message | Agent card → **Chat** |
 | Conversation (shown as “Chats”) | An ordinary chat with an agent, with no branch; good for questions, exploring and discussing a plan | **Chats** in the sidebar |
 | Task | A piece of work to deliver: its own worktree and branch, moving on the board Pending → Running → Awaiting review → Completed | **Tasks** in the sidebar |
 | Worktree | A Git working tree. One per task; the agent edits in it and never touches your main checkout | The branch tag in the task header |
@@ -312,11 +312,18 @@ An agent profile is a “position” on top of an agent CLI: its instructions, m
 
 ### What the editor asks for
 
-- **Who this agent is for:** **For me** (it appears in your conversations and delegations) and **On a chat platform** (it answers colleagues only on platforms such as Feishu, DingTalk and Slack, and does not appear among your own conversations). Both can be ticked together.
-- **Sections on the left:** Configuration, Home conversation, Work, Routines, Chat platforms, Memory.
-- **In Configuration:** a name, the instructions (say what it answers, how far it goes and how long its answers run), and **Can it change files?**; under **Who does the work**, the AI tool and model, **Ask me before acting?** (which is the permission mode) and **How it works** (does the work too, or coordinates only); under **With other agents**, whom it may call; under **Rules and abilities**, its skills and MCP servers. Set to not change files, it only analyses; with **Coordinates only**, it only hands out work and does none itself.
+Click an agent card to open **Work**. Items waiting for you appear above ongoing and recent work. **Chat** opens the home conversation. Use the arrow beside it to start a new conversation.
 
-A saved change applies to new conversations; tasks already running do not change.
+Choose **Configuration** on the card to edit the agent. Switching sections keeps your draft until you save or discard your changes.
+
+- Click the agent’s name to rename it or its avatar to shuffle it, then save. **Basics** includes the description and instructions. Expand the editor for longer instructions and choose **Apply to draft** to bring them back to the form.
+- **Model and permissions** lets you choose the AI tool, model, file access and when to ask for approval.
+- **Skills and tools** lists available skills and MCP servers.
+- **Collaboration** controls which agents and teams it can call and whether it may delegate while you are away. With **Only dispatches** enabled, it hands off all work.
+
+Under **Chat platforms**, turning on **Use on chat platforms only** hides the agent from personal conversations, delegations and teams.
+
+Saved changes apply to new conversations. Tasks already running do not change.
 
 Agents you no longer use can be archived: after **Archive** in the card's “⋯” menu, it shows only under the **Archived** tab, no longer appears among those in use or in delegations, and cannot be used for new conversations or delegations. To remove one for good, choose **Delete permanently** in the card's “⋯” menu (archived and in-use cards both have it). It is refused, with the reason, while the agent has a running conversation, a delegation or an unfinished task, or while a team, routine, item automation, group chat config or chat platform connection still refers to it. Deleting removes its configuration and memory too; records already in conversations and tasks stay.
 

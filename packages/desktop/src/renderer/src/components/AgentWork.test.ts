@@ -62,6 +62,7 @@ it('has everything of the agent in one place, the most pressing first', async ()
     runs: [{ id: id(70), routineId: id(50), title: '值班 · 巡视', status: 'started', outcome: 'completed', conversationId: id(4), at: 5, result: '两个检查没过\n详情' }, { id: id(71), routineId: id(50), title: '值班 · 巡视', status: 'started', outcome: 'completed', conversationId: id(4), at: 4, result: 'NO_REPLY', quiet: true }]
   }), 2)
   expect(headings(html)).toEqual(['等你', '在做', '接下来', '建议', '最近完成'])
+  expect(html).toContain('2 项待你处理 · 1 项进行中')
   // Answered here, as in its chat.
   for (const text of ['排查登录', '要不要先回滚？', '先回滚', '连接池配置', '2 条记忆待确认']) expect(html).toContain(text)
   expect(html).toContain('写周报')
