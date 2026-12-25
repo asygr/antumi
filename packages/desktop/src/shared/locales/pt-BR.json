@@ -832,6 +832,7 @@
     "instructionsHint": "Escreva o tom, duração e formato das respostas, e quando criar Antumi tarefas, nas instruções acima; as alterações se aplicam a novos tópicos.",
     "offlineHint": "As perguntas feitas enquanto {place, select, there {{host} está desligado} other {o computador está desligado}} ou em suspensão não são recebidas e a plataforma não as envia novamente. Diga isso na descrição do aplicativo.",
     "invalid": "Este campo não é válido: {field}",
+    "limitRange": "{field} deve ser um número inteiro de {min} a {max}.",
     "save": "Salvar canal",
     "cancel": "Cancelar",
     "noRequests": "Ninguém perguntou ainda.",
