@@ -137,25 +137,27 @@ export function ChatProjects({ conversation }: { conversation: Conversation }) {
     const picked = await pickFolder(host, parentDir(primary))
     await apply(picked && !base.includes(picked) ? [...base, picked] : base)
   }
-  const replacePrimary = async (target: string) => {
-    // Discard pending additional-project ticks before asking so closing the menu cannot apply them.
-    dismiss()
-    if (!target || target === primary) return
-    if (!await askConfirm({
+  // Asking closes the menu, so its ticks are taken first: kept after the move, or applied without one.
+  const replacePrimary = async (target: string | null, ticks = dismiss() ?? extras) => {
+    if (!target || target === primary || !await askConfirm({
       message: t('ChatProjects.replacePrimaryConfirm', { project: projectName(host, target) }),
       confirm: t('ChatProjects.replace')
-    })) return
+    })) return apply(ticks)
     setBusy(true)
     try {
-      await perform((rpc) => rpc.call('conversations.moveToProject', { id: conversation.id, projectPath: target }))
+      const moved = await perform((rpc) => rpc.call('conversations.moveToProject', { id: conversation.id, projectPath: target }))
+      const [current, ...kept] = moved?.projectPaths ?? []
+      const next = ticks.filter((each) => each !== current)
+      if (moved && !sameProjects(next, kept)) {
+        await perform((rpc) => rpc.call('conversations.setAdditionalProjects', { id: conversation.id, projectPaths: next }))
+      }
     } finally {
       setBusy(false)
     }
   }
   const browsePrimary = async () => {
-    dismiss()
-    const picked = await pickFolder(host, parentDir(primary))
-    if (picked) await replacePrimary(picked)
+    const ticks = dismiss() ?? extras
+    await replacePrimary(await pickFolder(host, parentDir(primary)), ticks)
   }
   // The agent is given its directories at launch.
   const footer = note ?? (conversation.sessionId !== null ? t('ChatProjects.appliesWhenTheMenuClosesAgentRestartsIn') : null)
