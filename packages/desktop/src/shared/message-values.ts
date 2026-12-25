@@ -877,6 +877,14 @@ export interface MessageValues {
   "AgentChannels.pairLocked": NoValues
   "AgentChannels.pairExpired": NoValues
   "AgentChannels.pairAgain": NoValues
+  "ProfileEditor.basics": NoValues
+  "ProfileEditor.modelPermissions": NoValues
+  "ProfileEditor.skillsTools": NoValues
+  "ProfileEditor.collaboration": NoValues
+  "ProfileEditor.expandEditor": NoValues
+  "ProfileEditor.updateDraft": NoValues
+  "ProfileEditor.previewHint": NoValues
+  "ProfileEditor.rename": NoValues
   "ProfileEditor.work": NoValues
   "ProfileEditor.none": NoValues
   "ProfileEditor.homeNone": NoValues
@@ -943,12 +951,10 @@ export interface MessageValues {
   "ProfileEditor.help": NoValues
   "ProfileEditor.helpHint": NoValues
   "ProfileEditor.helpNone": NoValues
-  "ProfileEditor.helpSet": { who: unknown }
   "ProfileEditor.helpAgents": { count: number | string }
   "ProfileEditor.helpTeams": { count: number | string }
   "ProfileEditor.helpNobody": NoValues
   "ProfileEditor.helpAway": NoValues
-  "ProfileEditor.rulesOff": NoValues
   "ProfileEditor.unattended": NoValues
   "ProfileEditor.unattendedHint": NoValues
   "ProfileEditor.callable": NoValues
@@ -984,6 +990,7 @@ export interface MessageValues {
   "PinnedAgentSection.items": { name: unknown }
   "PinnedDiscussionSection.title": NoValues
   "PinnedDiscussionSection.members": { names: unknown }
+  "AgentWork.summary": { waiting: unknown; underWay: unknown }
   "AgentWork.handedOutTo": { name: unknown; title: unknown }
   "AgentWork.handedOutAsking": NoValues
   "AgentWork.empty": NoValues
@@ -1047,6 +1054,13 @@ export interface MessageValues {
   "ConversationHandoff.noProjects": NoValues
   "ConversationHandoff.hint": NoValues
   "ConversationHandoff.submit": NoValues
+  "AgentProfiles.chatHome": NoValues
+  "AgentProfiles.chatOptions": NoValues
+  "AgentProfiles.badgeView": NoValues
+  "AgentProfiles.listView": NoValues
+  "AgentProfiles.workStatus": NoValues
+  "AgentProfiles.scheduled": NoValues
+  "AgentProfiles.emptyStatus": NoValues
   "AgentProfiles.archiveWithRoutines": { name: unknown; count: number | string }
   "AgentProfiles.archiveSelectedQuestion": { count: unknown }
   "AgentProfiles.createSubtitle": NoValues
@@ -1099,7 +1113,6 @@ export interface MessageValues {
   "AgentProfiles.create": NoValues
   "AgentProfiles.noArchived": NoValues
   "AgentProfiles.chat": NoValues
-  "AgentProfiles.edit": NoValues
   "AgentProfiles.archive": NoValues
   "AgentProfiles.delete": NoValues
   "AgentProfiles.deleteQuestion": { name: unknown }
@@ -1151,7 +1164,6 @@ export interface MessageValues {
   "AgentProfiles.customMember": NoValues
   "AgentProfiles.saveFromConversation": NoValues
   "AgentProfiles.moreActions": NoValues
-  "AgentProfiles.editAgent": NoValues
   "AgentProfiles.calls": NoValues
   "AgentProfiles.delegate": NoValues
   "AgentProfiles.dispatch": NoValues

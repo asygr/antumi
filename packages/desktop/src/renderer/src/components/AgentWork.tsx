@@ -179,6 +179,7 @@ export function AgentWork({ profile, work, memories = 0, onMemory }: { profile: 
   return <section className="agent-work" aria-labelledby={headingId}>
     <div className="profile-editor-section-heading">
       <h3 id={headingId}>{t('ProfileEditor.work')}</h3>
+      {row && (row.waiting > 0 || row.underWay > 0) && <p>{t('AgentWork.summary', row)}</p>}
     </div>
     {!listed || !row ? <p className="agent-work-empty muted">{t('DashboardPanel.loading')}</p>
       : empty ? <p className="agent-work-empty">{t('AgentWork.empty')}</p> : <>

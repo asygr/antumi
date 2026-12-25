@@ -13,7 +13,7 @@ import { AgentAvatar } from './AgentAvatar'
 import { createAgentProfile, openAgentProfile } from './AgentProfiles'
 import { ContextMenu, MenuItem, menuPoint, type MenuPoint } from './ContextMenu'
 import { ConversationGroupActivity } from './ConversationGroupActivity'
-import { AgentsIcon, ChevronDownIcon, PencilIcon, PinIcon, PlusIcon, RefreshIcon } from './icons'
+import { AgentsIcon, ChevronDownIcon, SlidersIcon, PinIcon, PlusIcon, RefreshIcon } from './icons'
 import './pinned-agent-section.css'
 import type { HostKey } from '../../../shared/backend-location'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
@@ -125,7 +125,7 @@ function PinnedAgentMenu({ profile, home, at, onClose }: { profile: AgentProfile
   return <ContextMenu at={at} label={t('AgentProfiles.agentActions', { name: profile.name })} onClose={onClose}>
     <MenuItem label={t('AgentProfiles.chat')} icon={<PlusIcon />} onSelect={pick(() => newAgentConversation(host, profile.id))} />
     {homes && home && <MenuItem label={t('AgentHome.reset')} icon={<RefreshIcon />} onSelect={pick(() => void resetAgentHome(host, profile.id))} />}
-    <MenuItem label={t('AgentProfiles.editAgent')} icon={<PencilIcon />} onSelect={pick(() => openAgentProfile(host, profile.id))} />
+    <MenuItem label={t('AgentProfiles.details')} icon={<SlidersIcon />} onSelect={pick(() => openAgentProfile(host, profile.id))} />
     <div className="menu-separator" role="separator" />
     <MenuItem label={t('AgentProfiles.unpinFromSidebar')} icon={<PinIcon />} onSelect={pick(() => pinAgent(host, profile.id, false))} />
   </ContextMenu>

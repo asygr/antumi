@@ -155,10 +155,10 @@ it('shows nothing of it on a core that keeps no memory', () => {
   expect(render()).not.toContain('条目 a')
 })
 
-it('opens an agent\'s page on its memory for whatever leads there about it, and on its configuration otherwise', () => {
+it('opens an agent\'s page on its memory for whatever leads there about it, and falls back to configuration without work', () => {
   testCore.setState({ rpc: { ...rpc, features: ['agent-profiles', 'agent-memory'] }, agentProfiles: { [profile.id]: profile } })
   show([memory('a')])
-  const current = () => /<button type="button" aria-current="page">.*?<strong>([^<]+)<\/strong>/.exec(renderToStaticMarkup(createElement(AgentsView)))?.[1]
+  const current = () => /<button type="button" aria-current="page"[^>]*>.*?<strong>([^<]+)<\/strong>/.exec(renderToStaticMarkup(createElement(AgentsView)))?.[1]
   openAgentProfile(TEST_HOST, profile.id, 'memory')
   expect(current()).toBe('记忆')
   openAgentProfile(TEST_HOST, profile.id)

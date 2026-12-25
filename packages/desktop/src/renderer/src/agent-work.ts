@@ -55,12 +55,6 @@ export function openThreadsKey(conversations: Record<string, Conversation>): str
     .map((conversation) => [conversation.id, conversation.chat?.turn ?? '', openRequestOf(conversation) ? 1 : 0, conversation.archivedAt ?? ''].join(':')).sort().join(',')
 }
 
-// Whether it has anything on its hands: its routines' runs are listed with its routines, its threads
-// on chat platforms with its connections.
-export function hasWork(work: AgentWork): boolean {
-  return work.tasks.length + work.calls.length + (work.handedOut?.length ?? 0) > 0
-}
-
 // What its conversations have left for the user, as one string to compare.
 export function asksKey(conversations: Readonly<Record<string, Conversation>>, profileId: string): string {
   return Object.values(conversations).flatMap((conversation) => conversation.profile?.id === profileId && conversation.userQuestion && conversation.archivedAt == null
