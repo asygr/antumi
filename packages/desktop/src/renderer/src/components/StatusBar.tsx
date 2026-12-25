@@ -1,5 +1,6 @@
 import { localized, t, tr, useLocale } from '../i18n'
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { keepsAwake, openConversationDraft, setAwakeMode, toggleTerminalPanel, useAwakeSupported, useFilesScope, useBrowserSupported, useCore, useDashboardSupported, useSchedulesSupported, useWorktreesSupported, useProductHelpEnabled, useHostKey } from '../core-store'
 import { HostScope, useHostKeys } from '../host-scope'
 import { hostName, useSeveralHosts } from '../host-links'
@@ -220,8 +221,9 @@ function SupportButton() {
         </a>
         <MenuItem icon={<CoffeeIcon />} label={t('SupportSettings.sponsor')} onSelect={() => { closeMenu(); setSponsorOpen(true) }} />
       </ContextMenu>}
-      {communityOpen && <WechatGroupDialog onClose={() => setCommunityOpen(false)} />}
-      {sponsorOpen && <SponsorDialog onClose={() => setSponsorOpen(false)} />}
+      {/* Into the body: left in the bar, a dialog takes its one-line small type. */}
+      {communityOpen && createPortal(<WechatGroupDialog onClose={() => setCommunityOpen(false)} />, document.body)}
+      {sponsorOpen && createPortal(<SponsorDialog onClose={() => setSponsorOpen(false)} />, document.body)}
     </>
   )
 }
