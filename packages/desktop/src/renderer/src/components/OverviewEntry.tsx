@@ -13,7 +13,7 @@ export function OverviewEntry() {
       aria-label={t('OverviewEntry.overview', { value1: count ? t('OverviewEntry.itemsNeedYourResponse', { count: count }) : '' })} onClick={openOverview}>
       <DashboardIcon />
       <span className="sidebar-navigation-label">{t('OverviewEntry.overview_1276')}</span>
-      <CountBadge count={count} />
+      <CountBadge count={count} data-waiting />
     </button>
   )
 }

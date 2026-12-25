@@ -6,7 +6,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <button type="button" class="inbox-entry overview-entry" aria-current="true" data-tour-target="overview" title="Overview, 2 items need your response" aria-label="Overview, 2 items need your response">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <span class="sidebar-navigation-label">Overview</span>
-<span class="inbox-entry-count">
+<span class="inbox-entry-count" data-waiting="true">
 <span class="inbox-entry-count-digits">2</span>
 </span>
 </button>

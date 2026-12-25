@@ -8,6 +8,10 @@
 .sidebar-navigation .inbox-entry[aria-current='true'] { color: var(--accent); background: var(--accent-bg); border-color: transparent; box-shadow: none; }
 .sidebar-navigation .inbox-entry > svg { width: 20px; height: 20px; }
 .sidebar-navigation .inbox-entry[aria-current='true'] > svg { color: inherit; }
+/* The open page's icon turns solid, its details cut out of it. A plugin's icon stays as drawn. */
+.sidebar-navigation .inbox-entry[aria-current='true'] .nav-solid { fill: currentColor; }
+.sidebar-navigation .inbox-entry[aria-current='true'] .nav-cut { stroke: var(--surface); }
+.sidebar-navigation .inbox-entry[aria-current='true'] circle.nav-cut { fill: var(--surface); }
 .sidebar-navigation .sidebar-navigation-label { display: none; }
 .sidebar-navigation :is(.inbox-entry-count, .inbox-entry-alert) { position: absolute; top: -2px; right: -4px; min-width: 16px; padding: 0 4px; line-height: 16px; font-size: 12px; }
 .sidebar-navigation .sidebar-tasks-entry .inbox-entry { padding: 8px; }
