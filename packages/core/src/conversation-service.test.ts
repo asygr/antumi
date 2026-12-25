@@ -7239,6 +7239,13 @@ describe('ConversationService', () => {
     expect(JSON.stringify(daemon.spawns.at(-1)!.args)).toContain('你只读，不改文件')
     await service.create('claude', [], false, { plugin: 'acme.board' })
     expect(JSON.stringify(daemon.spawns.at(-1)!.args)).not.toContain('你只读，不改文件')
+    // The user's own choice of a mode outranks the plugin's: it reads only no longer, and is told so no more.
+    await service.setOption(asked.id, 'permissionMode', 'acceptEdits')
+    expect(service.get(asked.id).workspaceReadOnly ?? false).toBe(false)
+    const started = daemon.spawns.length
+    await service.continue(asked.id)
+    expect(daemon.spawns.length).toBe(started + 1)
+    expect(JSON.stringify(daemon.spawns.at(-1)!.args)).not.toContain('你只读，不改文件')
   })
 
   it('starts whoever runs as an agent without the CLI\'s own memory, and leaves it to the user\'s own conversations', async () => {

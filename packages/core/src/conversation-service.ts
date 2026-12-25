@@ -3122,6 +3122,24 @@ export class ConversationService {
   // remembered, from what the last chat stage offered.
   // squadMember: a team member's mode, switched by the user for the rest of its run (SquadService.setMemberMode).
   async setOption(id: string, option: ChatOption, value: string, squadMember = false): Promise<void> {
+    await this.applyOption(id, option, value, squadMember)
+    if (option === 'permissionMode') await this.liftPluginReadOnly(id, value)
+  }
+
+  // The user chose a mode in a conversation a plugin opened to only read: their word outranks the
+  // plugin's, so it reads only no longer. Its agent was told to at its start, so one sitting idle is
+  // stopped and starts again without that; a busy one hears no more of it from its next start.
+  private async liftPluginReadOnly(id: string, mode: string): Promise<void> {
+    const conversation = this.store.get(id)
+    if (!conversation?.plugin || !conversation.workspaceReadOnly || !conversation.readOnlyByInstruction || conversation.taskId || conversation.profile?.capability === 'readOnly') return
+    const { agent } = conversation
+    if (agentSupportsReadOnly(agent) && restorePermissionMode(agent, mode) === agentDescriptor(agent).readOnlyMode) return
+    this.store.setWorkspaceReadOnly(id, false)
+    if (this.chats.activity(id) === 'idle' && !this.launching.has(id)) await this.stop(id)
+    this.changed(this.get(id))
+  }
+
+  private async applyOption(id: string, option: ChatOption, value: string, squadMember = false): Promise<void> {
     if (this.configurationChanges.has(id)) throw new Rejection('chat-busy')
     const conversation = this.get(id)
     const memberMode = squadMember && option === 'permissionMode' && Boolean(conversation.squadRunId)
