@@ -3116,6 +3116,12 @@
     "accountChanged": "A conta GitHub mudou. Por favor, tente novamente.",
     "failed": "Não foi possível adicionar a estrela. Tente novamente ou abra GitHub."
   },
+  "StarPrompt": {
+    "account": "Como @{account} no GitHub",
+    "ask": "Gostando do Antumi? Dê uma estrela.",
+    "dismiss": "Não, obrigado",
+    "failed": "A estrela não foi registrada. Você pode dar no GitHub."
+  },
   "Readiness": {
     "unknownProvider": "Instalado; a configuração do provedor nativo ainda não foi confirmada",
     "state.checking": "Lendo o status do agente",

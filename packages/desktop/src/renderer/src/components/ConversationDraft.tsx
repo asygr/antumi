@@ -65,6 +65,7 @@ import { HostPicker } from './HostPicker'
 import { hostsReady } from '../host-ready'
 import { festivalOn } from '../festivals'
 import { OccasionOrnament } from './OccasionOrnament'
+import { StarPrompt } from './StarPrompt'
 
 type DraftPicks = Record<string, { model?: string; effort?: string; serviceTier?: string }>
 type DraftCatalog = ChatCatalog | null | 'failed' | 'retrying' | 'unsupported'
@@ -958,6 +959,7 @@ export function ConversationDraft() {
                 {permissionNote.text}
               </p>
             )}
+            {!issue && !helpDraft && !waitingForPermission && !waitingForBackend && !catalogFailed && !catalogIsSlow && <StarPrompt />}
           </div>
           <div className="chat-draft-tail" aria-hidden="true" />
         </div>

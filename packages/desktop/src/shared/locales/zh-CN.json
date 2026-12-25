@@ -3116,6 +3116,12 @@
     "accountChanged": "GitHub 账号已变化，请重试。",
     "failed": "未能完成 Star，可重试或打开 GitHub 网页。"
   },
+  "StarPrompt": {
+    "account": "用 GitHub 账号 @{account}",
+    "ask": "Antumi 用着顺手的话，给它点个 Star 吧。",
+    "dismiss": "不用了",
+    "failed": "没点上，可以去 GitHub 网页点。"
+  },
   "Readiness": {
     "unknownProvider": "已安装，原生模型服务商配置尚未确认",
     "state.checking": "正在读取 Agent 状态",

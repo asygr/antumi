@@ -22,7 +22,7 @@ const THIS_COMPUTERS = [
   'petDnd', 'petEdgeSnap', 'petLevel', 'petMiniEdge', 'petMode', 'petNotifyEvents', 'petNotifySound', 'petOpacity', 'petRememberPosition',
   'petSavedPosition', 'petShowHud', 'petShowPermissionBubble', 'petSize', 'petStyle', 'projectIconStyle', 'promptEnhance', 'promptEnhanceRequirements',
   'quotaAdvice', 'releaseNotesVersion', 'showAbandonedTasks', 'showArchivedConversations', 'showUsage', 'sidebarHidden', 'sidebarMenuCollapsed',
-  'sidebarWidth', 'splitRatio', 'taskBoardView', 'taskSort', 'terminalFontSize', 'terminalLineHeight', 'theme', 'translateTo', 'usageDisplay', 'voice',
+  'sidebarWidth', 'splitRatio', 'starPrompt', 'taskBoardView', 'taskSort', 'terminalFontSize', 'terminalLineHeight', 'theme', 'translateTo', 'usageDisplay', 'voice',
   'wallpaper',
   // The look of the lines; the model that writes them is a host's (danmakuModel).
   'danmaku',

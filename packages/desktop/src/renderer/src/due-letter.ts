@@ -5,6 +5,7 @@ import { useHosts } from './host-scope'
 import type { CoreState } from './host-store'
 import { planLetter, type LetterDay } from './letters'
 import { setPreference, usePreferences } from './preferences'
+import { postponeStarPrompt } from './star-prompt'
 
 export type DueLetter = { letter: LetterDay; use: Milestones; today: string }
 
@@ -42,4 +43,6 @@ export function useDueLetter(): DueLetter | null | undefined {
 
 export function markLetterRead(letter: LetterDay): void {
   setPreference('letters', { ...usePreferences.getState().letters, read: letter })
+  // Nor is a star asked for on the day a letter is opened.
+  postponeStarPrompt()
 }

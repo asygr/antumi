@@ -2963,6 +2963,10 @@ export interface MessageValues {
   "ProjectStar.permissionDenied": NoValues
   "ProjectStar.accountChanged": NoValues
   "ProjectStar.failed": NoValues
+  "StarPrompt.account": { account: unknown }
+  "StarPrompt.ask": NoValues
+  "StarPrompt.dismiss": NoValues
+  "StarPrompt.failed": NoValues
   "Readiness.unknownProvider": NoValues
   "Readiness.state.checking": NoValues
   "Readiness.state.unsupported": NoValues
