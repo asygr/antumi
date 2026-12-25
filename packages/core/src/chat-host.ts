@@ -886,9 +886,11 @@ export class ChatHost {
 
   // Antumi's own question to the user, put to the running stage as an approval: logged first like
   // everything else, so a replay shows it, and answered through answer() rather than the agent.
-  ask(conversationId: string, ask: AntumiAsk): string {
+  // asking hears its id first: a run nobody watches is answered before this returns.
+  ask(conversationId: string, ask: AntumiAsk, asking?: (requestId: string) => void): string {
     const live = this.running(conversationId)
     const requestId = `${ANTUMI_REQUEST_PREFIX}${ask.kind}:${randomUUID()}`
+    asking?.(requestId)
     this.record(live, { dir: 'ask', at: this.now(), requestId, ask })
     this.flush(live)
     return requestId

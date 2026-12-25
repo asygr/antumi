@@ -2218,6 +2218,7 @@ export interface MessageValues {
   "SettingsPage.theme": NoValues
   "SettingsPage.alwaysAllowedSites": NoValues
   "SettingsPage.alwaysAllowedSitesDescription": NoValues
+  "SettingsPage.addSite": NoValues
   "SettingsPage.noAlwaysAllowedSites": NoValues
   "SettingsPage.siteAllowedAgo": { ago: unknown }
   "SettingsPage.removeSite": NoValues

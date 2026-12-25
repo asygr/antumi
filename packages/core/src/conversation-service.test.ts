@@ -790,6 +790,22 @@ describe('ConversationService', () => {
     await expect(service.askHost(running.id, 'mp.csdn.net', 'https://mp.csdn.net/')).resolves.toBe('allow')
   })
 
+  it('refuses a new site in a run nobody watches, even one allowed everything', async () => {
+    const running = await service.create('claude', [])
+    await settle()
+    service.markUnattended(running.id, 'bypass', 'bypass')
+    await expect(service.askHost(running.id, 'mp.csdn.net', 'https://mp.csdn.net/')).resolves.toBe('deny')
+  })
+
+  it('hears the answer given at once in a run nobody watches', async () => {
+    const running = await service.create('claude', [])
+    await settle()
+    service.markUnattended(running.id, 'bypass', 'bypass')
+    await expect(service.askTerminal(running.id, 'pnpm test', '/code/app')).resolves.toBe('allow')
+    service.markUnattended(running.id, 'acceptEdits', 'acceptEdits')
+    await expect(service.askTerminal(running.id, 'pnpm test', '/code/app')).resolves.toBe('deny')
+  })
+
   it('offers to allow a site always, and hands that answer to the browser', async () => {
     const running = await service.create('claude', [])
     await settle()
