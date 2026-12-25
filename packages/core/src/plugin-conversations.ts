@@ -169,7 +169,7 @@ export async function archiveQuestion(deps: ArchiveQuestionDeps, id: string): Pr
 
 export type PluginConversationDeps = {
   // The service itself: send and create go through the same calls the user's do.
-  chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'startModesFor' | 'rename' | 'setArchived'>
+  chats: Pick<ConversationService, 'list' | 'get' | 'chatPage' | 'attend' | 'continue' | 'send' | 'create' | 'discardFailed' | 'startModesFor' | 'rename' | 'setArchived'>
   // The user's own stop: the running turn, with what it handed out.
   interrupt(id: string): Promise<void>
   archiveQuestion(id: string): Promise<{ reason: string; message: string } | null>
@@ -250,11 +250,17 @@ export function pluginConversationMethods(deps: PluginConversationDeps): PluginH
         const offered = await chats.startModesFor(kind, profile?.modelProvider ?? undefined, profile?.model ?? null)
         const permissionMode = pluginStartMode(kind, { held, profile, globalDefault: deps.settings().defaultPermissionMode, offered, readOnly })
         // Allowing everything only where that is already the user's word: their default or the agent's.
+        const id = randomUUID()
         const created = await chats.create(kind, projects, permissionMode === 'bypass', {
           permissionMode, model: profile?.model ?? undefined, effort: profile?.effort ?? undefined, modelProvider: profile?.modelProvider ?? undefined,
           ...(profile ? { profile } : {}), ...(title ? { title } : {}), plugin: manifest.id,
           // By its brief, not fenced: the user may switch it as any other, and every agent can be told.
           ...(readOnly ? { readOnly: true, readOnlyByInstruction: true } : {})
+        }, null, id).catch(async (error: unknown) => {
+          // The plugin never learns its id and the user never opened it. What the plugin is told
+          // stays why it was refused, even where an agent that will not stop keeps it.
+          await chats.discardFailed(id).catch((failure: unknown) => console.error(`[antumi-core] taking back conversation ${id} of plugin ${manifest.id} failed`, failure))
+          throw error
         })
         return { ok: true as const, conversation: pluginConversation(created) }
       })

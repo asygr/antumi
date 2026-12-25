@@ -2296,6 +2296,60 @@ describe('ConversationService', () => {
     }
   })
 
+  describe('with a plugin opening a conversation whose agent cannot start', () => {
+    const manifest = { id: 'acme.board', version: '1.0.0', engines: { antumi: '*' }, contributes: { sources: [], pages: [] }, env: [] }
+    const open = (projectPaths: string[] = []) => pluginConversationMethods({
+      chats: service, origins: { recordMessage() {}, forgetMessage() {}, messagePlugin: () => null }, profiles: { saved: () => null, heldMode: async () => null },
+      settings: () => ({}), recentProjects: () => projectPaths, limits: new PluginRateLimits(), interrupt: async () => {}, archiveQuestion: async () => null
+    })['conversations.create']!({ projects: projectPaths, agent: 'codex' }, { manifest, signal: AbortSignal.timeout(5000) })
+    const refuseSignIn = async () => {
+      await vi.waitFor(() => expect(daemon.written('pipe-1')).toContainEqual(expect.objectContaining({ method: 'initialize' })))
+      daemon.emit('pipe-1', { id: 'antumi-init', error: { code: -32603, message: 'not signed in' } })
+    }
+    const sessionFolders = () => existsSync(path.join(root, 'sessions')) ? readdirSync(path.join(root, 'sessions')) : []
+
+    it.each(['exits at once', 'exits later'])('leaves no conversation or folder behind, and tells clients (its process %s)', async (exit) => {
+      const events: ConversationEvent[] = []
+      service = serve((event) => events.push(event))
+      daemon.exitOnKill = exit === 'exits at once'
+      const opening = open()
+      await refuseSignIn()
+      if (exit === 'exits later') {
+        await vi.waitFor(() => expect(daemon.killed.length).toBeGreaterThan(0))
+        await settle()
+        daemon.exit('pipe-1', 137)
+      }
+      expect(await opening).toMatchObject({ ok: false, reason: 'chat-start-failed' })
+      expect(service.list(true)).toEqual([])
+      const id = events.flatMap((event) => (event.type === 'changed' ? [event.conversation.id] : []))[0]
+      expect(events.at(-1)).toEqual({ type: 'deleted', id })
+      expect(sessionFolders()).toEqual([])
+    })
+
+    it('leaves the project as it was', async () => {
+      const app = path.join(root, 'app')
+      mkdirSync(app)
+      writeFileSync(path.join(app, 'kept.txt'), 'mine')
+      const opening = open([app])
+      await refuseSignIn()
+      expect(await opening).toMatchObject({ ok: false })
+      expect(service.list(true)).toEqual([])
+      expect(readdirSync(app)).toEqual(['kept.txt'])
+    })
+
+    it('never takes back one that runs, and keeps the user\'s own to try again', async () => {
+      const running = await codexOpens(open())
+      const [conversation] = service.list(true)
+      expect(running).toMatchObject({ ok: true, conversation: { id: conversation!.id } })
+      await service.discardFailed(conversation!.id)
+      expect(service.get(conversation!.id).sessionId).toBe('pipe-1')
+      vi.spyOn(daemon, 'request').mockRejectedValueOnce(new Rejection('chat-start-failed'))
+      await expect(service.create('claude', [])).rejects.toMatchObject({ reason: 'chat-start-failed' })
+      expect(service.list(true)).toHaveLength(2)
+      vi.mocked(daemon.request).mockRestore()
+    })
+  })
+
   it('claims a spawned agent whose spawn reply was lost before assigning its session ID', async () => {
     const created = await service.create('codex', [], false, { deferStart: true })
     const request = daemon.request

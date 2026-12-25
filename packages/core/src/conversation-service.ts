@@ -4811,6 +4811,17 @@ export class ConversationService {
     await this.remove(id)
   }
 
+  // Takes back a conversation whose create threw, for a caller other than the user: the record, and
+  // the folder made for it while that is empty. One whose agent runs after all is left alone.
+  async discardFailed(id: string): Promise<void> {
+    const current = this.store.get(id)
+    if (current?.sessionId && !this.store.pendingLaunch(id)) return
+    if (current) await this.delete(id)
+    const directory = path.join(this.sessionsRoot, id)
+    await rmdir(path.join(directory, 'workspace')).catch(() => {})
+    await rmdir(directory).catch(() => {})
+  }
+
   // Lets the images a deleted conversation used go, unless something else still refers to them.
   useAttachmentSweeper(sweeper: Pick<AttachmentSweeper, 'mentionedBy' | 'sweep'>): void {
     this.sweeper = sweeper
