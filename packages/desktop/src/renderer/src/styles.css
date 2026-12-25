@@ -5676,7 +5676,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
   background: transparent;
   backdrop-filter: none;
 }
-:root[data-backdrop][data-backdrop-scope='frame']:not([data-window='request-popup']) :is(.sidebar, .statusbar, .window-brand, .title-bar) :is(.menu, [role='menu'], [role='dialog'], [role='listbox']),
+:root[data-backdrop][data-backdrop-scope='frame']:not([data-window='request-popup']) :is(.sidebar, .statusbar, .window-brand, .title-bar) :is(.menu, [role='menu'], dialog, [role='dialog'], [role='listbox'], .conversation-peek),
 :root[data-backdrop][data-backdrop-scope='frame']:not([data-window='request-popup']) :is(.sidebar, .statusbar, .window-brand, .title-bar) [data-tooltip]::after {
   color-scheme: var(--root-scheme);
   color: var(--text);
@@ -6124,7 +6124,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .support-wechat-qr { display: block; height: auto; border-radius: var(--radius-sm); }
 .sponsor-dialog { width: min(480px, calc(100vw - 32px)); }
 .sponsor-dialog .modal-body { gap: 12px; padding: 22px; }
-.sponsor-description { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.sponsor-description { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; text-wrap: balance; }
 .sponsor-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .sponsor-codes figure { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
 .sponsor-codes img { display: block; width: 100%; max-width: 200px; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-sm); }
@@ -13612,12 +13612,12 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   backdrop-filter: blur(max(var(--backdrop-glass-blur, 12px), 12px));
 }
 :root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) .task-board-column-title { background: linear-gradient(var(--column-tint), var(--column-tint)), var(--surface-sticky); }
-:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .conversation-peek, .terminal-selection-action, .usage-card-meter-tooltip, .usage-card-global-tooltip) {
+:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .conversation-peek, .terminal-selection-action, .usage-card-meter-tooltip, .usage-card-global-tooltip, .toast, .selection-comment-box, .terminal-away, .feature-tour-card, .setup-guide-speech, .pet-hud, .pet-bubble, .pet-permission-card, .pet-event-toast, .pet-context-menu, .backend-location-overlay, .web-updated) {
   background: var(--surface-float);
   backdrop-filter: blur(max(var(--backdrop-glass-blur, 12px), 16px));
 }
 :root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) .usage-card { background: var(--palette-surface); }
-:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer)) {
+:root[data-backdrop][data-backdrop-scope='full']:not([data-window='request-popup'], [data-window='desktop-pet']) :is(.menu, [role='menu'], [role='listbox'], .modal, dialog:not(.image-viewer), .toast, .selection-comment-box, .terminal-away, .feature-tour-card, .setup-guide-speech, .pet-hud, .pet-bubble, .pet-permission-card, .pet-event-toast, .pet-context-menu, .backend-location-overlay, .web-updated) {
   --bg: var(--palette-bg);
   --surface: var(--palette-surface);
   --surface-elevated: var(--palette-surface);
