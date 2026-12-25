@@ -1583,6 +1583,7 @@ export interface MessageValues {
   "ConversationChat.modifiedFiles": { value1: number | string }
   "ConversationChat.review": NoValues
   "ConversationChat.viewAllProjectChangesInInspector": NoValues
+  "ConversationChat.outsideProjectClickToPreview": { value1: unknown }
   "ConversationChat.outsideProjectClickToViewThisTurnS": { value1: unknown }
   "ConversationChat.outsideProject": NoValues
   "ConversationChat.new": NoValues

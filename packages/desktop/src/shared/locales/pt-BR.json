@@ -1660,6 +1660,7 @@
     "modifiedFiles": "{value1} {value1, plural, one {arquivo modificado} other {arquivos modificados}}",
     "review": "Análise",
     "viewAllProjectChangesInInspector": "Veja todas as alterações do projeto no inspetor",
+    "outsideProjectClickToPreview": "{value1}\nProjeto externo; clique para pré-visualizar",
     "outsideProjectClickToViewThisTurnS": "{value1}\nProjeto externo; clique para ver as edições deste turno",
     "outsideProject": "Projeto externo",
     "new": "Novo",

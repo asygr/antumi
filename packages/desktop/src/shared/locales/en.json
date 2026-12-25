@@ -1660,6 +1660,7 @@
     "modifiedFiles": "Modified {value1} {value1, plural, one {file} other {files}}",
     "review": "Review",
     "viewAllProjectChangesInInspector": "View all project changes in inspector",
+    "outsideProjectClickToPreview": "{value1}\nOutside project; click to preview",
     "outsideProjectClickToViewThisTurnS": "{value1}\nOutside project; click to view this turn's edits",
     "outsideProject": "Outside project",
     "new": "New",
