@@ -385,7 +385,7 @@ Available modes depend on the version, backend and model. Check **Settings → E
 ### A few rules
 
 - In a conversation you chat in yourself, “allow everything” is never selected by default; you must choose it.
-- Unattended runs (routines, scheduled sends, automatic execution once dependencies are done) always use allow-everything: they ask nothing and can finish in one go, so think through the limits of what you hand them.
+- Unattended runs (routines, scheduled sends, automatic execution once dependencies are done) always use allow-everything: they ask nothing and can finish in one go, so think through the limits of what you hand them. The built-in browser is the exception: they open only local addresses and the **Always allowed sites** in [Settings → Browser](antumi:settings/browser), and are refused any other.
 - Only you can answer what needs your confirmation: requests from delegated members, team members and background sub-agents all gather in the Overview under “Waiting on me”, and nobody clicks approve for you.
 - A chat platform connection is locked read-only by default: it reads only files of the projects you chose that `.gitignore` does not ignore, and touches nothing else on this computer; only when you set a connection to **Open** does it act with the agent's own permissions.
 - Working style **Coordinates only**: the agent hands out work and does none itself, held to it by its instructions.
