@@ -832,6 +832,7 @@
     "instructionsHint": "Write the tone, length and format of answers, and when to create Antumi tasks, in the instructions above; changes apply to new threads.",
     "offlineHint": "Questions asked while {place, select, there {{host}} other {this computer}} is off or asleep are not received, and the platform does not send them again. Say so in the app's description.",
     "invalid": "This field is not valid: {field}",
+    "limitRange": "{field} must be a whole number from {min} to {max}.",
     "save": "Save channel",
     "cancel": "Cancel",
     "noRequests": "Nobody has asked yet.",

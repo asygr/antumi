@@ -811,6 +811,7 @@ export interface MessageValues {
   "AgentChannels.instructionsHint": NoValues
   "AgentChannels.offlineHint": { place: string; host: unknown }
   "AgentChannels.invalid": { field: unknown }
+  "AgentChannels.limitRange": { field: unknown; min: unknown; max: unknown }
   "AgentChannels.save": NoValues
   "AgentChannels.cancel": NoValues
   "AgentChannels.noRequests": NoValues
