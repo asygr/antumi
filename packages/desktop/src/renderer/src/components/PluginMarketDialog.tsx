@@ -44,8 +44,8 @@ export function PluginMarketDialog({ initialId = null, market, loading, installe
   load.current = onLoad
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close() }, [])
   useEffect(() => { load.current(false) }, [])
-  const rows = useMemo(() => marketRows(market?.entries ?? [], installedIds, query, installedOnly, { stats: market?.stats, sort }), [market, installedIds, query, installedOnly, sort])
-  const open = openId === null ? null : marketRows(market?.entries ?? [], installedIds, '', false, { stats: market?.stats }).find((row) => row.id === openId) ?? null
+  const rows = useMemo(() => marketRows(market?.entries ?? [], installedIds, query, installedOnly, { stats: market?.stats, sort, platform: market?.platform }), [market, installedIds, query, installedOnly, sort])
+  const open = openId === null ? null : marketRows(market?.entries ?? [], installedIds, '', false, { stats: market?.stats, platform: market?.platform }).find((row) => row.id === openId) ?? null
   const filtering = query.trim() !== '' || installedOnly
   const back = () => setOpenId(null)
   return <dialog ref={dialog} className="modal plugin-market-dialog" aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (open) back(); else onClose() }}>
