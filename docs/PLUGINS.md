@@ -105,7 +105,7 @@ manifest 的可选字段 `access` 写明插件会碰什么。没有它的带代�
 
 | 字段 | 含义与限制 |
 |---|---|
-| `antumi` | 范围列表，最多 16 项，同一范围不能重复，范围见下表 |
+| `antumi` | 范围列表，最多 32 项，同一范围不能重复，范围见下表 |
 | `network` | 会访问的站点，写成完整的 https 源（`https://host`，端口不是默认值时带上，不带路径），不支持通配，子域名要单独列；最多 32 项，每项最多 300 字符 |
 | `files` | 会读写的路径，`mode` 为 `read` 或 `write`（写包含读）；最多 16 项，路径最多 500 字符 |
 | `processes` | 会运行的其他程序的名称；最多 16 项，每项最多 200 字符 |
@@ -133,8 +133,9 @@ core 在远程机器上时，`files` 和 `processes` 指的是那台机器，界
 | `tasks:edit` | 修改还没开始的任务 | `tasks.update` |
 | `tools:refuse` | 拦下智能体的操作 | 没有宿主方法，[`beforeTool`](#在智能体动手前拦下) 要它 |
 | `composer:draft` | 读取和改写你还没发出的消息 | 没有宿主方法，[读写草稿的命令](#改写还没发出的消息)要它 |
+| `pullRequests:read` | 读取你的代码平台账号能看到的任何 PR | `pullRequests.get`、`pullRequests.checks`、`pullRequests.reviews`、`pullRequests.comments` |
 
-`composer:draft` 从 Antumi 0.23.4-beta.4 起才有，它前面的三个比 0.23.4-beta.2 新。更早的 Antumi 不认识它们，会拒绝整个 manifest，所以用到的插件要把 `engines.antumi` 写成认识它们的版本。
+`pullRequests:read` 从 Antumi 0.23.5-beta.1 起才有，`composer:draft` 从 0.23.4-beta.4 起才有，再前面的三个比 0.23.4-beta.2 新。更早的 Antumi 不认识它们，会拒绝整个 manifest，所以用到的插件要把 `engines.antumi` 写成认识它们的版本。
 
 不要求范围的：键值存储 `storage.*`，视图和徽标的 `ui.refresh`、`ui.setBadge`、`ui.clearBadge`（给任务或会话放徽标要能读它，见[徽标](#徽标)），以及插件自己的 `plugin.installed`、`plugin.updated`、`plugin.uninstalling`。发送前补充上下文（[`promptContext`](#发送前补充上下文)）和[记忆库](#记忆库)（`memory`）要同时有 `conversations:content` 和 `conversations:send` 两个范围，[`beforeTool`](#在智能体动手前拦下) 要同时有 `conversations:content` 和 `tools:refuse`。方法和事件的细节见[宿主方法](#宿主方法)和[事件](#事件)。
 
@@ -724,7 +725,7 @@ runPlugin({
 | `access-denied` | 插件没有访问清单，或清单里没有这个方法需要的范围 |
 | `unknown-method` | Antumi 没有这个方法 |
 | `invalid-params` | 参数不符合这个方法的要求，`message` 里写了哪一项 |
-| `rate-limited` | 超过了每小时的次数（见[宿主方法](#宿主方法)），或一次调用里的宿主请求超过上限 |
+| `rate-limited` | 超过了每小时的次数（见[宿主方法](#宿主方法)），或一次调用里的宿主请求超过上限；`pullRequests.*` 还可能是代码平台的请求额度用完了 |
 | `storage-full` | 写入会让插件的数据超过 1 MiB |
 | `agent-unsupported` | `model.ask` 指定的智能体，或它在那个模型服务商上，不支持一次性提问；不计入每小时限额，可以换一个再问 |
 | `not-found` | 没有这个任务、会话或其他记录，或者插件无权看到它 |
@@ -738,7 +739,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 ```
 
 - 答案来自 Antumi 在握手里报的方法列表，马上返回，不算一次宿主请求。
-- 旧的 Antumi 不报这个列表，SDK 按它们都有的那些方法回答：[宿主方法](#宿主方法)里除了 `tasks.update`、`conversations.archive`、`conversations.rename`、`conversations.interrupt` 的全部。没有宿主接口的更旧的 Antumi，一律是 `false`。
+- 旧的 Antumi 不报这个列表，SDK 按它们都有的那些方法回答：[宿主方法](#宿主方法)里除了 `tasks.update`、`conversations.archive`、`conversations.rename`、`conversations.interrupt` 和 `pullRequests.*` 的全部。没有宿主接口的更旧的 Antumi，一律是 `false`。
 - 它只说有没有这个方法，不说插件有没有它要的范围。范围写在你自己的 manifest 里，用户装上就是同意了；没有声明时，`has` 是 `true`，调用仍以 `access-denied` 拒绝。
 - 需要新范围的方法（比如 `conversations:manage`）不能靠它兼容旧版本：旧 Antumi 不认识这个范围，插件装不上，要写好 `engines.antumi`。
 
@@ -770,6 +771,10 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `workspace.changes` | 一个任务或会话的代码改动 | `workspace:read` | 每个项目最多 500 个文件，超出标 `truncated` |
 | `workspace.diff` | 一个文件的 diff | `workspace:read` | 最多 256 KiB |
 | `workspace.pullRequest` | 任务的 PR | `workspace:read` | 状态、检查、是否可合并 |
+| `pullRequests.get` | 按页面地址读一个 PR（GitLab 的合并请求也是） | `pullRequests:read` | 四个方法的参数都是 `{ url }`，见[读取 PR](#读取-pr)；四个合计每小时 120 次 |
+| `pullRequests.checks` | 它当前提交上的检查 | `pullRequests:read` | 返回 `headSha`、`checks` 和 `truncated`；最多 200 项 |
+| `pullRequests.reviews` | 它的评审：谁、结论、时间和总评 | `pullRequests:read` | 返回 `reviews` 和 `truncated`；最新的在最后，最多 200 条、约 256 KiB，文字每条最多 16,000 字符 |
+| `pullRequests.comments` | 它的讨论区评论 | `pullRequests:read` | 返回 `comments` 和 `truncated`，上限同上；不含写在 diff 上的评论 |
 | `sources.inbox` | 任务来源同步到的事项 | `sources:read` | 只给上次同步的结果，不会替插件去拉；每个来源最多 200 项 |
 | `sources.item` | 一个事项和它存下的正文、评论 | `sources:read` | 正文最多 64 KiB，评论最多 50 条、每条 4000 字符；都是外部写的文字，当作不可信的 |
 | `agents.list` | 智能体、已保存的智能体和团队 | `agents:read` | |
@@ -787,6 +792,10 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 - `PluginConversation`：`id`、`title`、`agent`、`profileName`、`projects`、`taskId`、`routineId`、`state`（`stopped`、`starting`、`idle`、`running`、`waiting`）、`lastTurn`（`completed`、`interrupted`、`failed`）、`archived`、`pinned`、`source`、`plugin`、`readOnly`、`createdAt`、`updatedAt`。
 - `PluginChatItem`，按 `kind` 分：`user` 和 `assistant`（`text`、`truncated`，用户的还有 `images` 张数和 `plugin`，助手的有 `streaming`）、`tool`（`name`、`summary`、`status`、`excerpt`）、`turn`（`state`、`durationMs`、`failure`、`usage`）。
 - `PluginPullRequest`：`project`、`number`、`url`、`headBranch`、`base`、`state`、`draft`、`title`、`mergeable`、`checks`、`fetchedAt`；还没读过的字段是 `null`。
+- `PluginPullRequestDetail`（`pullRequests.get` 的 `pullRequest`）：`host`（`github`、`gitlab`、`cnb`，以后可能有别的）、`repository`（`owner/name`）、`number`、`url`、`state`（`open`、`merged`、`closed`）、`draft`、`title`、`headBranch`、`headSha`、`base`、`mergeable`（`mergeable`、`conflicting`、`unknown`）、`mergedAt`、`updatedAt`。
+- `PluginPullRequestCheck`：`id`、`name`、`state`（`queued`、`running`、`success`、`failure`、`skipped`、`neutral`）、`conclusion`（平台自己的说法）、`url`、`completedAt`。
+- `PluginPullRequestReview`：`id`、`author`、`state`（`approved`、`changes_requested`、`commented`）、`text`、`truncated`、`submittedAt`。
+- `PluginPullRequestComment`：`id`、`author`、`text`、`truncated`、`url`、`createdAt`。
 - 其余（`PluginProjectChanges`、`PluginSourceItem`、`PluginSourceInbox`、`PluginSourceDetail`、`PluginAgents`、`PluginUsage`）按协议里的定义，所有字段都有，没有值是 `null`，处理时不用判断 `undefined`。
 - `plugin` 字段：任务、会话和用户消息上，写明是哪个插件建的或发的；用户自己的没有这个字段。
 
@@ -810,6 +819,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | 小模型提问（`model.ask`） | 60 |
 | 发通知（`notify`） | 10 |
 | 运行例程（`routines.run`） | 10 |
+| 读 PR（`pullRequests.*` 四个合计） | 120 |
 | 说视图变了（`ui.refresh`） | 30 |
 | 被问是否补充上下文（`promptContext`） | 120 |
 | 记忆库被问（`memory.recall`）、收到消息（`memory.remember`） | 各 600 |
@@ -817,7 +827,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | 设徽标（`ui.setBadge`） | 600 |
 | 写自己的存储（`storage.set`、`storage.delete`） | 1200 |
 
-读（包括读存储），以及 `tasks.start`、`tasks.complete` 和 `ui.clearBadge`，不限次数。计数在 Antumi 重启时清零。
+其他的读（包括读存储），以及 `tasks.start`、`tasks.complete` 和 `ui.clearBadge`，不限次数。计数在 Antumi 重启时清零。
 
 宿主也永远不给：其他插件的数据、任何凭据的明文、内置浏览器里用户自己的标签页和 Cookie、流式输出的逐字文本、终端的原始输出。
 
@@ -837,6 +847,26 @@ if (created.ok && created.conversation.readOnly !== true) {
 - 这不是锁定：用户可以像对别的会话一样在会话里切换模式。
 - 只读的会话里，智能体只拿得到标了 `readOnly` 的[插件工具](#给智能体的工具)。
 - `PluginConversation.readOnly` 说一个会话现在是不是只读，对插件读到的每个会话都有；旧 Antumi 的结果里没有这个字段。
+
+### 读取 PR
+
+需要 SDK 0.23.0、Antumi 0.23.5-beta.1 和范围 `pullRequests:read`。`workspace.pullRequest` 只给任务的 PR 的状态；这一组方法按页面地址读任何一个用户的账号能看到的 PR，不必和任务有关。请求由 Antumi 用用户已有的登录发出，插件拿不到令牌。
+
+```ts
+const { conversation } = await host.call('conversations.get', { id })
+const url = conversation.source?.url
+if (url) {
+  const { pullRequest } = await host.call('pullRequests.get', { url })
+  const { checks } = await host.call('pullRequests.checks', { url })
+}
+```
+
+- 地址可以来自会话或任务的 `source.url`、`sources.item`、`workspace.pullRequest`，带不带后面的标签页、参数和锚点都行。
+- 支持 github.com、gitlab.com、cnb.cool，以及用户登录过的自建 GitLab 和 CNB。别的地址，或不是 PR 的地址，以 `invalid-params` 拒绝。
+- 读不到时抛出 `PluginHostError`：平台上没有或账号看不到是 `not-found`；平台的额度用完是 `rate-limited`；没有登录、登录失效、没有权限和请求失败是 `failed`，`message` 说明是哪一种。
+- 每次都现去平台读，花的是用户在那里的 API 额度，所以每个插件每小时最多 120 次。
+- GitHub 上，检查、评审和评论各只读平台返回的第一页（100 条，评审和评论是最早的那些），更多的读不到，这时 `truncated` 不会标出来。
+- 标题、评审和评论都是外部写的文字，当作不可信的。
 
 ### 事件
 
@@ -1477,6 +1507,8 @@ SDK 0.11.0 在此之上加了视图、引用来源、补充上下文和页面订
 读写草稿的命令（`draft`），以及 `model.ask` 的 `modelProvider` 和 `maxTokens`，要 SDK 0.22.0。旧 Antumi 不认识范围 `composer:draft`，会拒绝安装用它的插件，所以 `engines.antumi` 要从 `>=0.23.4-beta.4` 写起。见[改写还没发出的消息](#改写还没发出的消息)。
 
 只读的会话（`conversations.create` 的 `readOnly` 和 `PluginConversation.readOnly`）要 SDK 0.23.0。旧 Antumi 会忽略 `readOnly`，把会话按用户的默认模式打开，所以 `engines.antumi` 要从 `>=0.23.5-beta.1` 写起，或者检查返回的 `conversation.readOnly`。见[只读的会话](#只读的会话)。
+
+读取 PR（`pullRequests.*`）同样要 SDK 0.23.0。旧 Antumi 不认识范围 `pullRequests:read`，会拒绝安装用它的插件，所以 `engines.antumi` 要从 `>=0.23.5-beta.1` 写起。见[读取 PR](#读取-pr)。
 
 插件设置的 `bindsCredential` 和 `requiredUnless` 也是 SDK 0.21.0 加的。用了其中任何一个，`engines.antumi` 也必须从 `>=0.23.4-beta.4` 或更高写起，见[插件设置](#插件设置)。旧的桌面端连着新的 core 时，密钥仍由 core 清除，只是表单里不提前说明，`requiredUnless` 的那一项在它的表单里也一直必填。
 

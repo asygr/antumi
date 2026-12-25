@@ -22,6 +22,8 @@ export const PLUGIN_ITEMS_PAGE_BYTES = 256 * 1024
 export const PLUGIN_TOOL_EXCERPT = 1000
 export const PLUGIN_DIFF_BYTES = 256 * 1024
 export const PLUGIN_CHANGED_FILES_LIMIT = 500
+// The reviews or the comments of a pull request, the oldest left out past this many bytes of JSON.
+export const PLUGIN_PULL_REQUEST_LIST_BYTES = 256 * 1024
 export const PLUGIN_PROMPT_LIMIT = 16_000
 export const PLUGIN_ANSWER_LIMIT = 8000
 export const PLUGIN_ANSWER_TOKENS_MAX = 8192
@@ -137,6 +139,61 @@ export const PluginPullRequest = z.object({
 })
 export type PluginPullRequest = z.infer<typeof PluginPullRequest>
 
+// A pull request read from its host for the plugin (pullRequests.*), whether or not a task has it.
+// host stays a plain string, as an agent's kind does: github, gitlab, cnb. repository: owner/name,
+// the owner nesting on GitLab and CNB. What the host did not say is null.
+export const PluginPullRequestDetail = z.object({
+  host: z.string().min(1).max(40),
+  repository: z.string().min(1).max(800),
+  number: z.number().int().positive(),
+  url: Url,
+  state: z.enum(['open', 'merged', 'closed']),
+  draft: z.boolean(),
+  title: z.string().max(500),
+  headBranch: z.string().max(500),
+  headSha: z.string().min(1).max(100).nullable(),
+  base: z.string().max(500),
+  // unknown while the host is still computing it, or when it did not say.
+  mergeable: z.enum(['mergeable', 'conflicting', 'unknown']),
+  mergedAt: z.number().nullable(),
+  updatedAt: z.number().nullable()
+})
+export type PluginPullRequestDetail = z.infer<typeof PluginPullRequestDetail>
+
+export const PluginPullRequestCheck = z.object({
+  id: Id,
+  name: z.string().max(200),
+  state: z.enum(['queued', 'running', 'success', 'failure', 'skipped', 'neutral']),
+  // How it ended in the host's own word (cancelled, action_required, …), where it gave one.
+  conclusion: z.string().max(50).nullable(),
+  url: Url.nullable(),
+  completedAt: z.number().nullable()
+})
+export type PluginPullRequestCheck = z.infer<typeof PluginPullRequestCheck>
+
+// text: what the reviewer wrote with the verdict, often empty. Untrusted, as a comment's is.
+// truncated: it was cut at PLUGIN_TEXT_LIMIT.
+export const PluginPullRequestReview = z.object({
+  id: Id,
+  author: z.string().max(100),
+  state: z.enum(['approved', 'changes_requested', 'commented']),
+  text: z.string().max(PLUGIN_TEXT_LIMIT),
+  truncated: z.boolean(),
+  submittedAt: z.number().nullable()
+})
+export type PluginPullRequestReview = z.infer<typeof PluginPullRequestReview>
+
+// A comment on the conversation, never one on the diff.
+export const PluginPullRequestComment = z.object({
+  id: Id,
+  author: z.string().max(100),
+  text: z.string().max(PLUGIN_TEXT_LIMIT),
+  truncated: z.boolean(),
+  url: Url,
+  createdAt: z.number().nullable()
+})
+export type PluginPullRequestComment = z.infer<typeof PluginPullRequestComment>
+
 export const PluginSourceItem = z.object({
   provider: Id, instance: Id, key: Id, title: z.string().max(500), url: Url,
   status: z.string().max(100), statusCategory: z.string().max(40), type: z.string().max(100),
@@ -192,6 +249,8 @@ const PluginTaskWritten = pluginWriteResult({ id: Id, status: PluginTaskStatus, 
 const PluginConversationWritten = pluginWriteResult({ conversation: PluginConversation.optional() })
 const Projects = z.array(Path).max(MAX_TASK_REPOS)
 const Paging = { limit: z.number().int().min(1).max(PLUGIN_LIST_LIMIT).optional(), offset: z.number().int().min(0).max(1_000_000).optional() }
+// A pull request by the address of its page on the host.
+const PullRequestTarget = z.object({ url: z.string().min(1).max(2000) })
 const WorkspaceTarget = z.union([z.object({ taskId: Id }), z.object({ conversationId: Id })])
 
 // The data methods' params and results, spread into pluginHostMethods.
@@ -248,6 +307,17 @@ export const pluginDataMethods = {
     result: z.object({ diff: z.string(), truncated: z.boolean() }), scope: 'workspace:read'
   },
   'workspace.pullRequest': { params: z.object({ taskId: Id }), result: z.object({ pullRequests: z.array(PluginPullRequest) }), scope: 'workspace:read' },
+  // Any pull request the user's accounts reach, asked of its host with their credentials, which the
+  // plugin never sees. truncated: entries were left out, the oldest of reviews and comments.
+  'pullRequests.get': { params: PullRequestTarget, result: z.object({ pullRequest: PluginPullRequestDetail }), scope: 'pullRequests:read' },
+  // headSha: the commit they ran on, the head when asked.
+  'pullRequests.checks': {
+    params: PullRequestTarget,
+    result: z.object({ headSha: PluginPullRequestDetail.shape.headSha, checks: z.array(PluginPullRequestCheck).max(PLUGIN_LIST_LIMIT), truncated: z.boolean() }), scope: 'pullRequests:read'
+  },
+  // Newest last, both.
+  'pullRequests.reviews': { params: PullRequestTarget, result: z.object({ reviews: z.array(PluginPullRequestReview).max(PLUGIN_LIST_LIMIT), truncated: z.boolean() }), scope: 'pullRequests:read' },
+  'pullRequests.comments': { params: PullRequestTarget, result: z.object({ comments: z.array(PluginPullRequestComment).max(PLUGIN_LIST_LIMIT), truncated: z.boolean() }), scope: 'pullRequests:read' },
   // What the user's sources last synced; nothing is fetched for the plugin.
   'sources.inbox': { params: z.object({ provider: Id.optional(), instance: Id.optional() }), result: z.object({ inboxes: z.array(PluginSourceInbox) }), scope: 'sources:read' },
   'sources.item': {

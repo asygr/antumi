@@ -1667,7 +1667,7 @@ const pluginRpc = pluginSystem.attachHost({
     },
     taskCaller: (id) => taskCalls?.handedOutBy({ taskId: id }) ?? squadCalls?.callerOf(id) ?? null
   },
-  pullRequests: pullRequestStore, environment, modelProviders, standingUsage, routines, smallModels, accounts, analytics,
+  pullRequests: pullRequestStore, pullRequestService: () => pullRequests.current, environment, modelProviders, standingUsage, routines, smallModels, accounts, analytics,
   defaultAgent: taskAgent, attachments, terminals, worktrees
 })
 

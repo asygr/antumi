@@ -5,7 +5,7 @@ import { checkAcceptOnMerge, mergeMethodsFor, pullRequestNoun, supportsDraftPull
 import { gitOrNull } from './git-changes'
 import type { GitService } from './git-service'
 import { HostError, pullRequestProblem, type HostPull, type PullRequestHost } from './pull-request-host'
-import { pullRequestRemote, type PullRequestRemotes } from './pull-request-remote'
+import { pullRequestPage, pullRequestRemote, type PullRequestRemotes } from './pull-request-remote'
 import { readProjectConfig } from './project-config'
 import { pullRequestContext, type PullRequestContext } from './pull-request-draft'
 import { MAX_FEEDBACK, checksPrompt, chosenFeedback, failedJob, reviewsPrompt } from './pull-request-handoff'
@@ -133,6 +133,13 @@ export class PullRequestService {
 
   private remote(dir: string): Promise<PullRequestRepo | null> {
     return pullRequestRemote(dir, { repoFor: async (location) => await this.cnb?.repoFor(location) ?? await this.gitlab?.repoFor(location) ?? null })
+  }
+
+  // The pull request a page's address names, linked to a task or not, and the client that reads it;
+  // null when it is on no host Antumi reaches.
+  async locate(url: string): Promise<{ repo: PullRequestRepo; number: number; host: PullRequestHost } | null> {
+    const found = await pullRequestPage(url, { gitlab: this.gitlab, cnb: this.cnb })
+    return found && { ...found, host: this.hostFor(found.repo) }
   }
 
   // Merges on the host, only while its head is still what the client saw (the host refuses
