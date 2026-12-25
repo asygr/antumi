@@ -51,7 +51,9 @@ export function mergeUsageReports(earlier: UsageReport | null, later: UsageRepor
   }
 }
 
-export type UsageFailure = 'auth-expired' | 'request-failed'
+// 'no-subscription': the key is refused for the plan it holds, not for being wrong (a plan the
+// account never subscribed to), which a reader names for its own service's 403.
+export type UsageFailure = 'auth-expired' | 'no-subscription' | 'request-failed'
 
 export class UsageFetchError extends Error {
   constructor(

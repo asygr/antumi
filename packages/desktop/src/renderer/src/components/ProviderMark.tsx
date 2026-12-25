@@ -30,6 +30,17 @@ function ZaiLogo() {
   )
 }
 
+// OpenCode's mark, the two paths of its brand logo as icons.tsx draws the agent's, in one colour
+// so it follows the theme.
+function OpenCodeLogo() {
+  return (
+    <svg className="provider-logo" viewBox="-30 0 300 300" fill="currentColor" aria-hidden="true">
+      <path d="M180 240H60V120H180V240Z" opacity="0.45" />
+      <path fillRule="evenodd" d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z" />
+    </svg>
+  )
+}
+
 const LOGOS = {
   volcengine: image(volcengineLogo),
   zhipu: image(zhipuLogo),
@@ -37,7 +48,8 @@ const LOGOS = {
   kimi: KimiLogo,
   minimax: image(minimaxLogo),
   bailian: image(bailianLogo),
-  deepseek: image(deepseekLogo)
+  deepseek: image(deepseekLogo),
+  opencode: OpenCodeLogo
 } satisfies Record<ProviderLogo, () => ReactElement>
 
 // A preset's mark is its vendor's logo. A custom provider has a cloud and a local proxy its initial,

@@ -132,7 +132,8 @@ export const ProviderPlanUsage = z.object({
     toppedUp: z.string().optional(),
     granted: z.string().optional()
   }).optional(),
-  // Stable code the UI can localize: 'auth-expired' is the key being refused.
+  // Stable code the UI can localize: 'auth-expired' is the key being refused, 'no-subscription'
+  // the key holding no active plan.
   error: z.string().nullable(),
   updatedAt: z.number(),
   // How long the numbers stand, where they are read less often than usual; else QUOTA_STALE_MS.

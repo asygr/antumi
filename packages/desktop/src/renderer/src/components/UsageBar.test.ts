@@ -177,4 +177,14 @@ describe('status bar usage visibility', () => {
     expect(html).toContain('Key 无效或已过期')
     expect(html).not.toContain('Claude Code')
   })
+
+  it('shows a plan without a subscription as one to subscribe to, apart from a refused key', () => {
+    useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
+    testCore.setState({ modelProviders: [provider(plan({ status: 'error', error: 'no-subscription', windows: [] }))] })
+    const html = render()
+    expect(html).toContain('usage-stale')
+    expect(html).toContain('没有生效的套餐订阅')
+    expect(html).not.toContain('Key 无效或已过期')
+    expect(html).not.toContain('Claude Code')
+  })
 })

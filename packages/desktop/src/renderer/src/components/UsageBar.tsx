@@ -54,9 +54,13 @@ function errorText(usage: AgentUsage): string {
     : t('UsageBar.failedToLoadRetriesAutomatically')
 }
 
-// A plan's key is the user's to update under the provider, not a CLI's to refresh.
+// A plan's key is the user's to update under the provider, not a CLI's to refresh. A 403 without
+// the plan is the subscription's to make, not the key's to fix.
 export function planErrorText(usage: Pick<ProviderPlanUsage, 'error'>): string {
-  return usage.error === 'auth-expired' ? t('UsageBar.providerKeyRejected') : usage.error === ACCOUNT_UNCONFIRMED ? t('UsageBar.accountUnconfirmed') : t('UsageBar.failedToLoadRetriesAutomatically')
+  if (usage.error === 'auth-expired') return t('UsageBar.providerKeyRejected')
+  if (usage.error === 'no-subscription') return t('UsageBar.providerNoSubscription')
+  if (usage.error === ACCOUNT_UNCONFIRMED) return t('UsageBar.accountUnconfirmed')
+  return t('UsageBar.failedToLoadRetriesAutomatically')
 }
 
 // A credit this close to expiring is worth a nudge.

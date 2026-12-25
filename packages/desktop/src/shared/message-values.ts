@@ -2235,6 +2235,7 @@ export interface MessageValues {
   "SettingsPage.quotaAuthExpired": NoValues
   "SettingsPage.quotaRefreshFailed": NoValues
   "SettingsPage.quotaKeyRejected": NoValues
+  "SettingsPage.quotaNoSubscription": NoValues
   "SettingsPage.quotaDisplay": NoValues
   "SettingsPage.quotaAgents": NoValues
   "SettingsPage.raccoonLoginPoints": NoValues
@@ -5790,6 +5791,7 @@ export interface MessageValues {
   "UsageBar.signInCredentialsExpiredRunToRefresh": { value1: unknown }
   "UsageBar.providerKeyRejected": NoValues
   "UsageBar.accountUnconfirmed": NoValues
+  "UsageBar.providerNoSubscription": NoValues
   "UsageBar.failedToLoadRetriesAutomatically": NoValues
   "UsageBar.noExpirationDate": NoValues
   "UsageBar.expired": NoValues

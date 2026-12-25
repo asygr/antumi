@@ -41,6 +41,14 @@ describe('settings quota readings', () => {
     expect(html).not.toContain('登录已过期')
     expect(html).toContain('<meter')
   })
+  it('says a plan without a subscription apart from a refused key and a failed refresh', () => {
+    const plan: ProviderPlanUsage = { status: 'error', error: 'no-subscription', plan: null, updatedAt: now, windows: usage.windows }
+    const html = renderToStaticMarkup(createElement(SettingsQuotaReadout, { usage: plan }))
+    expect(html).toContain('没有生效的套餐订阅')
+    expect(html).not.toContain('登录已过期')
+    expect(html).not.toContain('刷新失败')
+    expect(html).toContain('<meter')
+  })
   it('shows a wallet and a subscription even when the service reports no windows', () => {
     const html = render({ ...usage, windows: [], wallet: { balance: '12.5', hasCredits: true, unlimited: false }, subscription: { status: 'none', remainingPercent: null, endsAt: null } })
     expect(html).toContain('额度余额')

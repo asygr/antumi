@@ -84,7 +84,9 @@ export function quotaRows(usage: readonly AgentUsage[] | null, providers: readon
 
 export function planErrorText(planUsage: ProviderPlanUsage): string | null {
   if (planUsage.status !== 'error') return null
-  return planUsage.error === 'auth-expired' ? t('quotaKeyRejected') : t('quotaRefreshFailed')
+  if (planUsage.error === 'auth-expired') return t('quotaKeyRejected')
+  if (planUsage.error === 'no-subscription') return t('quotaNoSubscription')
+  return t('quotaRefreshFailed')
 }
 
 // For the agent or provider about to be started: said only once a cap is reached.

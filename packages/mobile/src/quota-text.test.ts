@@ -110,10 +110,12 @@ describe('wording usage limits', () => {
   it('surfaces coding plan refresh errors cleanly with or without cached windows', () => {
     const authFailed = provider({ planUsage: planUsage({ status: 'error', windows: [], error: 'auth-expired' }) })
     const requestFailed = provider({ id: 'zhipu-3', planUsage: planUsage({ status: 'error', windows: [window()], error: 'request-failed' }) })
+    const noSubscription = provider({ id: 'opencode-go-1', preset: 'opencode-go', planUsage: planUsage({ status: 'error', windows: [], error: 'no-subscription' }) })
 
     expect(hasPlanUsage(authFailed)).toBe(true)
     expect(planErrorText(authFailed.planUsage!)).toBe(strings.quotaKeyRejected)
     expect(planErrorText(requestFailed.planUsage!)).toBe(strings.quotaRefreshFailed)
+    expect(planErrorText(noSubscription.planUsage!)).toBe(strings.quotaNoSubscription)
     expect(planErrorText(planUsage())).toBeNull()
     expect(shownProviderPlans([authFailed, requestFailed], NOW).map((entry) => [entry.provider.id, entry.window?.kind ?? null])).toEqual([
       ['zhipu-glm-coding-1', null],
