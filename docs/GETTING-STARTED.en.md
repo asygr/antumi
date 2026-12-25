@@ -226,7 +226,7 @@ You need at least one ready agent and a Git project folder (a task edits code in
 
 ### Step 1: create an agent (optional; you can use an agent CLI directly)
 
-Click **Agents** in the sidebar, then **New agent**. At the top of the dialog you can describe the agent you want and click **Draft it for me** to have the selected AI tool draft it. There are 9 templates: Code explorer, Code reviewer, Root cause analyst, Test specialist, Technical planner (development), Researcher, Document polisher (writing), Weekly report, PR summary (everyday). You can also **Start from scratch**, **Import Markdown**, or right-click a conversation that went well and choose **Save as agent**. Choose the base agent, model and instructions and save. Then click the pin button at the bottom of its card, **Pin under Agents**, and it appears at the top of the chat list.
+Click **Agents** in the sidebar, then **New agent**. Enter a name and select the agent and model in the dialog. Write instructions, choose a template, or click **Draft it for me** to describe what you need. There are 9 templates: Code explorer, Code reviewer, Root cause analyst, Test specialist, Technical planner (development), Researcher, Document polisher (writing), Weekly report, PR summary (everyday). You can also **Start from scratch**, **Import Markdown**, or right-click a conversation that went well and choose **Save as agent**. Check file permissions and click **New agent** to open **Configuration → Basics**. Then click the pin button at the bottom of its card, **Pin under Agents**, and it appears at the top of the chat list.
 
 ### Step 2: hand over a small task
 
@@ -308,7 +308,9 @@ An agent profile is a “position” on top of an agent CLI: its instructions, m
 
 ### How to create one
 
-**Agents** in the sidebar → **My agents** → **New agent**. At the top of the dialog you can describe the agent you want and click **Draft it for me** to have the selected AI tool draft it. There are 9 templates: Code explorer, Code reviewer, Root cause analyst, Test specialist, Technical planner (development); Researcher, Document polisher (writing); Weekly report, PR summary (everyday). You can also **Start from scratch**, import Markdown (GitHub, Gitee and GitLab links, several files at once, and whole folders are supported), or right-click a conversation that went well and choose **Save as agent**.
+**Agents** in the sidebar → **My agents** → **New agent**. Enter a name and select the agent and model in the dialog. Write instructions, choose a template, or click **Draft it for me** to describe what you need. There are 9 templates: Code explorer, Code reviewer, Root cause analyst, Test specialist, Technical planner (development); Researcher, Document polisher (writing); Weekly report, PR summary (everyday). You can also **Start from scratch**, import Markdown (GitHub, Gitee and GitLab links, several files at once, and whole folders are supported), or right-click a conversation that went well and choose **Save as agent**.
+
+Templates and generated drafts fill the same dialog. Review the instructions and file permissions, then click **New agent** to open **Configuration → Basics**. Choose **Chat** to try it.
 
 ### What the editor asks for
 

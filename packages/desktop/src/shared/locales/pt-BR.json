@@ -900,6 +900,7 @@
     "pairAgain": "Novo código"
   },
   "ProfileEditor": {
+    "createRoute": "Agente e modelo",
     "basics": "Dados básicos",
     "modelPermissions": "Modelo e permissões",
     "skillsTools": "Habilidades e ferramentas",
@@ -923,7 +924,7 @@
     "connectionCount": "{count} {count, plural, one {conexão} other {conexões}}",
     "platformOnly": "Somente plataformas de bate-papo",
     "unsaved": "Alterações não salvas",
-    "rerollAvatar": "Embaralhar",
+    "rerollAvatar": "Sortear avatar",
     "rerollFace": "Sortear avatar",
     "rerollAvatarHint": "Escolha outro rosto aleatoriamente; salvar mantém",
     "saved": "Configuração salva",
@@ -989,9 +990,9 @@
     "noneSelected": "Nenhum",
     "selectedCount": "{count} selecionado",
     "laterNote": "Plataformas de chat, rotinas e memória podem ser configuradas após salvar.",
-    "saveOnly": "Salvar apenas",
+    "createDetails": "Criar e ver detalhes",
     "saveAndTry": "Salve e experimente",
-    "createHint": "Salvar e experimentar abre uma nova conversa com ele, com uma primeira pergunta pronta para você enviar.",
+    "createHint": "A criação abre os detalhes. Ao testar, uma nova conversa é aberta com um rascunho para você enviar.",
     "tryPrompt": "Apresente-se: em que você pode me ajudar e o que não fará?",
     "goTo": "Vá para {section}",
     "memory": "Memória",
@@ -1104,7 +1105,7 @@
     "emptyStatus": "Nenhum agente com este estado.",
     "archiveWithRoutines": "Arquivar “{name}”? Seu {count} {count, plural, one {rotina} other {rotinas}} será pausado.",
     "archiveSelectedQuestion": "Arquivar {count} agentes? Você pode restaurá-los em Arquivado.",
-    "createSubtitle": "Diga o que fazer; o resto pode ser ajustado posteriormente",
+    "createSubtitle": "Defina o nome, o agente, o modelo e as instruções",
     "restart": "Recomeçar",
     "startingHint": "Preparando uma conversa independente. Os trabalhos começarão em breve.",
     "cardLabel": "Delegado para {name}",
@@ -2667,6 +2668,7 @@
     "awaiting": "Aguardando sua aprovação ou resposta"
   },
   "AgentTemplates": {
+    "startHint": "Escreva instruções ou use um modelo. Você pode ajustar tudo nos detalhes.",
     "chooseHint": "Escolha um ponto de partida ou peça a um agente que faça um em uma conversa.",
     "emptyHint": "Nenhum agente ainda. Comece com um modelo ou um modelo em branco.",
     "blank": "Comece do zero",
