@@ -762,8 +762,8 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 </div>
 <div class="settings-row">
 <div class="settings-row-text">
-<div id="id1" class="settings-row-label">Pause background animations</div>
-<p class="settings-row-description">Uses fewer resources.</p>
+<div id="id1" class="settings-row-label">Background animations</div>
+<p class="settings-row-description">Keep looping animations playing while the window is in the background.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">

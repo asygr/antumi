@@ -155,7 +155,7 @@ it('says how a computer out of reach stands in place of its settings, and leads 
 it('keeps this computer\'s rows in a section that has both while the chosen computer is out of reach', () => {
   outOfReach(BOX)
   tellHosts(told(HERE), told(BOX, 'interrupted'))
-  for (const [title, own] of [['Quota', 'Percentage display'], ['General', 'Pause background animations'], ['Chats', 'Auto-translate'], ['Chats', 'Enhance prompt'], ['Project', 'Project icons'], ['Browser', 'Show browser automatically'], ['Updates', 'Desktop version']] as const) {
+  for (const [title, own] of [['Quota', 'Percentage display'], ['General', 'Background animations'], ['Chats', 'Auto-translate'], ['Chats', 'Enhance prompt'], ['Project', 'Project icons'], ['Browser', 'Show browser automatically'], ['Updates', 'Desktop version']] as const) {
     const page = open(BOX, title)
     expect(page, title).toContain(own)
     expect(page.split('box can’t be reached'), title).toHaveLength(2)
