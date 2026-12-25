@@ -125,6 +125,8 @@ const created = await host.call('conversations.create', { projects: [repo], agen
 
 同一版还加了读取 PR：`pullRequests.get`、`pullRequests.checks`、`pullRequests.reviews`、`pullRequests.comments`，参数都是 PR 页面的 `{ url }`，要范围 `pullRequests:read`。Antumi 用用户已有的登录去 GitHub、GitLab 或 CNB 读，插件拿不到令牌；四个合计每小时最多 120 次。旧 Antumi 不认识这个范围，会拒绝安装，`engines.antumi` 从 `>=0.23.5-beta.1` 写起。完整说明见 docs/PLUGINS.md「读取 PR」。
 
+同一版里，manifest 的面板多了可选的 `when`：用户打开符合条件的任务或会话时，面板自己出现，例如 `"when": { "source": { "providers": ["github"], "pullRequest": true } }` 只在 GitHub 的 PR 旁显示。用了它，`engines.antumi` 要从 `>=0.23.5-beta.1` 写起。完整说明见 docs/PLUGINS.md「让面板自己出现」。
+
 ## 0.22.0：改写还没发出的消息
 
 manifest 的命令可以写 `draft: true`（要范围 `composer:draft`）：从输入框的按钮运行时，处理函数的 `args.draft` 是用户还没发出的文字，返回 `{ draft }` 就把它换掉，由用户看过再发。原有的不变，旧插件不用改。

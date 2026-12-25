@@ -28,6 +28,25 @@ export const PULL_REQUEST_GITLAB = 'pull-requests-gitlab'
 export const PULL_REQUEST_CNB = 'pull-requests-cnb'
 export const CLIENT_READS = [PULL_REQUEST_GITLAB, PULL_REQUEST_CNB] as const
 
+// Where each host shows a pull or merge request: under its repository's page, at the number. Pages
+// under it (its changed files, a comment) name the same one; GitLab's older addresses have no `/-`.
+// An address carrying a login is none. Told by the path alone, so an instance of one's own counts.
+const PULL_REQUEST_PAGES: readonly (readonly [PullRequestHostKind, RegExp])[] = [
+  ['github', /^(?<origin>https?:\/\/[^/?#@]+)(?<repo>\/[^/?#]+\/[^/?#]+)\/pull\/(?<number>[1-9]\d{0,9})(?:[/?#]|$)/i],
+  ['gitlab', /^(?<origin>https?:\/\/[^/?#@]+)(?<repo>\/[^?#]+?)(?:\/-)?\/merge_requests\/(?<number>[1-9]\d{0,9})(?:[/?#]|$)/i],
+  ['cnb', /^(?<origin>https?:\/\/[^/?#@]+)(?<repo>\/[^?#]+?)\/-\/pulls\/(?<number>[1-9]\d{0,9})(?:[/?#]|$)/i]
+]
+// The pull or merge request a page's address names: the kind of host, its repository's page and the
+// number; null for any other page. Whether the site is one of that host is for who reaches it to say.
+export function pullRequestPage(url: string): { host: PullRequestHostKind; repository: string; number: number } | null {
+  for (const [host, page] of PULL_REQUEST_PAGES) {
+    const groups = page.exec(url)?.groups
+    if (groups?.origin && groups.repo && groups.number) return { host, repository: `${groups.origin}${groups.repo}`, number: Number(groups.number) }
+  }
+  return null
+}
+export const pullRequestPageHost = (url: string): PullRequestHostKind | null => pullRequestPage(url)?.host ?? null
+
 // What the host calls one, in the interface's words: GitLab's are merge requests.
 export const pullRequestNoun = (host: PullRequestHostKind | undefined): 'PR' | 'MR' => (host === 'gitlab' ? 'MR' : 'PR')
 

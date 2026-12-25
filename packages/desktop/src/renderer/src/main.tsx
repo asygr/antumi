@@ -15,6 +15,7 @@ import { startHostConnection } from './core-store'
 import { useWindow } from './window-store'
 import { startDesktopPetHost } from './desktop-pet-host'
 import { startPanelWindowHost } from './panel-window-host'
+import { startPluginPanels } from './plugin-panel-arrivals'
 import { startPanelWindowPage, thisPanelKind } from './panel-window-page'
 import { PanelWindow } from './components/PanelWindow'
 import { CloseConfirmDialog } from './components/CloseConfirmDialog'
@@ -105,6 +106,7 @@ if (playground) {
   startWindowNotifications()
   startProjectKeys()
   startPanelWindowHost()
+  startPluginPanels()
   window.addEventListener('beforeunload', startDesktopPetHost(), { once: true })
   void startWindowHosts((host) => {
     const stops = [

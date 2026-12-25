@@ -1,4 +1,4 @@
-import type { PullRequestHostKind, PullRequestRepo } from '@antumi/protocol'
+import { pullRequestPage as pullRequestPageOf, type PullRequestRepo } from '@antumi/protocol'
 import { gitOrNull } from './git-changes'
 import { parseGitHubRemote, parseRemote, sshHostname } from './github-remote'
 
@@ -52,28 +52,13 @@ export async function pullRequestRemote(dir: string, hosts: PullRequestRemotes |
   return hosts ? hosts.repoFor({ ...location, host }) : null
 }
 
-// Where each host shows a pull request: under its repository's page, at the number. What follows
-// (a tab, a comment) names the same one. GitLab's older addresses have no `/-`.
-const PAGES: { host: PullRequestHostKind; pattern: RegExp }[] = [
-  { host: 'github', pattern: /^(?<repo>\/[^/]+\/[^/]+)\/pull\/(?<number>[1-9]\d{0,9})(?:\/|$)/ },
-  { host: 'gitlab', pattern: /^(?<repo>\/.+?)(?:\/-)?\/merge_requests\/(?<number>[1-9]\d{0,9})(?:\/|$)/ },
-  { host: 'cnb', pattern: /^(?<repo>\/.+?)\/-\/pulls\/(?<number>[1-9]\d{0,9})(?:\/|$)/ }
-]
-
 // The pull request a page's address names, on github.com or a site its host's client recognizes;
 // null for any other address. Nothing is asked of the network.
 export async function pullRequestPage(address: string, hosts: { gitlab: PullRequestRemotes | null; cnb: PullRequestRemotes | null }): Promise<{ repo: PullRequestRepo; number: number } | null> {
-  if (!URL.canParse(address)) return null
-  const url = new URL(address)
-  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return null
-  for (const { host, pattern } of PAGES) {
-    const groups = pattern.exec(url.pathname)?.groups
-    if (!groups?.repo) continue
-    const page = `${url.origin}${groups.repo}`
-    const location = parseRemoteLocation(page)
-    if (!location) return null
-    const repo = host === 'github' ? parseGitHubRemote(page) : await hosts[host]?.repoFor(location) ?? null
-    return repo ? { repo, number: Number(groups.number) } : null
-  }
-  return null
+  const page = pullRequestPageOf(address)
+  if (!page) return null
+  const location = parseRemoteLocation(page.repository)
+  if (!location) return null
+  const repo = page.host === 'github' ? parseGitHubRemote(page.repository) : await hosts[page.host]?.repoFor(location) ?? null
+  return repo ? { repo, number: page.number } : null
 }
