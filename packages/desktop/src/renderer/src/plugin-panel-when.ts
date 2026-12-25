@@ -45,7 +45,8 @@ export function arrived(before: AutoPanels, { visit, asking, split = false }: Ar
   if (!moved && asking === null) return { autoPanels: before, open: [], close: [] }
   const wanted = asking ?? []
   const shown = before.shown.filter((kind) => dock.order.includes(kind))
-  const close = moved ? shown.filter((kind) => !wanted.includes(kind)) : []
+  // Beside another conversation, one Antumi opened goes too, asked for there or not.
+  const close = split ? shown : moved ? shown.filter((kind) => !wanted.includes(kind)) : []
   const covered = split || dock.inspectorOpen || (dock.maximized !== undefined && !(isPluginPanel(dock.maximized) && close.includes(dock.maximized)))
   const room = covered ? 0 : Math.max(0, MAX_UTILITY_PANELS - dock.order.length + close.length)
   const open = wanted.filter((kind) => !dock.order.includes(kind)

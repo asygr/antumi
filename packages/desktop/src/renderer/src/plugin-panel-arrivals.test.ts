@@ -49,6 +49,18 @@ it('leaves two conversations shown side by side their room', () => {
   expect(order()).toEqual([])
   selectConversation(uuid(3))
   expect(order()).toEqual([])
+  // One already shown is put away as a second conversation comes beside the one in front.
+  usePreferences.setState({ splitPanes: [] })
+  selectConversation(uuid(2))
+  selectConversation(uuid(1))
+  expect(order()).toEqual([REVIEW])
+  usePreferences.setState({ splitPanes: [uuid(1), uuid(3)] })
+  expect(order()).toEqual([])
+  // A panel the user opened by hand there stays.
+  togglePluginPanel(HERE, 'a.one', 'review')
+  expect(order()).toEqual([REVIEW])
+  selectConversation(uuid(3))
+  expect(order()).toEqual([REVIEW])
 })
 
 it('does not show it again where the user closed it, nor close one they opened', () => {
