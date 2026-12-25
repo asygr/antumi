@@ -5,7 +5,8 @@ import { timeAgo } from '../conversation-state'
 import { usePerform } from '../core-store'
 import { t } from '../i18n'
 import { pullRequestProblemText } from '../labels'
-import { checksProgress, checksSummary, openPullRequest, pullRequestName, refreshPullRequests, unlinkPullRequests } from '../pull-requests'
+import { PAUSED } from '../pull-request-headline'
+import { checksProgress, checksSummary, openPullRequest, pullRequestName, refreshPullRequests, unlinkPullRequests, usePullRequestWatchSupported } from '../pull-requests'
 
 const CHECK_MARK: Record<PullRequestCheck['state'], string> = { queued: '…', running: '…', success: '✓', failure: '✗', skipped: '–', neutral: '–' }
 const REVIEW_LABEL: Record<PullRequestReview['state'], () => string> = {
@@ -58,6 +59,8 @@ export function PullRequestPanel({ link, unpushed, onClose, onCreate }: { link: 
         </>}
       </p>
       {link.problem && <p className="pr-panel-problem" role="alert">{pullRequestProblemText(link.problem, link.repo.host)}</p>}
+      {link.watch?.paused && <p className="pr-panel-paused" role="status">{t(PAUSED[link.watch.paused])} · {t('PullRequest.pausedHint')}</p>}
+      {link.watch?.pushError && <p className="pr-panel-problem" role="alert">{t('PullRequest.chip.pushFailed')} · {link.watch.pushError}</p>}
       {unpushed > 0 && <PushRow link={link} count={unpushed} />}
 
       <ul className="pr-list" aria-label={t('PullRequest.checksHeading')}>
@@ -94,12 +97,41 @@ export function PullRequestPanel({ link, unpushed, onClose, onCreate }: { link: 
         </li>}
       </ul>
 
+      {status?.state === 'open' && <WatchSwitches link={link} />}
+
       <footer className="pr-panel-foot">
         {status && status.state === 'open' && !status.draft && <MergeRow link={link} />}
         {onCreate && <button type="button" className="button" onClick={onCreate}>{link.repo.host === 'gitlab' ? t('PullRequest.createMr') : t('PullRequest.create')}</button>}
         <button type="button" className="link-button pr-panel-unlink" title={t('PullRequest.unlinkNote')} onClick={() => { onClose(); void unlinkPullRequests(link.taskId, [link.repoPath]) }}>{t('PullRequest.unlink')}</button>
       </footer>
     </section>
+  )
+}
+
+// Having core wake the agent for what is new on it, and push what the agent commits: each off until
+// the user says so.
+function WatchSwitches({ link }: { link: PullRequestLink }) {
+  const perform = usePerform()
+  const supported = usePullRequestWatchSupported()
+  const [busy, setBusy] = useState(false)
+  if (!supported) return null
+  const set = async (on: boolean, autoPush?: boolean) => {
+    setBusy(true)
+    await perform((rpc) => rpc.call('pullRequests.setWatch', { taskId: link.taskId, repoPath: link.repoPath, on, ...(autoPush === undefined ? {} : { autoPush }) }))
+    setBusy(false)
+  }
+  const { watch } = link
+  return (
+    <div className="pr-list pr-watch">
+      <label className="pr-watch-row">
+        <span>{t('PullRequest.watch.on')}</span>
+        <span className="switch"><input type="checkbox" role="switch" checked={watch !== undefined} disabled={busy} onChange={(event) => void set(event.target.checked)} /><span className="switch-track" /></span>
+      </label>
+      <label className="pr-watch-row" title={link.fork ? t('PullRequest.watch.pushElsewhere') : undefined}>
+        <span>{t('PullRequest.watch.push')}</span>
+        <span className="switch"><input type="checkbox" role="switch" checked={watch?.autoPush ?? false} disabled={busy || !watch || link.fork} onChange={(event) => void set(true, event.target.checked)} /><span className="switch-track" /></span>
+      </label>
+    </div>
   )
 }
 

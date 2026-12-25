@@ -139,7 +139,7 @@ export function startNotifications(host: HostKey): () => void {
       inboxNoticesBetween(prev.inboxes, activeInboxes(next.sources, next.inboxes)).forEach(tell)
     }
     if (next.pullRequests !== prev.pullRequests && away) {
-      prNoticesBetween(prev.pullRequests, next.pullRequests, next.tasks).forEach(tell)
+      prNoticesBetween(prev.pullRequests, next.pullRequests, next.tasks, next.conversations).forEach(tell)
     }
     // Advice seen while the window is in front counts as told: the usage bar shows it there.
     if (next.usage !== prev.usage && usePreferences.getState().quotaAdvice) {

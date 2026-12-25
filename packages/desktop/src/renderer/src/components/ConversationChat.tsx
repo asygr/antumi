@@ -41,7 +41,8 @@ import { usePreferences } from '../preferences'
 import { ChatDock } from './ChatDock'
 import { ChatMessageList } from './ChatMessageList'
 import { AgentDelegationQuestion, AgentDelegationResult } from './AgentDelegation'
-import { isAgentCallDelivery, isAgentCallQuestion, isAgentCallResult, useAgentCalls, useAgentCallsSupported } from '../agent-calls'
+import { PullRequestEvent, PullRequestNews } from './PullRequestEvent'
+import { isAgentCallDelivery, isAgentCallQuestion, isAgentCallResult, isPullRequestNews, useAgentCalls, useAgentCallsSupported } from '../agent-calls'
 import { withDelegations, withTaskDelegations, withTeamDelegations } from '../delegation-timeline'
 import { ChatDelegationGroup } from './ChatDelegationGroup'
 import { ProjectRunNotice } from './ProjectRunNotice'
@@ -603,6 +604,7 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
     case 'user':
       if (isAgentCallResult(item)) return <AgentDelegationResult conversationId={conversationId} item={item} />
       if (isAgentCallQuestion(item)) return <AgentDelegationQuestion conversationId={conversationId} item={item} />
+      if (isPullRequestNews(item)) return <PullRequestNews item={item} />
       return <UserMessage conversationId={conversationId} item={item} />
     case 'assistant':
       return <AssistantReply conversationId={conversationId} item={item} completedAt={completedAt} ending={ending} blockKey={blockKey} />
@@ -630,6 +632,7 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
       )
     }
     case 'notice':
+      if (item.pullRequest) return <PullRequestEvent note={item.pullRequest} time={<MessageTime at={item.at} />} />
       return item.routineRun ? <RoutineRunNotice run={item.routineRun} /> : <ChatNotice conversationId={conversationId} item={item} />
     case 'todos':
       return <ChatTodosLine item={item} />

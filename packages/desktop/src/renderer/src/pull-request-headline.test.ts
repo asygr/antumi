@@ -37,3 +37,15 @@ it('has a resting chat wait on the checks of its own pull request, not of one it
   expect(pullRequestLine([link({ state: 'merged' })], idle)).toEqual({ state: 'merged', name: '#782' })
   expect(pullRequestLine([link({ checks: [check('success')] })], idle)).toBeUndefined()
 })
+
+it('says of a watched one what waits on the user before what the host says', () => {
+  const watch = { autoPush: false, paused: null, unread: 0, pushError: null }
+  const said = (fields: Partial<typeof watch> | { paused: 'fixes' | 'others-pushed' } | { pushError: string }, status: Partial<PullRequestStatus> = { checks: [check('running')] }, unpushed = 0) => pullRequestHeadline(link(status, { watch: { ...watch, ...fields } }), unpushed).text
+  expect(said({ paused: 'fixes' }, { checks: [check('failure')] }, 1)).toBe('已暂停，修了 3 次没过')
+  expect(said({ paused: 'others-pushed' })).toBe('已暂停，别人推送了提交')
+  expect(said({ pushError: 'rejected' }, undefined, 1)).toBe('没能推送')
+  expect(said({ unread: 2 })).toBe('2 条新评论')
+  expect(said({ unread: 2 }, { checks: [check('failure')] })).toBe('✗ 1 项没通过')
+  expect(said({ paused: 'fixes' }, { state: 'merged' })).toBe('已合并')
+  expect(pullRequestLine([link({ checks: [check('running')] }, { found: true, watch })], idle)).toMatchObject({ state: 'waiting' })
+})

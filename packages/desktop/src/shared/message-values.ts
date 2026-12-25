@@ -6836,6 +6836,29 @@ export interface MessageValues {
   "PullRequest.linkElsewhere": NoValues
   "PullRequest.row.waiting": { name: unknown; done: unknown; total: unknown }
   "PullRequest.row.merged": { name: unknown }
+  "PullRequest.chip.unread": { count: number }
+  "PullRequest.chip.pushFailed": NoValues
+  "PullRequest.paused.fixes": NoValues
+  "PullRequest.paused.comments": NoValues
+  "PullRequest.paused.othersPushed": NoValues
+  "PullRequest.paused.undelivered": NoValues
+  "PullRequest.pausedHint": NoValues
+  "PullRequest.watch.on": NoValues
+  "PullRequest.watch.push": NoValues
+  "PullRequest.watch.unavailable": NoValues
+  "PullRequest.watch.elsewhere": NoValues
+  "PullRequest.watch.pushElsewhere": NoValues
+  "PullRequest.event.told": { name: unknown }
+  "PullRequest.event.checksFailed": { count: number }
+  "PullRequest.event.comments": { count: number }
+  "PullRequest.event.conflict": NoValues
+  "PullRequest.event.checksPassed": NoValues
+  "PullRequest.event.merged": NoValues
+  "PullRequest.event.closed": NoValues
+  "PullRequest.event.pushed": { count: number }
+  "PullRequest.event.pushFailed": NoValues
+  "PullRequest.notice.checksPassed": { name: unknown }
+  "PullRequest.notice.closed": { name: unknown }
   "TaskChannelSource.original": { platform: unknown }
   "TaskChannelSource.metadata": { asker: unknown; place: unknown; message: unknown }
   "TaskChannelSource.open": NoValues

@@ -11766,6 +11766,14 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .pr-panel-actions { display: flex; justify-content: flex-end; padding: 4px 0; }
 .pr-panel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
 .pr-panel-unlink { margin-left: auto; font-size: 12px; }
+.pr-panel-paused { margin: 0; font-size: 12px; color: var(--warning); }
+.pr-watch { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; }
+.pr-watch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pr-event { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: var(--chat-font-small, 12px); color: var(--text-muted); }
+.pr-event-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:is(.pr-event-text, .pr-item) > a { color: var(--text); text-decoration: none; }
+:is(.pr-event-text, .pr-item) > a:hover { text-decoration: underline; }
+.pr-event-text > a { font-weight: 500; }
 .pr-add-dialog { width: min(460px, calc(100vw - 32px)); }
 .pr-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pr-push-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-xs); background: color-mix(in srgb, var(--warning) 12%, transparent); }

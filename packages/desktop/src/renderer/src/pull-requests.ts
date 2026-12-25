@@ -28,6 +28,11 @@ export function useConversationPullRequestsSupported(): boolean {
   return useCore((state) => state.rpc?.features.includes('pull-request-conversations') ?? false)
 }
 
+// Whether core can watch one for the agent.
+export function usePullRequestWatchSupported(): boolean {
+  return useCore((state) => state.rpc?.features.includes('pull-request-watch') ?? false)
+}
+
 // A task's or plain conversation's pull requests as core last told, every repo's; core announces each change.
 export function usePullRequests(taskId: string | null): readonly PullRequestLink[] {
   return useCore((state) => (taskId ? state.pullRequests[taskId] : undefined) ?? NONE)
@@ -70,10 +75,9 @@ export function useUnpushed(link: PullRequestLink, movedAt: number): number {
   return count
 }
 
+// What core finds comes as pullRequests.changed; the answer may be older than the last of those.
 export async function refreshPullRequests(taskId: string): Promise<void> {
-  const host = hostOf(taskId)
-  const links = await perform(host, (rpc) => rpc.call('pullRequests.refresh', { taskId }))
-  if (links) receivePullRequests(host, taskId, links)
+  await perform(hostOf(taskId), (rpc) => rpc.call('pullRequests.refresh', { taskId }))
 }
 
 export async function unlinkPullRequests(taskId: string, repoPaths: readonly string[]): Promise<void> {
@@ -126,12 +130,12 @@ export function checksProgress(status: Pick<PullRequestStatus, 'checks'> | null)
 
 // What a row of the conversation list says of an agent at rest whose work stands with the host: the
 // checks it waits on, or that it was merged. One merely found on the branch several chats may share
-// is nobody's to wait for.
+// is nobody's to wait for, unless it is watched here.
 export type PullRequestLine = { state: 'waiting'; name: string; done: number; total: number } | { state: 'merged'; name: string }
 
 export function pullRequestLine(links: readonly PullRequestLink[], conversation: Pick<Conversation, 'chat' | 'starting' | 'preparing'>): PullRequestLine | undefined {
   if (conversation.starting || conversation.preparing || (conversation.chat && conversation.chat.turn !== 'idle')) return
-  const own = links.filter((link) => !link.found)
+  const own = links.filter((link) => !link.found || link.watch)
   const waiting = own.find((link) => link.status?.state === 'open' && checksSummary(link.status) !== 'none' && checksProgress(link.status).done < checksProgress(link.status).total)
   if (waiting) {
     const { done, total } = checksProgress(waiting.status)
