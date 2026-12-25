@@ -19,6 +19,7 @@ import { managedInput } from '../managed-input'
 import { archiveConversation } from './ConversationActions'
 import { ChatPinnedCommands } from './ChatPinnedCommands'
 import { PluginButtons } from './PluginButtons'
+import { ConversationPullRequests } from './PullRequestStatus'
 import { ChatPlanCard } from './ChatPlan'
 import { ChatProjects } from './ChatProjects'
 import { dockRequests } from '../dock-requests'
@@ -198,6 +199,7 @@ export function ChatDock({ conversation, state, pending, tools, finishedCalls, o
       {!compact && <div className="chat-dock-header">
         <ChatProjects conversation={conversation} />
         {running && state && <ChatTodosChip todos={state.todos} />}
+        <ConversationPullRequests conversation={conversation} />
         {inspectable && <ChangesChip conversation={conversation} finishedCalls={finishedCalls} />}
         <ChatPinnedCommands conversation={conversation} shown={commandsShown} />
         {commandsShown && <PluginButtons place="composerHeader" target={{ kind: 'conversation', id: conversation.id }} composer={conversation.id} side="top-end" />}

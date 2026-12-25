@@ -6778,21 +6778,14 @@ export interface MessageValues {
   "PullRequest.problem.notFoundGitlab": NoValues
   "PullRequest.problem.rateLimitedGitlab": NoValues
   "PullRequest.problem.requestFailedGitlab": NoValues
-  "PullRequest.tab": NoValues
-  "PullRequest.tabMr": NoValues
-  "PullRequest.none": NoValues
   "PullRequest.mergeable.conflicting": { base: unknown }
-  "PullRequest.mergeable.mergeable": NoValues
   "PullRequest.refreshing": NoValues
   "PullRequest.fetchedAt": { time: unknown }
   "PullRequest.refreshNow": NoValues
   "PullRequest.checksHeading": NoValues
   "PullRequest.noChecks": NoValues
-  "PullRequest.checks.failedOne": NoValues
   "PullRequest.handoffChecks": NoValues
   "PullRequest.handoffChecksCount": { count: unknown }
-  "PullRequest.unpushed": { count: number | string }
-  "PullRequest.unpushedMr": { count: number | string }
   "PullRequest.push": NoValues
   "PullRequest.pushing": NoValues
   "PullRequest.reviewsHeading": NoValues
@@ -6823,6 +6816,25 @@ export interface MessageValues {
   "PullRequest.mergeConfirm": { number: unknown; base: unknown; method: unknown }
   "PullRequest.mergeConfirmMr": { number: unknown; base: unknown; method: unknown }
   "PullRequest.cutLooseOpen": NoValues
+  "PullRequest.panel": NoValues
+  "PullRequest.openInBrowser": NoValues
+  "PullRequest.chip.checks": { done: unknown; total: unknown }
+  "PullRequest.chip.failed": { count: unknown }
+  "PullRequest.chip.unpushed": { count: number }
+  "PullRequest.chip.conflict": NoValues
+  "PullRequest.chip.mergeable": NoValues
+  "PullRequest.checksPassed": { count: unknown }
+  "PullRequest.expand": NoValues
+  "PullRequest.collapse": NoValues
+  "PullRequest.unlink": NoValues
+  "PullRequest.add": NoValues
+  "PullRequest.addTitle": NoValues
+  "PullRequest.addHint": NoValues
+  "PullRequest.addButton": NoValues
+  "PullRequest.notHere": NoValues
+  "PullRequest.linkElsewhere": NoValues
+  "PullRequest.row.waiting": { name: unknown; done: unknown; total: unknown }
+  "PullRequest.row.merged": { name: unknown }
   "TaskChannelSource.original": { platform: unknown }
   "TaskChannelSource.metadata": { asker: unknown; place: unknown; message: unknown }
   "TaskChannelSource.open": NoValues

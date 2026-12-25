@@ -18,6 +18,7 @@ import { startPanelWindowHost } from './panel-window-host'
 import { startPanelWindowPage, thisPanelKind } from './panel-window-page'
 import { PanelWindow } from './components/PanelWindow'
 import { CloseConfirmDialog } from './components/CloseConfirmDialog'
+import { AddPullRequestDialog } from './components/AddPullRequestDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ContactAuthorDialog } from './components/ContactAuthor'
 import { WindowErrorBoundary } from './components/WindowErrorBoundary'
@@ -136,6 +137,7 @@ void languageReady().then(() => createRoot(root).render(
           : (
             <>
               {settingsPreview ? <div className="app"><SettingsPage /></div> : playground ? <PetPlayground /> : popup ? <RequestPopup /> : panelKind ? <PanelWindow kind={panelKind} /> : <App />}
+              <AddPullRequestDialog />
               <ConfirmDialog />
               <CloseConfirmDialog />
               <ServerFolderDialog />

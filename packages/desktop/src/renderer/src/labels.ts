@@ -165,6 +165,8 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
   'pull-request-not-github': t('PullRequest.blocker.notHosted'),
   'pull-request-base-missing': t('PullRequest.blocker.baseMissingShort'),
   'pull-requests-unavailable': t('PullRequest.unavailable'),
+  'pull-request-not-here': t('PullRequest.notHere'),
+  'pull-request-link-elsewhere': t('PullRequest.linkElsewhere'),
   'source-already-imported': t('labels.thisIssueHasAlreadyBeenImportedAsA'),
   'attachment-not-text': t('DiscussionAttachments.invalidText'),
   'attachment-not-image': t('labels.onlyPngJpegGifAndWebpImagesAre'),
