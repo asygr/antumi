@@ -35,11 +35,9 @@ export interface MessageValues {
   "ProjectTrustDialog.allowAndContinue": NoValues
   "Backdrop.title": NoValues
   "Backdrop.mode": NoValues
-  "Backdrop.modeDescription": NoValues
   "Backdrop.modePreset": NoValues
   "Backdrop.modeImage": NoValues
   "Backdrop.preset": NoValues
-  "Backdrop.presetDescription": NoValues
   "Backdrop.image": NoValues
   "Backdrop.desktopOnly": NoValues
   "Backdrop.uploadPrompt": NoValues
@@ -52,19 +50,14 @@ export interface MessageValues {
   "Backdrop.errorReadFailed": NoValues
   "Backdrop.errorClearFailed": NoValues
   "Backdrop.scope": NoValues
-  "Backdrop.scopeDescription": NoValues
   "Backdrop.scopeFull": NoValues
   "Backdrop.scopeFrame": NoValues
   "Backdrop.opacity": NoValues
-  "Backdrop.opacityDescription": NoValues
   "Backdrop.blur": NoValues
-  "Backdrop.blurDescription": NoValues
   "Backdrop.surfaceOpacity": NoValues
   "Backdrop.surfaceOpacityDescription": NoValues
   "Backdrop.glassBlur": NoValues
-  "Backdrop.glassBlurDescription": NoValues
   "Backdrop.fit": NoValues
-  "Backdrop.fitDescription": NoValues
   "Backdrop.fitCover": NoValues
   "Backdrop.fitContain": NoValues
   "Backdrop.presetAurora": NoValues
@@ -1770,7 +1763,6 @@ export interface MessageValues {
   "MarkdownTheme.reading": NoValues
   "MarkdownTheme.readingHint": NoValues
   "MarkdownTheme.adjustReading": NoValues
-  "MarkdownTheme.lineHeightHint": NoValues
   "MarkdownTheme.title": NoValues
   "MarkdownTheme.library": NoValues
   "MarkdownTheme.community": NoValues
@@ -1882,7 +1874,6 @@ export interface MessageValues {
   "chatTools.hM": { value1: unknown; value2: unknown }
   "chatTools.h": { value1: unknown }
   "chatTools.findBookmarks": NoValues
-  "KeyboardShortcuts.count": { count: unknown }
   "KeyboardShortcuts.sidebar": NoValues
   "KeyboardShortcuts.title": NoValues
   "KeyboardShortcuts.description": NoValues
@@ -1946,7 +1937,6 @@ export interface MessageValues {
   "KeyboardShortcuts.modify": { action: unknown }
   "KeyboardShortcuts.recording": NoValues
   "KeyboardShortcuts.disable": NoValues
-  "KeyboardShortcuts.reset": NoValues
   "KeyboardShortcuts.noResults": NoValues
   "KeyboardShortcuts.recordingHint": { action: unknown }
   "KeyboardShortcuts.cancel": NoValues
@@ -2245,7 +2235,6 @@ export interface MessageValues {
   "SettingsPage.noAccountAgentsHint": NoValues
   "SettingsPage.disabledAccountsHidden": { agents: unknown }
   "SettingsPage.viewAgents": NoValues
-  "SettingsPage.accountSwitchingHelp": NoValues
   "SettingsPage.backToProviders": NoValues
   "SettingsPage.providersDisconnected": NoValues
   "SettingsPage.providerGetStarted": NoValues
@@ -2290,7 +2279,6 @@ export interface MessageValues {
   "SettingsPage.colorsForTheEntireInterfaceWithLightAnd": NoValues
   "SettingsPage.chat": NoValues
   "SettingsPage.fontSize": NoValues
-  "SettingsPage.textSizeForMessagesWorkDetailsAndComposer": NoValues
   "SettingsPage.chatFontSize": NoValues
   "SettingsPage.font": NoValues
   "SettingsPage.serifChangesProseOnlyLeavingCodeUnchanged": NoValues
@@ -2311,7 +2299,6 @@ export interface MessageValues {
   "SettingsPage.fallbackForChineseInTerminalsCodeAndPreviews": NoValues
   "SettingsPage.chooseChineseCodeFont": NoValues
   "SettingsPage.terminalFontSize": NoValues
-  "SettingsPage.appliesImmediatelyToOpenTerminals": NoValues
   "SettingsPage.terminalLineHeight": NoValues
   "SettingsPage.multiplierOfTheFontSOwnLineHeight": NoValues
   "SettingsPage.coloredPrompt": NoValues
@@ -3133,9 +3120,7 @@ export interface MessageValues {
   "Pet.modeOff": NoValues
   "Pet.modeDesktopUnavailable": NoValues
   "Pet.opacity": NoValues
-  "Pet.opacityDescription": NoValues
   "Pet.rememberPosition": NoValues
-  "Pet.rememberPositionDescription": NoValues
   "Pet.resetPosition": NoValues
   "Pet.resetPositionDescription": NoValues
   "Pet.edgeSnap": NoValues
@@ -3300,7 +3285,6 @@ export interface MessageValues {
   "Pet.medium": NoValues
   "Pet.lively": NoValues
   "Pet.size": NoValues
-  "Pet.sizeDescription": NoValues
   "Pet.ariaName": NoValues
   "Pet.dismiss": NoValues
   "UsageAnalytics.identityPaused": NoValues
@@ -5145,7 +5129,7 @@ export interface MessageValues {
   "PluginSettings.iTrustThisPluginAndItsSource": { value1: unknown }
   "PluginSettings.processing": NoValues
   "PluginSettings.installPlugin": NoValues
-  "PluginSettings.notAgentPlugins": { place: string; host: unknown }
+  "PluginSettings.notAgentPlugins": NoValues
   "PluginSettings.loadingPlugins": NoValues
   "PluginSettings.noPluginsInstalledYet": NoValues
   "PluginSettings.failedToStart": NoValues
@@ -6550,7 +6534,7 @@ export interface MessageValues {
   "ConfigTransfer.exporting": NoValues
   "ConfigTransfer.exported": NoValues
   "ConfigTransfer.importTitle": NoValues
-  "ConfigTransfer.importHint": { place: string; host: unknown }
+  "ConfigTransfer.importHint": NoValues
   "ConfigTransfer.chooseFile": NoValues
   "ConfigTransfer.reading": NoValues
   "ConfigTransfer.tooLarge": NoValues
@@ -6877,6 +6861,9 @@ export interface MessageValues {
   "ConversationSettings.geminiIsolationCredentials": NoValues
   "ConversationSettings.hermesIsolationCredentials": NoValues
   "ConversationSettings.opencodeIsolationCredentials": NoValues
+  "ConversationSettings.titlesAndArchiving": NoValues
+  "ConversationSettings.worktreesAndTasks": NoValues
+  "ConversationSettings.translationAndPrompts": NoValues
   "ArchivedConversationSettings.title": NoValues
   "ArchivedConversationSettings.none": NoValues
   "ArchivedConversationSettings.noneMatch": NoValues
@@ -7075,7 +7062,6 @@ export interface MessageValues {
   "WindowTray.optionAsk": NoValues
   "Startup.title": NoValues
   "Startup.openAtLoginLabel": NoValues
-  "Startup.openAtLoginDescription": NoValues
   "AgentProxy.title": NoValues
   "AgentProxy.description": NoValues
   "AgentProxy.disconnected": NoValues
@@ -7251,7 +7237,6 @@ export interface MessageValues {
   "Danmaku.scopeCurrent": NoValues
   "Danmaku.scopeGlobal": NoValues
   "Danmaku.tone": NoValues
-  "Danmaku.toneDescription": NoValues
   "Danmaku.toneRoast": NoValues
   "Danmaku.toneEncourage": NoValues
   "Danmaku.toneCustom": NoValues
@@ -7277,20 +7262,17 @@ export interface MessageValues {
   "Danmaku.presentationScroll": NoValues
   "Danmaku.presentationPopup": NoValues
   "Danmaku.areaPercent": NoValues
-  "Danmaku.areaDescription": NoValues
   "Danmaku.areaValue": { percent: unknown }
   "Danmaku.areaThird": NoValues
   "Danmaku.maxVisible": NoValues
   "Danmaku.maxVisibleDescription": NoValues
   "Danmaku.maxVisibleUnit": { count: unknown }
   "Danmaku.density": NoValues
-  "Danmaku.densityDescription": NoValues
   "Danmaku.densityQuiet": NoValues
   "Danmaku.densityMedium": NoValues
   "Danmaku.densityLively": NoValues
   "Danmaku.densityFlood": NoValues
   "Danmaku.sizePreset": NoValues
-  "Danmaku.sizePresetDescription": NoValues
   "Danmaku.sizeMixed": NoValues
   "Danmaku.sizeSm": NoValues
   "Danmaku.sizeMd": NoValues
@@ -7392,7 +7374,6 @@ export interface MessageValues {
   "Voice.triggerToggle": NoValues
   "Voice.triggerHold": NoValues
   "Voice.deviceLabel": NoValues
-  "Voice.deviceDescription": NoValues
   "Voice.deviceDefault": NoValues
   "Voice.refreshDevices": NoValues
   "Voice.shortcutLabel": NoValues
@@ -7400,7 +7381,6 @@ export interface MessageValues {
   "Voice.editShortcut": NoValues
   "Voice.sectionEngine": NoValues
   "Voice.engineModeLabel": NoValues
-  "Voice.engineModeDescription": NoValues
   "Voice.engineLocal": NoValues
   "Voice.engineApi": NoValues
   "Voice.languageLabel": NoValues
@@ -7634,7 +7614,6 @@ export interface MessageValues {
   "CodingRules.disabledTag": NoValues
   "CodingRules.charsShort": { chars: unknown }
   "CodingRules.previewTitle": NoValues
-  "CodingRules.previewHint": NoValues
   "CodingRules.previewNoProject": NoValues
   "CodingRules.previewLoading": NoValues
   "CodingRules.previewSummary": { applied: unknown; chars: unknown; budget: unknown; delivery: unknown }

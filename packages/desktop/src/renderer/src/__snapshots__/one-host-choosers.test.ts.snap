@@ -691,7 +691,9 @@ exports[`a window on one host > draws the settings page about as before 1`] = `
 <span class="mono"><version></span>
 </div>
 </div>
+<div class="update-actions">
 <button type="button" class="button">What’s new</button>
+</div>
 <div class="settings-row">
 <div class="settings-row-text">
 <div id="id1" class="settings-row-label">Protocol version</div>
@@ -745,7 +747,7 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 <div class="settings-row">
 <div class="settings-row-text">
 <div id="id0" class="settings-row-label">Interface language</div>
-<p class="settings-row-description">Follow the system or choose a language. Applies to the interface; Agent replies and translation settings remain independent.</p>
+<p class="settings-row-description">Interface language only; Agent replies are unaffected.</p>
 </div>
 <div class="settings-row-control">
 <div class="segmented" role="radiogroup" aria-labelledby="id0">
@@ -759,7 +761,7 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 <div class="settings-row">
 <div class="settings-row-text">
 <div id="id1" class="settings-row-label">Pause background animations</div>
-<p class="settings-row-description">Pause looping animations when the window loses focus or is hidden to save resources.</p>
+<p class="settings-row-description">Uses fewer resources.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">
@@ -772,7 +774,8 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 </div>
 </section>
 <section class="settings-subsection" aria-labelledby="id2">
-<h3 id="id2" class="settings-subsection-title">Storage</h3>
+<h3 id="id2" class="settings-subsection-title">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">Storage</h3>
 <div class="settings-card">
 <div class="settings-row">
 <div class="settings-row-text">
@@ -786,7 +789,7 @@ exports[`a window on one host > draws the settings page general as before 1`] = 
 <div class="settings-row">
 <div class="settings-row-text">
 <div id="id4" class="settings-row-label">Automatic clearing</div>
-<p class="settings-row-description">Deleting a conversation or task also deletes images and long pastes only it used. Attachments used in the last week never count as unused, so pictures in drafts not yet sent are kept.</p>
+<p class="settings-row-description">Deleting a conversation or task also deletes attachments only it used, except those used in the last week.</p>
 </div>
 <div class="settings-row-control">
 </div>
@@ -809,7 +812,7 @@ exports[`a window on one host > draws the settings page notifications as before 
 <div class="settings-heading">
 <h2 id="settings-notifications">Notifications</h2>
 </div>
-<p>Show live commentary and progress danmaku over the window while agents work.</p>
+<p>Report task and conversation progress as danmaku.</p>
 </header>
 <div class="segmented notification-settings-tabs" role="tablist" aria-label="Notifications">
 <button id="id0-tab-danmaku" type="button" role="tab" aria-selected="true" aria-controls="id0-panel-danmaku" tabindex="0">Danmaku</button>
@@ -845,7 +848,7 @@ exports[`a window on one host > draws the settings page usage as before 1`] = `
 <div class="settings-row">
 <div class="settings-row-text">
 <div id="id1" class="settings-row-label">Show usage</div>
-<p class="settings-row-description">Choose which Agents show usage in the bottom status bar. Turn off the main switch to hide them all.</p>
+<p class="settings-row-description">Show subscription quota in the bottom status bar.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">
@@ -874,7 +877,7 @@ exports[`a window on one host > draws the settings page usage as before 1`] = `
 <div>
 <h3 id="quota-agent-heading">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">Agent quota and status bar visibility</h3>
-<p>View current readings and choose which agents, providers and plugin quotas appear in the status bar.</p>
+<p>Enabled ones show in the status bar.</p>
 </div>
 <button type="button" class="button ghost">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">Refresh now</button>
@@ -892,12 +895,12 @@ exports[`a window on one host > draws the settings page usage as before 1`] = `
 </div>
 </div>
 </section>
-<details class="settings-disclosure">
+<details class="settings-card settings-disclosure">
 <summary>Quota advice and alerts</summary>
 <div class="settings-row">
 <div class="settings-row-text">
 <div id="id3" class="settings-row-label">Quota advice and alerts</div>
-<p class="settings-row-description">Estimate usage pace against reset times: show advice in usage cards and recommend which Agent to use now. Notify once when substantial quota may expire unused or usage is likely to run out early.</p>
+<p class="settings-row-description">Estimate usage pace against reset times, with advice and notifications.</p>
 </div>
 <div class="settings-row-control">
 <label class="switch">

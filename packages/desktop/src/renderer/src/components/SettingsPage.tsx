@@ -62,7 +62,7 @@ import {
   RobotIcon,
   PulseIcon,
   RulesIcon,
-  PhoneIcon, LaptopIcon, TuningIcon, MicIcon, PenLineIcon, NutIcon, CloseCircleIcon, DownloadIcon, WorktreeIcon } from './icons'
+  PhoneIcon, LaptopIcon, TuningIcon, MicIcon, PenLineIcon, NutIcon, CloseCircleIcon, DownloadIcon, WorktreeIcon, TranslateIcon } from './icons'
 import { ChatCommandSettings } from './ChatCommandSettings'
 import { CodingRulesSettings } from './CodingRulesSettings'
 import { VoiceSettings } from './VoiceSettings'
@@ -178,7 +178,6 @@ function StartupSettings() {
   return (
     <SettingsRow
       label={t('Startup.openAtLoginLabel')}
-      description={t('Startup.openAtLoginDescription')}
       control={(labelId) => (
         <Toggle labelId={labelId} checked={state?.enabled ?? false} disabled={!state?.supported} onChange={(next) => void toggle(next)} />
       )}
@@ -612,24 +611,34 @@ function ConversationIsolationSettings() {
   const host = useHostKey()
   const isolation = useCore((s) => s.chatSettings?.isolatedHistoryByAgent)
   const codexIsolation = useCore((s) => s.chatSettings?.isolatedHistory)
+  const detected = detectedAgents(useCore((s) => s.environment))
+  const agents = AGENT_KINDS.filter((agent) => isolation === undefined ? agent === 'codex' : agentDescriptor(agent).capabilities.isolatedHistory)
+  const isolated = (agent: AgentKind) => isolation?.[agent] ?? (agent === 'codex' && (codexIsolation ?? false))
+  const missing = agents.filter((agent) => !detected.includes(agent))
+  const row = (agent: AgentKind) => {
+    const description = isolatedHistoryDescriptions[agent]
+    return <SettingsRow
+      key={agent}
+      label={agentLabel(agent)}
+      description={description?.()}
+      control={(labelId) => (
+        <Toggle
+          labelId={labelId}
+          checked={isolated(agent)}
+          onChange={(enabled) => void setChatSettings(host, isolation === undefined ? { isolatedHistory: enabled } : { isolatedHistoryByAgent: { [agent]: enabled } })}
+        />
+      )}
+    />
+  }
   return (
     <>
-      <p className="settings-note muted">{t('ConversationSettings.isolationDescription')}</p>
-      {AGENT_KINDS.filter((agent) => isolation === undefined ? agent === 'codex' : agentDescriptor(agent).capabilities.isolatedHistory).map((agent) => {
-        const description = isolatedHistoryDescriptions[agent]
-        return <SettingsRow
-          key={agent}
-          label={agentLabel(agent)}
-          description={description?.()}
-          control={(labelId) => (
-            <Toggle
-              labelId={labelId}
-              checked={isolation?.[agent] ?? (agent === 'codex' && (codexIsolation ?? false))}
-              onChange={(enabled) => void setChatSettings(host, isolation === undefined ? { isolatedHistory: enabled } : { isolatedHistoryByAgent: { [agent]: enabled } })}
-            />
-          )}
-        />
-      })}
+      {agents.filter((agent) => detected.includes(agent)).map(row)}
+      {missing.length > 0 && (
+        <details className="settings-disclosure settings-missing-agents" open={missing.some(isolated) || undefined}>
+          <summary>{t('AgentProxy.notInstalledGroup', { count: missing.length })}</summary>
+          {missing.map(row)}
+        </details>
+      )}
     </>
   )
 }
@@ -640,15 +649,23 @@ function ConversationGeneralSettings() {
   return (
     <>
       <ChosenComputersRows>
-        <TitleNamingSettings />
-        <AutoArchiveSettings />
-        <WorktreeRootSettings />
-        <WorktreeCleanSettings />
-        <PullRequestSettings />
+        <SettingsGroup title={t('ConversationSettings.titlesAndArchiving')} icon={<ChatIcon />}>
+          <TitleNamingSettings />
+          <AutoArchiveSettings />
+        </SettingsGroup>
       </ChosenComputersRows>
-      <TranslationRows />
-      <PromptEnhanceSettings />
-      <ChosenComputersRows quiet><SettingsRow
+      <ChosenComputersRows quiet>
+        <SettingsGroup title={t('ConversationSettings.worktreesAndTasks')} icon={<WorktreeIcon />}>
+          <WorktreeRootSettings />
+          <WorktreeCleanSettings />
+          <PullRequestSettings />
+        </SettingsGroup>
+      </ChosenComputersRows>
+      <SettingsGroup title={t('ConversationSettings.translationAndPrompts')} icon={<TranslateIcon />}>
+        <TranslationRows />
+        <PromptEnhanceSettings />
+      </SettingsGroup>
+      <ChosenComputersRows quiet><SettingsGroup><SettingsRow
         label={t('SettingsPage.modelForQuickTasks_1609')}
         description={t('SettingsPage.useThisAgentSModelForTranslationCommit')}
         control={() => (
@@ -656,7 +673,7 @@ function ConversationGeneralSettings() {
             {installed.map((agent) => <QuickModelPicker key={agent} agent={agent} />)}
           </span>
         )}
-      /></ChosenComputersRows>
+      /></SettingsGroup></ChosenComputersRows>
     </>
   )
 }
@@ -1152,7 +1169,8 @@ const CONVERSATION_SECTION: Section = localized(() => ({
     t('SettingsPage.translation'), t('PromptEnhance.enhance'), t('PromptEnhance.requirements'), 'prompt'
   ],
   Icon: ChatIcon,
-  Body: ConversationGeneralSettings
+  Body: ConversationGeneralSettings,
+  grouped: true
 }))
 
 // On a core that keeps them: the user's own slash commands; it follows 会话.

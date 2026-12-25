@@ -1122,7 +1122,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </h3>
 <ul>
 <li>
-<button type="button" class="task-row conversation-row" data-conversation-id="00000005-0000-4000-8000-000000000000" aria-current="false" draggable="true">
+<button type="button" class="task-row conversation-row" data-conversation-id="00000005-0000-4000-8000-000000000000" aria-current="false" draggable="true" data-sidebar-order-id="00000005-0000-4000-8000-000000000000" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
 <span class="agent-status-mark" data-glyph="idle" role="img" aria-label="Codex · Idle" title="Send a message to continue">
 <svg class="agent-mark agent-mark-codex" viewBox="138 138 440 440" fill="currentColor" aria-hidden="true">
 </span>
@@ -1369,7 +1369,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </h3>
 <ul>
 <li>
-<button type="button" class="task-row conversation-row" data-conversation-id="00000007-0000-4000-8000-000000000000" aria-current="false" draggable="true">
+<button type="button" class="task-row conversation-row" data-conversation-id="00000007-0000-4000-8000-000000000000" aria-current="false" draggable="true" data-sidebar-order-id="00000007-0000-4000-8000-000000000000" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
 <span class="agent-status-mark" data-glyph="idle" role="img" aria-label="Claude Code · Idle" title="Send a message to continue">
 <svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 </span>
@@ -1387,7 +1387,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </button>
 </li>
 <li>
-<button type="button" class="task-row conversation-row" data-discussion-id="00000060-0000-4000-8000-000000000000" aria-current="false" draggable="false">
+<button type="button" class="task-row conversation-row" data-discussion-id="00000060-0000-4000-8000-000000000000" aria-current="false" draggable="true" data-sidebar-order-id="00000060-0000-4000-8000-000000000000" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
 <span class="discussion-mark" data-tone="done" role="img" aria-label="Group chat · Your turn" title="Your turn">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>

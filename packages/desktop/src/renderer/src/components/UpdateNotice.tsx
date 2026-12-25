@@ -139,7 +139,7 @@ export function UpdateSettings() {
     finally { setSavingAutomatic(false) }
   }
   const state = useUpdate((s) => s.state)
-  if (!state) return <button type="button" className="button" onClick={openReleaseNotes}>{t('Updates.currentRelease')}</button>
+  if (!state) return <div className="update-actions"><button type="button" className="button" onClick={openReleaseNotes}>{t('Updates.currentRelease')}</button></div>
   const skipped = state.latest !== null && state.latest.version === state.skipped
   const checked = state.checkedAt === null ? null : new Date(state.checkedAt).toLocaleString(getLanguage())
   return (

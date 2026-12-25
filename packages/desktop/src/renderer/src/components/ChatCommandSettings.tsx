@@ -172,13 +172,15 @@ export function ChatCommandSettings() {
           <div className="command-starters">
             <h3>{t('ChatCommandSettings.startFromExample')}</h3>
             <p className="settings-note">{t('ChatCommandSettings.exampleHint')}</p>
-            {EXAMPLES.map((example) => (
-              <button key={example.name} type="button" className="command-starter" onClick={() => setDraft({
-                ...NEW_DRAFT, name: example.name, description: t(example.title), prompt: t(example.prompt, { args: CHAT_COMMAND_ARGUMENTS })
-              })}>
-                <span className="mono">/{example.name}</span><span>{t(example.title)}</span><span>{t('chatTools.edit')}</span>
-              </button>
-            ))}
+            <div className="settings-card command-starter-list">
+              {EXAMPLES.map((example) => (
+                <button key={example.name} type="button" className="command-starter" onClick={() => setDraft({
+                  ...NEW_DRAFT, name: example.name, description: t(example.title), prompt: t(example.prompt, { args: CHAT_COMMAND_ARGUMENTS })
+                })}>
+                  <span className="mono">/{example.name}</span><span>{t(example.title)}</span><span>{t('chatTools.edit')}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </>
       ) : (
@@ -191,9 +193,9 @@ export function ChatCommandSettings() {
             {t('ChatCommandSettings.count', { count: visible.length, total: commands.length })}
             {pins && ` · ${t('ChatCommandSettings.pinnedCount', { count: pinnedCount, max: MAX_PINNED_CHAT_COMMANDS })}`}
           </p>
-          <ul className="settings-project-list">
+          {visible.length > 0 && <ul className="settings-card settings-project-list">
             {visible.map((command) => <CommandRow key={command.id} command={command} pins={pins} onEdit={() => setDraft(command)} />)}
-          </ul>
+          </ul>}
           {visible.length === 0 && <div className="settings-filter-empty">
             <p>{t('ChatCommandSettings.noMatches')}</p>
             <button type="button" className="button ghost" onClick={() => setQuery('')}>{t('SidebarSearch.clear')}</button>

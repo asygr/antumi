@@ -122,8 +122,11 @@ export function arrangePart({ state, preferences, rows, current, hits }: ListInp
   const archivedAll = arranged.rest.filter(itemArchived)
   const visible = visibleItems(all, { by, selected: current, match: searching ? found : null })
   const arrangedGroups = arrangeItems(visible, by === 'host' ? 'none' : by, sort, { flat: searching })
-  const manual = by === 'project' && savedSort === 'manual' && !searching
-  const { groups, scopes } = manual ? orderSidebarGroups(arrangedGroups, preferences.conversationSidebarOrder) : { groups: arrangedGroups, scopes: new Map<string, string[]>() }
+  const mapped = arrangedGroups.map((group): HostGroup => by === 'host' && group.key === 'all'
+    ? { ...group, key: `host:${host}`, label: hostName(host), hosts: [host], host }
+    : { ...group, hosts: [host], ...(group.project ? { host } : {}) })
+  const manual = savedSort === 'manual' && !searching
+  const { groups, scopes } = manual ? orderSidebarGroups(mapped, preferences.conversationSidebarOrder, by) : { groups: mapped, scopes: new Map<string, string[]>() }
   return {
     // A delegated member under a pinned agent shows as it would in a project's group.
     agents: arranged.agents.map((entry) => {
@@ -131,9 +134,7 @@ export function arrangePart({ state, preferences, rows, current, hits }: ListInp
       return { profile: entry.profile, items, host, home: homes.get(entry.profile.id) ?? null, families: pinnedAgentFamilies(items, { sort, searching }) }
     }),
     discussions: pinned.discussions,
-    groups: groups.map((group): HostGroup => by === 'host' && group.key === 'all'
-      ? { ...group, key: `host:${host}`, label: hostName(host), hosts: [host], host }
-      : { ...group, hosts: [host], ...(group.project ? { host } : {}) }),
+    groups,
     scopes,
     archived: searching ? archivedAll.filter(found) : showArchived ? archivedAll : [],
     held: free.length,
@@ -143,7 +144,8 @@ export function arrangePart({ state, preferences, rows, current, hits }: ListInp
   }
 }
 
-const listOrder = (by: GroupBy) => (a: HostGroup, b: HostGroup) => (by === 'month' ? b.rank - a.rank : a.rank - b.rank) || (a.label ?? '').localeCompare(b.label ?? '', getLanguage())
+// 已置顶 heads the list whichever way the rest run.
+const listOrder = (by: GroupBy) => (a: HostGroup, b: HostGroup) => Number(b.key === 'pinned') - Number(a.key === 'pinned') || (by === 'month' ? b.rank - a.rank : a.rank - b.rank) || (a.label ?? '').localeCompare(b.label ?? '', getLanguage())
 
 // One project's groups on several hosts as one. By hand, each host's rows keep the order they were
 // dragged into, one host after another.
@@ -170,20 +172,25 @@ export function mergeGroups(parts: readonly ListPart[], { by, sort: savedSort, q
     const key = group.host ? group.project ? `project:${projects.id(group.host, group.project)}` : `${group.host}\n${group.key}` : group.key
     same.set(key, [...same.get(key) ?? [], group])
   }
-  const byHand = by === 'project' && savedSort === 'manual'
+  const manual = savedSort === 'manual' && query === ''
+  const byHand = by === 'project' && manual
   const merged = [...same.values()].flatMap((groups): HostGroup[] => {
     const [group] = groups
     if (!group || groups.length === 1) return group ? [group] : []
     if (group.host && group.project) {
-      return [mergedProject(groups, projects.places(group.host, group.project), { byHand: byHand && query === '', nest: query === '', sort }) ?? group]
+      return [mergedProject(groups, projects.places(group.host, group.project), { byHand, nest: query === '', sort }) ?? group]
     }
-    const items = [...inOrder(groups.map((each) => each.items), compare)]
-    return [{ ...group, items, hosts: groups.flatMap((each) => each.hosts), families: itemFamilies(items, { nest: by === 'project' && group.key !== 'pinned' && query === '', sort }) }]
+    const items = manual ? groups.flatMap((each) => each.items) : [...inOrder(groups.map((each) => each.items), compare)]
+    const families = manual ? groups.flatMap((each) => each.families) : itemFamilies(items, { nest: by === 'project' && group.key !== 'pinned' && query === '', sort })
+    return [{ ...group, items, hosts: groups.flatMap((each) => each.hosts), families }]
   })
   // By hand, each host's projects keep the order they were dragged into, one host after another, and a
-  // merged one its place among its lead's; the computers themselves stand in the order they were connected.
-  if (!byHand && by !== 'host') return merged.toSorted(listOrder(by))
-  const places = new Map(parts.flatMap((part) => part.groups).map((group, index) => [`${group.host}\n${group.key}`, index]))
-  const place = (group: HostGroup) => group.host ? places.get(`${group.host}\n${group.key}`) ?? 0 : 0
-  return merged.toSorted((a, b) => a.rank - b.rank || (a.host && b.host ? place(a) - place(b) : 0))
+  // merged one its place among its lead's; the computers themselves stand in the order they were
+  // connected. Any other group is every computer's, so none's order of them holds.
+  if (by === 'host' || (by === 'project' && savedSort === 'manual')) {
+    const places = new Map(parts.flatMap((part) => part.groups).map((group, index) => [`${group.host}\n${group.key}`, index]))
+    const place = (group: HostGroup) => group.host ? places.get(`${group.host}\n${group.key}`) ?? 0 : 0
+    return merged.toSorted((a, b) => a.rank - b.rank || (a.host && b.host ? place(a) - place(b) : 0))
+  }
+  return merged.toSorted(listOrder(by))
 }

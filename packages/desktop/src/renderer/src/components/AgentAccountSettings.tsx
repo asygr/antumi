@@ -613,7 +613,7 @@ export function AgentAccountSettings() {
       ))}
       {pointsAccount}
       {hiddenNote}
-      {agents.length > 0 && <details className="settings-disclosure"><summary>{t('SettingsPage.accountSwitchingHelp')}</summary><p>{t('AgentAccounts.intro', at)}</p></details>}
+      {agents.length > 0 && <p className="settings-note">{t('AgentAccounts.intro', at)}</p>}
     </div>
   )
 }

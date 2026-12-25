@@ -68,6 +68,8 @@ export const HostPreferences = z.object({
   // Families in the list (a row with what was delegated, forked or drafted from it) opened by the
   // user, by their root row's id; the rest stay folded.
   expandedConversationFamilies: z.array(z.string()).catch([]),
+  // The order set by hand in the list, by the keys and scopes of sidebar-order.ts: `projects` holds the
+  // groups of every grouping, not projects alone.
   conversationSidebarOrder: z.object({
     projects: z.array(z.string()).catch([]),
     rows: z.record(z.string(), z.array(z.string())).catch({}),

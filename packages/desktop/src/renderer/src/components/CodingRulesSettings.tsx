@@ -679,7 +679,6 @@ function RulePreviewSection({
   return (
     <SettingsGroup title={t('CodingRules.previewTitle')} icon={<SearchIcon />}>
       <div className="coding-rules-preview">
-        <p className="coding-rules-field-hint">{t('CodingRules.previewHint')}</p>
         <div className="coding-rules-preview-controls">
           <label className="coding-rules-field">
             <span className="coding-rules-field-label">{t('CodingRules.fieldProject')}</span>
@@ -792,7 +791,7 @@ function RulePreviewSection({
                 <p className="coding-rules-field-hint" style={{ margin: 0 }}>{t('CodingRules.nativeHint')}</p>
                 {allNative.length > 0 && (
                   <>
-                    <span id={nativeFilterId} className="sr-only">{t('CodingRules.nativeTitle')}</span>
+                    <span id={nativeFilterId} className="visually-hidden">{t('CodingRules.nativeTitle')}</span>
                     <Segmented
                       labelId={nativeFilterId}
                       value={nativeScopeFilter}
@@ -1045,7 +1044,7 @@ export function CodingRulesSettings({ initialProjectPath = null }: { initialProj
                   aria-label={t('CodingRules.filter')}
                 />
                 <div className="coding-rules-scope-bar">
-                  <span id={scopeFilterId} className="sr-only">{t('CodingRules.fieldScope')}</span>
+                  <span id={scopeFilterId} className="visually-hidden">{t('CodingRules.fieldScope')}</span>
                   <Segmented
                     labelId={scopeFilterId}
                     value={scopeFilter}

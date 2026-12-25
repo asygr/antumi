@@ -1022,8 +1022,9 @@ button.pane-chip:focus-visible { outline: 2px solid var(--focus); outline-offset
 .copy-button.chat-translate[data-failed] { color: var(--danger); }
 span.chat-translate .spinner { width: 12px; height: 12px; }
 /* One line per agent: its mark and name, then the model it does small jobs with. */
-.quick-models { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.quick-model { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.quick-models { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+/* One column of names and one of picks, so the agents read down and the models line up. */
+.quick-model { display: grid; grid-template-columns: 14px 144px minmax(0, 1fr); justify-items: start; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
 .quick-model .agent-mark { width: 14px; height: 14px; }
 .quick-model .chat-picker { max-width: 360px; }
 .settings-note { margin: 0; padding: 4px 0 14px; color: var(--text-muted); font-size: 12px; line-height: 1.6; }
@@ -2732,6 +2733,9 @@ button.task-tag:hover {
   transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
 
+/* A link drawn as a button is not underlined as a link. */
+a.button { text-decoration: none; }
+
 .button:hover:not(:disabled) {
   background: var(--fill);
 }
@@ -4150,7 +4154,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .update-notes .chat-markdown > :first-child { margin-top: 0; }
 .update-notes .chat-markdown > :last-child { margin-bottom: 0; }
 .update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.update-actions a.button { text-decoration: none; }
 .update-actions .update-skip { margin-left: auto; }
 .update-hint, .update-error { margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-muted); }
 .update-error { color: var(--danger); }
@@ -5520,6 +5523,9 @@ div.inspector-empty > p { margin: 0 0 8px; }
   max-width: 100%;
 }
 
+/* A switch alone is not on a line of text, which would seat it above the middle. */
+.settings-row-control:has(> .switch:only-child) { display: flex; }
+
 /* Longer translations and swatches wrap before squeezing the description. */
 .settings-row:has(.palette-picker, .segmented) { flex-wrap: wrap; }
 .settings-row:has(.palette-picker, .segmented) .settings-row-text { flex: 1 1 32ch; }
@@ -5568,7 +5574,8 @@ div.inspector-empty > p { margin: 0 0 8px; }
   color: var(--text);
 }
 
-.segmented button[aria-checked='true'] {
+.segmented button[aria-checked='true'],
+.segmented button[aria-selected='true'] {
   background: var(--surface);
   color: var(--text);
   font-weight: 500;
@@ -5817,6 +5824,8 @@ div.inspector-empty > p { margin: 0 0 8px; }
   border-top: 1px solid var(--border);
 }
 
+.settings-row + .settings-project-list { border-top: 1px solid var(--border); }
+
 .settings-project-name {
   flex-shrink: 0;
   font-weight: 600;
@@ -5957,7 +5966,8 @@ div.inspector-empty > p { margin: 0 0 8px; }
 /* A logo stands on its own, with no tile behind it, wherever it shows. */
 .provider-mark { flex-shrink: 0; display: grid; place-items: center; width: 20px; height: 20px; color: var(--text); font-size: 11px; font-weight: 600; line-height: 1; }
 .provider-logo, .provider-mark > svg, .provider-mark > .plugin-icon-image { display: block; width: 100%; height: 100%; }
-.provider-mark[data-vendor='custom'] { color: var(--text-muted); font-size: 14px; font-weight: 400; }
+.provider-mark[data-vendor='custom'] { color: var(--text-muted); }
+.provider-mark[data-vendor='custom'] > svg { width: 16px; height: 16px; }
 .provider-preset:hover { border-color: var(--border-2); }
 .provider-preset[aria-checked='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .provider-preset-name { display: flex; align-items: center; gap: 6px; font-weight: 500; }
@@ -7069,6 +7079,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .image-viewer {
   width: min(1100px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
+  overflow: hidden;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -7109,6 +7120,10 @@ div.inspector-empty > p { margin: 0 0 8px; }
 
 .image-viewer-name-static {
   flex: 1;
+}
+
+.image-viewer-name-static,
+.image-viewer-note {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7116,14 +7131,13 @@ div.inspector-empty > p { margin: 0 0 8px; }
 }
 
 .image-viewer-note {
-  flex-shrink: 0;
   font-size: 12px;
 }
 
 .image-viewer-stage {
   position: relative;
   flex: 1;
-  min-height: 200px;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -12672,8 +12686,12 @@ button.squad-member-main { cursor: pointer; }
 .plugin-updating { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
 .plugin-updating .chat-spinner { width: 14px; height: 14px; border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
 .plugin-trust { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
-.plugin-installed-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
-.plugin-installed-head .settings-subsection-title { margin: 0; }
+.plugin-installed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+.settings .plugin-installed-head .settings-subsection-title { margin: 0; padding-bottom: 0; }
+.plugin-installed-summary { font-size: 12px; }
+.plugin-agent-note { padding-top: 12px; }
+.plugin-installed-head > :is(.input, .button) { margin-left: auto; }
+.plugin-installed-head > .input + .button { margin-left: 0; }
 .plugin-installed-head .input { width: min(240px, 60%); }
 .plugin-unreadable { padding: 12px 14px; border-radius: var(--radius); background: var(--fill); font-size: 13px; line-height: 1.6; }
 .plugin-unreadable p { margin: 6px 0 0; overflow-wrap: anywhere; }
