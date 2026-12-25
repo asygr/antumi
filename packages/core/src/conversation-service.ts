@@ -14,6 +14,7 @@ import { channelPrompt, openChannelNote } from './channel-prompt'
 import type { RunMeasure } from './agent-run-store'
 import type { AttachmentStore } from './attachment-store'
 import { isLiteralSlashPrompt, NO_FILES_TO_REWIND, WHOLE_SESSION_FORK, type ChatAnswer, type ChatStageOptions, type StageMessage } from './chat-driver'
+import type { AntumiAsk } from './antumi-requests'
 import { catalogOf, probeChatCatalog, probeChatCommands } from './chat-catalog'
 import { ChatHost, type ChatStage } from './chat-host'
 import { ChatLog, type LoggedRecord } from './chat-log'
@@ -4103,25 +4104,24 @@ export class ConversationService {
     // itself (a form's redirect), which the gate is not there to stop; and there is no chat to ask
     // in, so asking would refuse it and leave the tab on a blank error page.
     if (!this.store.get(id)?.sessionId && !this.launching.has(id)) return Promise.resolve('allow')
-    const requestId = this.chats.ask(id, { kind: 'browser-host', host, url })
-    return new Promise((resolve, reject) => this.asks.set(requestId, {
-      resolve: (answer) => resolve(answer.choice === ALLOW_SITE_ALWAYS && answer.decision !== 'deny' ? ALLOW_SITE_ALWAYS : answer.decision),
-      reject
-    }))
+    return this.askUser(id, { kind: 'browser-host', host, url })
+      .then((answer) => answer.choice === ALLOW_SITE_ALWAYS && answer.decision !== 'deny' ? ALLOW_SITE_ALWAYS : answer.decision)
   }
 
   // Asks the user, in the running chat, whether a command the agent wants may run in a terminal
   // of its own; the same card, and the same answers, as a site the browser would open.
   askTerminal(id: string, command: string, cwd: string): Promise<ChatDecision> {
-    const requestId = this.chats.ask(id, { kind: 'terminal-run', command, cwd })
-    return new Promise((resolve, reject) => this.asks.set(requestId, { resolve: (answer) => resolve(answer.decision), reject }))
+    return this.askUser(id, { kind: 'terminal-run', command, cwd }).then((answer) => answer.decision)
   }
 
   // Asks the user, in the running chat, whether the agent may open the pull request it drafted
   // (its title, and branch → base); the same card and answers again.
   askPullRequest(id: string, title: string, detail: string): Promise<ChatDecision> {
-    const requestId = this.chats.ask(id, { kind: 'pull-request', title, detail })
-    return new Promise((resolve, reject) => this.asks.set(requestId, { resolve: (answer) => resolve(answer.decision), reject }))
+    return this.askUser(id, { kind: 'pull-request', title, detail }).then((answer) => answer.decision)
+  }
+
+  private askUser(id: string, ask: AntumiAsk): Promise<ChatAnswer> {
+    return new Promise((resolve, reject) => { this.chats.ask(id, ask, (requestId) => this.asks.set(requestId, { resolve, reject })) })
   }
 
   // A question of Antumi's answered as cancelled (the agent went, the stage was replayed) has
