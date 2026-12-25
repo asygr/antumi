@@ -60,7 +60,8 @@ const definitions = {
   [SQUAD_TOOL_NAMES.steer]: { label: 'antumiTools.squadSteer', icon: 'agent', subject: 'text' },
   [SQUAD_TOOL_NAMES.finish]: { label: 'antumiTools.squadFinish', icon: 'agent', subject: 'summary' },
   [PULL_REQUEST_TOOLS.status]: { label: 'antumiTools.pullRequestStatus', icon: 'list', subject: null },
-  [PULL_REQUEST_TOOLS.create]: { label: 'antumiTools.pullRequestCreate', icon: 'edit', subject: 'title' }
+  [PULL_REQUEST_TOOLS.create]: { label: 'antumiTools.pullRequestCreate', icon: 'edit', subject: 'title' },
+  [PULL_REQUEST_TOOLS.watch]: { label: 'antumiTools.pullRequestWatch', icon: 'list', subject: null }
 } as const satisfies Record<ToolName, Definition>
 
 const tools = new Map(Object.entries(definitions))

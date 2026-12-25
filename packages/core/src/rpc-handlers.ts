@@ -114,6 +114,8 @@ import { GitLabClient } from './gitlab-client'
 import { CnbClient } from './cnb-client'
 import { eligibilityFor, hostsRead, linkFor, linksFor } from './pull-request-readers'
 import { AgentPullRequests } from './agent-pull-requests'
+import { pullRequestChat } from './pull-request-chat'
+import { PullRequestWatcher } from './pull-request-watcher'
 import { parsePullRequestDraft, pullRequestPrompt } from './pull-request-draft'
 import { PullRequestService } from './pull-request-service'
 import type { PullRequestStore } from './pull-request-store'
@@ -173,7 +175,7 @@ export function createRpcHandlers(
   bookmarks?: BookmarkStore,
   browserHistory?: BrowserHistoryStore,
   sourceUpdates?: SourceUpdates,
-  pullRequestStore?: { store: PullRequestStore; changed: (taskId: string, links: PullRequestLink[]) => void; ready?: (service: PullRequestService) => void },
+  pullRequestStore?: { store: PullRequestStore; changed: (taskId: string, links: PullRequestLink[]) => void; ready?: (service: PullRequestService, watcher: PullRequestWatcher) => void; followed?: (conversationId: string, taskId: string | null) => boolean },
   browserSites?: BrowserSiteStore,
   mobile?: MobileService,
   channels?: ChannelService,
@@ -271,7 +273,7 @@ export function createRpcHandlers(
     if (!wechat) throw new Rejection('wechat-unavailable')
     return wechat
   }
-  const hello = () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: packageJson.version, home: { path: homedir(), windows: process.platform === 'win32' }, worktreesDefault: worktrees.defaultRoot(), maxFrameBytes: RPC_MAX_FRAME_BYTES, hostId, hostName: hostName(), features: CORE_FEATURES.filter((feature) => (feature !== 'agent-proxy' || Boolean(agentProxy)) && (!['web-access', 'web-scan-sign-in'].includes(feature) || Boolean(web)) && (feature !== 'devices' || Boolean(devices)) && (!['agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups', 'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions', 'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles', 'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile', 'caller-permission-mode', 'read-only-by-instruction', 'agent-avatar', 'agent-profile-draft', 'agent-profile-markdown-url', 'agent-profile-markdown-folder'].includes(feature) || Boolean(profiles)) && (!['agent-memory', 'agent-memory-review', 'agent-memory-history', 'agent-memory-pending'].includes(feature) || Boolean(memories)) && (feature !== 'project-star' || Boolean(projectStar)) && (feature !== 'bookmarks' || Boolean(bookmarks)) && (feature !== 'browser-history' || Boolean(browserHistory)) && (feature !== 'browser-sites' || Boolean(browserSites)) && (!['pets', 'pets-ecosystem', 'pets-community-thumbnails'].includes(feature) || Boolean(pets)) && (!['squads', 'source-squads', 'squad-permission-mode', 'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'].includes(feature) || Boolean(squads)) && (!['squad-calls', 'squad-call-projects'].includes(feature) || Boolean(squadCalls)) && (feature !== 'task-calls' || Boolean(taskCalls && profiles)) && pluginFeatureReady(feature, plugins, pluginParts) && (!['skills-library', 'skills-search', 'skills-activation', 'skills-import-folder', 'skills-learned'].includes(feature) || Boolean(skills)) && (feature !== 'mcp-servers' || Boolean(mcpServers)) && (feature !== 'small-model-stats' || Boolean(smallModels)) && (!['model-providers', 'model-provider-models', 'model-provider-gemini', 'new-api-quota-refresh', 'cc-switch-import'].includes(feature) || Boolean(modelProviders)) && (feature !== 'agent-accounts' || Boolean(accounts)) && (!['pull-requests', 'pull-requests-gitlab', 'pull-requests-cnb'].includes(feature) || Boolean(pullRequests)) && (!['mobile', 'mobile-project-folders', 'mobile-draft-completions'].includes(feature) || Boolean(mobile)) && (feature !== 'mobile-push-harmony' || Boolean(mobile?.pushesToHarmony())) && (feature !== 'webhook-notices' || Boolean(webhooks)) && (feature !== 'wechat-remote' || Boolean(wechat)) && (feature !== 'wechat-agents' || Boolean(wechat && profiles)) && (!['channels', 'channel-readiness', 'channel-tasks', 'channel-task-reports', 'channel-task-cards', 'channel-platform-tools'].includes(feature) || Boolean(channels)) && (feature !== 'channel-task-profile' || Boolean(channels && profiles)) && (feature !== 'attachment-sweep' || Boolean(attachments.sweeper)) && (feature !== 'discussion-presets' || Boolean(discussionPresets)) && (feature !== 'coding-rules' || Boolean(codingRules)) && (feature !== 'config-transfer' || Boolean(configTransfer)) && (!['source-writeback', 'source-writeback-lanes', 'source-writeback-per-type'].includes(feature) || Boolean(writeback))) })
+  const hello = () => ({ protocolVersion: PROTOCOL_VERSION, serverVersion: packageJson.version, home: { path: homedir(), windows: process.platform === 'win32' }, worktreesDefault: worktrees.defaultRoot(), maxFrameBytes: RPC_MAX_FRAME_BYTES, hostId, hostName: hostName(), features: CORE_FEATURES.filter((feature) => (feature !== 'agent-proxy' || Boolean(agentProxy)) && (!['web-access', 'web-scan-sign-in'].includes(feature) || Boolean(web)) && (feature !== 'devices' || Boolean(devices)) && (!['agent-profiles', 'agent-delegation-fast', 'mobile-agent-calls', 'agent-groups', 'agent-profile-deletion', 'agent-profile-active-deletion', 'agent-permissions', 'routine-profiles', 'agent-home', 'task-profiles', 'agent-work', 'source-profiles', 'agent-call-questions', 'agent-work-tools', 'agent-coordinator', 'agent-mobile', 'caller-permission-mode', 'read-only-by-instruction', 'agent-avatar', 'agent-profile-draft', 'agent-profile-markdown-url', 'agent-profile-markdown-folder'].includes(feature) || Boolean(profiles)) && (!['agent-memory', 'agent-memory-review', 'agent-memory-history', 'agent-memory-pending'].includes(feature) || Boolean(memories)) && (feature !== 'project-star' || Boolean(projectStar)) && (feature !== 'bookmarks' || Boolean(bookmarks)) && (feature !== 'browser-history' || Boolean(browserHistory)) && (feature !== 'browser-sites' || Boolean(browserSites)) && (!['pets', 'pets-ecosystem', 'pets-community-thumbnails'].includes(feature) || Boolean(pets)) && (!['squads', 'source-squads', 'squad-permission-mode', 'squad-member-modes', 'squad-member-mode-switch', 'squad-member-model-switch'].includes(feature) || Boolean(squads)) && (!['squad-calls', 'squad-call-projects'].includes(feature) || Boolean(squadCalls)) && (feature !== 'task-calls' || Boolean(taskCalls && profiles)) && pluginFeatureReady(feature, plugins, pluginParts) && (!['skills-library', 'skills-search', 'skills-activation', 'skills-import-folder', 'skills-learned'].includes(feature) || Boolean(skills)) && (feature !== 'mcp-servers' || Boolean(mcpServers)) && (feature !== 'small-model-stats' || Boolean(smallModels)) && (!['model-providers', 'model-provider-models', 'model-provider-gemini', 'new-api-quota-refresh', 'cc-switch-import'].includes(feature) || Boolean(modelProviders)) && (feature !== 'agent-accounts' || Boolean(accounts)) && (!['pull-requests', 'pull-requests-gitlab', 'pull-requests-cnb', 'pull-request-conversations', 'pull-request-watch'].includes(feature) || Boolean(pullRequests)) && (!['mobile', 'mobile-project-folders', 'mobile-draft-completions'].includes(feature) || Boolean(mobile)) && (feature !== 'mobile-push-harmony' || Boolean(mobile?.pushesToHarmony())) && (feature !== 'webhook-notices' || Boolean(webhooks)) && (feature !== 'wechat-remote' || Boolean(wechat)) && (feature !== 'wechat-agents' || Boolean(wechat && profiles)) && (!['channels', 'channel-readiness', 'channel-tasks', 'channel-task-reports', 'channel-task-cards', 'channel-platform-tools'].includes(feature) || Boolean(channels)) && (feature !== 'channel-task-profile' || Boolean(channels && profiles)) && (feature !== 'attachment-sweep' || Boolean(attachments.sweeper)) && (feature !== 'discussion-presets' || Boolean(discussionPresets)) && (feature !== 'coding-rules' || Boolean(codingRules)) && (feature !== 'config-transfer' || Boolean(configTransfer)) && (!['source-writeback', 'source-writeback-lanes', 'source-writeback-per-type'].includes(feature) || Boolean(writeback))) })
   const presetService = (): DiscussionPresetService => {
     if (!discussionPresets) throw new Rejection('discussion-presets-unavailable')
     return discussionPresets
@@ -345,7 +347,24 @@ export function createRpcHandlers(
     },
     accepting: { enabled: () => chatSettings.current().pullRequestAutoAccept ?? false, accept: (taskId) => { service.move(taskId, 'done') } }
   }) : undefined
-  if (pullRequests) pullRequestStore?.ready?.(pullRequests)
+  const pullRequestWatcher = pullRequests && pullRequestStore ? new PullRequestWatcher(pullRequestStore.store, {
+    owner: (id) => pullRequests.owner(id),
+    fresh: (link, force) => pullRequests.fresh(link, force),
+    accounts: (link) => pullRequests.accounts(link),
+    failedChecks: (link, ids) => pullRequests.failedChecks(link, ids),
+    pushesTo: (link, dir) => pullRequests.pushesTo(link, dir),
+    same: (link) => pullRequests.same(link),
+    changed: (owner) => pullRequests.watchChanged(owner),
+    push: (target, branch) => git.execute(target, { kind: 'push', remote: 'origin', name: branch, from: branch }).then(() => {})
+  }, pullRequestChat({ conversations, tasks: service, attachments: attachments.store, followed: pullRequestStore.followed ?? (() => false) })) : undefined
+  if (pullRequests && pullRequestWatcher) {
+    pullRequests.onSeen((link) => pullRequestWatcher.seen(link))
+    pullRequestStore?.ready?.(pullRequests, pullRequestWatcher)
+  }
+  const requireWatcher = (): PullRequestWatcher => {
+    if (!pullRequestWatcher) throw new Rejection('pull-requests-unavailable')
+    return pullRequestWatcher
+  }
   const requirePullRequests = (): PullRequestService => {
     if (!pullRequests) throw new Rejection('pull-requests-unavailable')
     return pullRequests
@@ -466,6 +485,7 @@ export function createRpcHandlers(
   const userSent = async <T>(id: string, act: () => Promise<T>): Promise<T> => {
     const result = await userActed(id, act)
     sources.automatic?.takeover(id)
+    pullRequestWatcher?.userSpoke(id)
     return result
   }
   const taskChatReadyForPhone = (id: string): void => {
@@ -551,6 +571,7 @@ export function createRpcHandlers(
     const answered = await answer()
     schedules.userSeen(id)
     sources.automatic?.answered(id)
+    pullRequestWatcher?.userSpoke(id)
     return answered
   }
   const respondAsUser = async (id: string, requestId: string, answer: ChatAnswer) => {
@@ -742,10 +763,22 @@ export function createRpcHandlers(
     'pullRequests.unlink': ({ taskId, repoPath }) => { requirePullRequests().unlink(taskId, repoPath); return OK },
     'pullRequests.watch': ({ taskId, open }, connection) => { requirePullRequests().watch(taskId, open, connection); return OK },
     'pullRequests.merge': async ({ taskId, repoPath, method, expectedHeadSha }, connection) => linkFor(connection, await requirePullRequests().merge(taskId, repoPath, method, expectedHeadSha)),
+    'pullRequests.setWatch': async ({ taskId, repoPath, on, autoPush }, connection) => linkFor(connection, await requireWatcher().set(taskId, repoPath, on, { autoPush })),
+    'pullRequests.agentWatch': ({ conversationId, repoPath, on }) => {
+      const links = requirePullRequests().list(conversationId).filter((link) => !repoPath || link.repoPath === repoPath)
+      const [link] = links
+      if (!link) throw new Rejection('pull-request-not-found', '这条会话没有 PR。')
+      if (links.length > 1) throw new Rejection('invalid-params', `有多个项目的 PR，用 repoPath 说明是哪个：${links.map((each) => each.repoPath).join('、')}`)
+      return requireWatcher().set(conversationId, link.repoPath, on, { byAgent: true })
+    },
     'pullRequests.agentCreate': ({ conversationId, ...fields }) => requireAgentPullRequests().run(conversationId, fields),
     'pullRequests.handoff': ({ taskId, repoPath, kind, ids }) => {
       const { conversationId } = requirePullRequests().owner(taskId)
-      const run = () => requirePullRequests().handoff(taskId, repoPath, kind, ids)
+      const run = async () => {
+        const task = await requirePullRequests().handoff(taskId, repoPath, kind, ids)
+        pullRequestWatcher?.handedOver(taskId, repoPath, ids)
+        return task
+      }
       return conversationId ? userSent(conversationId, run) : run()
     },
     ...pluginRpcHandlers(plugins, pluginParts),

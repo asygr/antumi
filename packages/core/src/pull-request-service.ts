@@ -8,7 +8,7 @@ import { HostError, pullRequestProblem, type HostPull, type PullRequestHost } fr
 import { pullRequestRemote, type PullRequestRemotes } from './pull-request-remote'
 import { readProjectConfig } from './project-config'
 import { pullRequestContext, type PullRequestContext } from './pull-request-draft'
-import { MAX_FEEDBACK, checksPrompt, chosenFeedback, failedJob, reviewsPrompt } from './pull-request-handoff'
+import { MAX_FEEDBACK, checksPrompt, chosenFeedback, failedJob, reviewsPrompt, type FailedCheck } from './pull-request-handoff'
 import { conversationOwner, gitTargetOf, pullNumberIn, pushedBranch, taskOwner, type PullRequestOwner } from './pull-request-owner'
 import type { PullRequestStore } from './pull-request-store'
 import { Rejection } from './rejection'
@@ -28,6 +28,9 @@ const WATCH_MAX_MS = 120_000
 const SWEEP_MS = 5 * 60_000
 // How often a task's or conversation's branch is looked up for a pull request opened elsewhere.
 const DISCOVER_MS = 2 * 60_000
+// One core watches for its agent (PullRequestWatcher): often while its checks run, else at leisure.
+const CHECKING_MS = 30_000
+const WATCHED_MS = 2 * 60_000
 const FAIL_MIN_MS = 60_000
 const FAIL_MAX_MS = 30 * 60_000
 
@@ -112,6 +115,7 @@ export class PullRequestService {
   // What a conversation's branch was at when last looked up, by conversation and project.
   private readonly lookedUp = new Map<string, string>()
   private readonly conversation: (id: string) => Conversation | null
+  private seen: (link: PullRequestLink) => void = () => {}
   private timer: ReturnType<typeof setTimeout> | null = null
   private started = false
 
@@ -136,6 +140,52 @@ export class PullRequestService {
     const conversation = this.conversation(id)
     if (!conversation) return taskOwner(this.tasks.get(id))
     return conversation.taskId ? taskOwner(this.tasks.get(conversation.taskId)) : conversationOwner(conversation)
+  }
+
+  // Told of each link the host was read for.
+  onSeen(listener: (link: PullRequestLink) => void): void { this.seen = listener }
+
+  // What PullRequestWatcher goes by (WatchedPulls).
+  fresh(link: PullRequestLink, force = false): Promise<PullRequestLink> { return this.refreshLink(link, force) }
+
+  async accounts(link: PullRequestLink): Promise<string[]> { return this.hostFor(link.repo).accounts(link.repo) }
+
+  same(link: PullRequestLink): PullRequestLink[] {
+    return this.store.all().filter((each) => pullKeyOf(each) === pullKeyOf(link))
+  }
+
+  async pushesTo({ repo }: PullRequestLink, dir: string): Promise<boolean> {
+    const origin = await this.remote(dir)
+    return origin !== null && pullKeyOf({ repo: origin, number: 1 }) === pullKeyOf({ repo, number: 1 })
+  }
+
+  watchChanged(owner: string): void {
+    this.changed(owner, this.store.list(owner))
+    for (const link of this.store.list(owner)) {
+      const cadence = this.cadence.get(pullKeyOf(link))
+      const pace = this.pace(link)
+      if (cadence && cadence.failures === 0 && cadence.interval > pace) this.cadence.set(pullKeyOf(link), { ...cadence, interval: pace, dueAt: Math.min(cadence.dueAt, this.now() + pace) })
+    }
+    this.schedule()
+  }
+
+  // Each failed CI job's log, read as the account the repo goes by: the agent's own gh or glab
+  // may be signed in as one that cannot see the repo. A log that cannot be read is left to the agent.
+  async failedChecks(link: PullRequestLink, wanted: ReadonlySet<string>): Promise<FailedCheck[]> {
+    return Promise.all((link.status?.checks ?? []).filter((check) => wanted.has(check.id)).map(async (check) => {
+      const job = failedJob(link.repo.host, check.url)
+      return { ...check, log: job ? await this.hostFor(link.repo).jobLogTail(link.repo, job).catch(() => null) : null }
+    }))
+  }
+
+  // How often one nobody has on screen is asked about.
+  private pace(link: PullRequestLink): number {
+    const watched = link.watch || this.store.watches().some(({ owner, repoPath }) => {
+      const each = this.store.get(owner, repoPath)
+      return each?.watch && pullKeyOf(each) === pullKeyOf(link)
+    })
+    if (!watched) return SWEEP_MS
+    return link.status?.checks.some((check) => check.state === 'running' || check.state === 'queued') ? CHECKING_MS : WATCHED_MS
   }
 
   // The client for the repo's host; a link on a host this core has no client for cannot be followed.
@@ -192,14 +242,7 @@ export class PullRequestService {
     const link = this.store.get(owner.id, repoPath)
     if (!link?.status) throw new Rejection('pull-request-not-found', '这个项目里没有 PR，或还没读到它的状态。')
     const wanted = new Set(ids)
-    // Each failed CI job's log, read as the account the repo goes by: the agent's own gh or glab
-    // may be signed in as one that cannot see the repo. A log that cannot be read is left to the agent.
-    const failed = kind === 'checks'
-      ? await Promise.all(link.status.checks.filter((check) => wanted.has(check.id)).map(async (check) => {
-        const job = failedJob(link.repo.host, check.url)
-        return { ...check, log: job ? await this.hostFor(link.repo).jobLogTail(link.repo, job).catch(() => null) : null }
-      }))
-      : []
+    const failed = kind === 'checks' ? await this.failedChecks(link, wanted) : []
     const feedback = kind === 'reviews' ? chosenFeedback(link.status, wanted, automatic) : []
     const text = kind === 'checks'
       ? checksPrompt(link, failed, automatic, more)
@@ -392,7 +435,7 @@ export class PullRequestService {
     // it had slowed to.
     if (force) {
       for (const link of fresh) {
-        const interval = this.onScreen(link) ? WATCH_MIN_MS : SWEEP_MS
+        const interval = this.onScreen(link) ? WATCH_MIN_MS : this.pace(link)
         this.cadence.set(pullKeyOf(link), { interval, dueAt: this.now() + interval, failures: 0 })
       }
       this.schedule()
@@ -472,7 +515,7 @@ export class PullRequestService {
 
   // A link first followed is due by when it was last fetched, so a restart does not fetch all at once.
   private firstCadence(link: PullRequestLink): Cadence {
-    const interval = this.onScreen(link) ? WATCH_MIN_MS : SWEEP_MS
+    const interval = this.onScreen(link) ? WATCH_MIN_MS : this.pace(link)
     return { interval, dueAt: (link.fetchedAt ?? 0) + interval, failures: 0 }
   }
 
@@ -489,9 +532,9 @@ export class PullRequestService {
       if (after.problem) {
         next = { interval: Math.min(Math.max(FAIL_MIN_MS, cadence.interval * 2), FAIL_MAX_MS), dueAt: 0, failures: cadence.failures + 1 }
       } else if (!watched) {
-        next = { interval: SWEEP_MS, dueAt: 0, failures: 0 }
+        next = { interval: this.pace(after), dueAt: 0, failures: 0 }
       } else {
-        next = { interval: JSON.stringify(after.status) === before ? Math.min(cadence.interval * 2, WATCH_MAX_MS) : WATCH_MIN_MS, dueAt: 0, failures: 0 }
+        next = { interval: JSON.stringify(after.status) === before ? Math.min(cadence.interval * 2, WATCH_MAX_MS, this.pace(after)) : WATCH_MIN_MS, dueAt: 0, failures: 0 }
       }
       next.dueAt = this.now() + next.interval
       this.cadence.set(pullKeyOf(link), next)
@@ -576,7 +619,7 @@ export class PullRequestService {
     await Promise.all(this.writableRepos(owner).map(async (repo) => {
       const pushed = await pushedBranch(repo.path)
       const has = this.store.get(owner.id, repo.path)
-      if (!pushed || (has && (has.headBranch === pushed.branch ? has.status?.state !== 'closed' : !has.found))) return
+      if (!pushed || (has && (has.watch || (has.headBranch === pushed.branch ? has.status?.state !== 'closed' : !has.found)))) return
       const key = `${owner.id}\0${repo.path}`
       if (ended && this.lookedUp.get(key) === pushed.at) return
       const wait = (this.discovered.get(key) ?? -Infinity) + DISCOVER_MS - this.now()
@@ -630,8 +673,9 @@ export class PullRequestService {
         host.checks(link.repo, pull), host.reviews(link.repo, link.number), host.comments(link.repo, link.number)
       ])
       const status = statusOf(pull, { checks, reviews, comments })
-      for (const { before } of keepAll({ headBranch: pull.headRef, base: pull.base, url: pull.url, status, problem: null, fetchedAt: this.now(), refreshing: false, ...(isFork(link.repo, pull) ? { fork: true } : {}) })) {
+      for (const { before, after } of keepAll({ headBranch: pull.headRef, base: pull.base, url: pull.url, status, problem: null, fetchedAt: this.now(), refreshing: false, ...(isFork(link.repo, pull) ? { fork: true } : {}) })) {
         if (pull.state === 'merged' && before.status?.state !== 'merged' && !before.of) this.acceptIfMerged(before.taskId)
+        this.seen(after)
       }
     } catch (error) {
       keepAll({ problem: pullRequestProblem(error), refreshing: false })

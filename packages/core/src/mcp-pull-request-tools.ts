@@ -13,6 +13,8 @@ const CreateInput = z.object({
   draft: z.boolean().default(false)
 })
 
+const WatchInput = z.object({ on: z.boolean(), repoPath: z.string().trim().min(1).optional() })
+
 const text = (value: string, isError = false): Result => ({ content: [{ type: 'text', text: value }], isError })
 
 // A pull request as the model reads it.
@@ -31,7 +33,8 @@ export function describeLink(link: PullRequestLink): string {
 
 // The pull request tools for the agent of a task's chat or a plain conversation, each a call to core. Reading is free;
 // opening goes through the user where the agent asks nothing for MCP tools itself.
-export function pullRequestToolsOverCore(withCore: WithCore, conversationId: string) {
+// watches: its agent may be woken, and so may have one watched.
+export function pullRequestToolsOverCore(withCore: WithCore, conversationId: string, watches = false) {
   const ownerOf = async (rpc: RpcConnection): Promise<string | null> => {
     const conversation = await rpc.call('conversations.get', { id: conversationId })
     return holdsPullRequests(conversation) ? pullRequestOwner(conversation) : null
@@ -77,6 +80,20 @@ export function pullRequestToolsOverCore(withCore: WithCore, conversationId: str
         if (run.outcome === 'denied') return text('用户没有同意开这个 PR 或 MR。', true)
         return text(`已开 ${run.link.repo.host === 'gitlab' ? `MR !${run.link.number}` : `PR #${run.link.number}`}：${run.link.url}\n分支 ${run.link.headBranch} → ${run.link.base}。用户会在会话里看到它；之后用 ${PULL_REQUEST_TOOLS.status} 看检查和评审。`)
       })
-    }
+    },
+    ...(watches ? [{
+      spec: {
+        name: PULL_REQUEST_TOOLS.watch,
+        description: '让 Antumi 盯着这条会话的 pull request / merge request（on 为 true），或不再盯（on 为 false）。只在用户明确要你盯着 PR、或要你不再盯时才用，不要自己主动开。开着时，检查没通过、别人写了新的评论或评审、出现冲突，Antumi 会在这里发消息叫醒你；这期间不要自己轮询或等待，直接结束这一轮。合并和是否自动推送只由用户决定。repoPath 只在有多个项目时才需要。',
+        inputSchema: mcpInputSchema(WatchInput),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      run: (raw: Record<string, unknown>) => attempt(async () => {
+        const args = WatchInput.safeParse(raw)
+        if (!args.success) return text(`参数不对：${args.error.issues.map((issue) => `${issue.path.join('.') || '参数'} ${issue.message}`).join('；')}`, true)
+        const link = await withCore((rpc) => rpc.call('pullRequests.agentWatch', { conversationId, ...args.data }))
+        return text(args.data.on ? `已开始盯 ${link.url}。有新情况时 Antumi 会在这里叫醒你，现在可以结束这一轮。` : `不再盯 ${link.url}。`)
+      })
+    }] : [])
   ]
 }

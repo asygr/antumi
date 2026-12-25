@@ -2040,6 +2040,7 @@ export interface MessageValues {
   "antumiTools.devicePress": NoValues
   "antumiTools.deviceApp": NoValues
   "antumiTools.deviceLogs": NoValues
+  "antumiTools.pullRequestWatch": NoValues
   "ChatCommandSettings.emptyTitle": NoValues
   "ChatCommandSettings.emptyHint": NoValues
   "ChatCommandSettings.startFromExample": NoValues

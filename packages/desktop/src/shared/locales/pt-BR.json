@@ -2150,7 +2150,8 @@
     "deviceSwipe": "Deslizar",
     "devicePress": "Pressionar botão",
     "deviceApp": "App no emulador",
-    "deviceLogs": "Logs do emulador"
+    "deviceLogs": "Logs do emulador",
+    "pullRequestWatch": "Acompanhar PR"
   },
   "ChatCommandSettings": {
     "emptyTitle": "Transforme prompts frequentes em comandos",

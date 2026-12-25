@@ -2150,7 +2150,8 @@
     "deviceSwipe": "Swipe",
     "devicePress": "Press button",
     "deviceApp": "Emulator app",
-    "deviceLogs": "Emulator logs"
+    "deviceLogs": "Emulator logs",
+    "pullRequestWatch": "Watch PR"
   },
   "ChatCommandSettings": {
     "emptyTitle": "Turn frequent prompts into commands",

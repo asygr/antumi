@@ -47,6 +47,8 @@ export interface PullRequestHost {
   available(repo?: PullRequestRepo): Promise<boolean>
   // The account a repo goes by, once chosen; null before.
   accountFor(repo: PullRequestRepo): string | null
+  // The names of the user's own accounts there: what those write is the user's.
+  accounts(repo: PullRequestRepo): Promise<string[]>
   defaultBranch(repo: PullRequestRepo): Promise<string>
   pull(repo: PullRequestRepo, number: number): Promise<HostPull>
   // Every pull request whose head is the branch in this repo (not a fork's), open or not, newest first.

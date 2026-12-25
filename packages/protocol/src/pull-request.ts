@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isHelper, type Conversation } from './conversation'
+import { PullRequestHostKind, PullRequestPause } from './pull-request-note'
 import { checkMove, type Task } from './task'
 
 // A pull request for a task's branch in one of its repos (feature pull-requests), or for the branch
@@ -7,10 +8,6 @@ import { checkMove, type Task } from './task'
 // the host, remembers it, and keeps a copy of what the host says about it; a client never talks to
 // the host itself. GitLab calls one a merge request. GitLab and CNB also support instances
 // the user signed in to.
-
-export const PULL_REQUEST_HOSTS = ['github', 'gitlab', 'cnb'] as const
-export const PullRequestHostKind = z.enum(PULL_REQUEST_HOSTS)
-export type PullRequestHostKind = z.infer<typeof PullRequestHostKind>
 
 // owner: the GitHub account, or the GitLab/CNB namespace, which nests (group/sub). origin: where a GitLab
 // instance other than gitlab.com is (scheme, host, port and the path it is installed under), whose
@@ -60,7 +57,9 @@ export const PullRequestReview = z.object({
   submittedAt: z.number(),
   // The reviewer's standing in the repo as the host gives it (OWNER, MEMBER, COLLABORATOR, NONE, ...).
   // Older cores leave it out.
-  association: z.string().max(50).optional()
+  association: z.string().max(50).optional(),
+  // Written by a program's account, as the host says.
+  bot: z.boolean().optional()
 })
 export type PullRequestReview = z.infer<typeof PullRequestReview>
 
@@ -75,7 +74,8 @@ export const PullRequestComment = z.object({
   resolved: z.boolean().nullable(),
   createdAt: z.number(),
   // A comment on the diff made as part of a review, by that review's id. Older cores leave it out.
-  reviewId: z.string().max(200).optional()
+  reviewId: z.string().max(200).optional(),
+  bot: z.boolean().optional()
 })
 export type PullRequestComment = z.infer<typeof PullRequestComment>
 
@@ -102,6 +102,19 @@ export type PullRequestFailure = z.infer<typeof PullRequestFailure>
 export const PullRequestProblem = z.object({ code: PullRequestFailure, message: z.string() })
 export type PullRequestProblem = z.infer<typeof PullRequestProblem>
 
+// Core watching a pull request for the agent (feature pull-request-watch): the agent is woken only
+// for what is new on it. Off by default, as each wake-up is a turn.
+export const PullRequestWatch = z.object({
+  // Core pushes what a turn committed. The user's alone to turn on.
+  autoPush: z.boolean(),
+  paused: PullRequestPause.nullable(),
+  // Comments and reviews the agent has not been told of yet.
+  unread: z.number().int().nonnegative(),
+  // Why the last push of core's own failed; null once the host has the commits.
+  pushError: z.string().max(2000).nullable()
+})
+export type PullRequestWatch = z.infer<typeof PullRequestWatch>
+
 export const PullRequestLink = z.object({
   // Whose it is: a task's id, or with `of` that of a plain conversation. A task's conversation has
   // none of its own, as the task's are its too (pullRequestOwner).
@@ -122,7 +135,9 @@ export const PullRequestLink = z.object({
   // The last fetch failed; `status` keeps what the one before it found.
   problem: PullRequestProblem.nullable(),
   fetchedAt: z.number().nullable(),
-  refreshing: z.boolean()
+  refreshing: z.boolean(),
+  // Core watches it for the owner's agent; absent while it does not.
+  watch: PullRequestWatch.optional()
 })
 export type PullRequestLink = z.infer<typeof PullRequestLink>
 
@@ -182,10 +197,12 @@ export const PullRequestHandoffKind = z.enum(['checks', 'reviews'])
 export type PullRequestHandoffKind = z.infer<typeof PullRequestHandoffKind>
 
 // Antumi's MCP tools for the agent of a task: what its pull requests stand at, and opening one,
-// which the user confirms in the chat first where the agent asks nothing for MCP tools.
+// which the user confirms in the chat first where the agent asks nothing for MCP tools. watch: has
+// core watch it for the agent, or stop.
 export const PULL_REQUEST_TOOLS = {
   status: 'antumi_pull_request_status',
-  create: 'antumi_pull_request_create'
+  create: 'antumi_pull_request_create',
+  watch: 'antumi_pull_request_watch'
 } as const
 
 // How an agent's request to open a pull request went: opened (or found already open), waiting on

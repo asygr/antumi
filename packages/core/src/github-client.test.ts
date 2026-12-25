@@ -169,6 +169,17 @@ describe('GitHubClient', () => {
     expect((await h.client.comments(repo, 7)).map(({ id, path, line, reviewId }) => [id, path, line, reviewId])).toEqual([['diff:3', 'src/a.ts', 12, 'review:1'], ['issue:4', null, null, undefined]])
   })
 
+  it('says what a program wrote, and whose the accounts are', async () => {
+    const h = harness((call) => call.path === '/user' ? Response.json({ login: 'flyhero-plugin' })
+      : call.path.includes('/issues/') ? Response.json([{ id: 4, user: { login: 'review[bot]', type: 'Bot' }, body: 'Hi', html_url: 'https://github.com/c/4', created_at: '2026-11-07T11:00:00Z' }, { id: 5, user: { login: 'bob', type: 'User' }, body: 'Hi', html_url: 'https://github.com/c/5', created_at: '2026-11-07T11:00:00Z' }]) : Response.json([]))
+    expect((await h.client.comments(repo, 7)).map(({ author, bot }) => [author, bot])).toEqual([['review[bot]', true], ['bob', undefined]])
+    expect(await h.client.accounts()).toEqual(['flyhero', 'flyhero-plugin'])
+    await h.client.accounts()
+    expect(h.calls.filter((call) => call.path === '/user')).toHaveLength(1)
+    const unknown = harness(() => Response.json({}, { status: 401 }), { accounts: [] })
+    await expect(unknown.client.accounts()).rejects.toMatchObject({ code: 'auth-failed' })
+  })
+
   it('reads the end of an Actions job log from GitHub log storage, without the token', async () => {
     const storage = 'https://productionresultssa7.blob.core.windows.net/actions-results/x/job-logs.txt?sig=abc'
     const lines = Array.from({ length: 200 }, (_, index) => `2026-11-07T10:51:22.1234567Z \x1b[36mline ${index}\x1b[0m`)

@@ -775,7 +775,16 @@ export const MIGRATIONS = [
    );
    CREATE VIEW owned_pull_requests AS
      SELECT task_id AS owner, repo_path, data, suppressed FROM pull_requests
-     UNION ALL SELECT conversation_id, repo_path, data, suppressed FROM conversation_pull_requests;`
+     UNION ALL SELECT conversation_id, repo_path, data, suppressed FROM conversation_pull_requests;`,
+  // The pull requests core watches for an owner's agent, apart from the links, which every fetch
+  // writes whole: PullRequestWatchRecord as JSON.
+  `CREATE TABLE pull_request_watches(
+     owner TEXT NOT NULL,
+     repo_path TEXT NOT NULL,
+     number INTEGER NOT NULL,
+     data TEXT NOT NULL,
+     PRIMARY KEY(owner, repo_path)
+   );`
 ]
 
 

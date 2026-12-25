@@ -2150,7 +2150,8 @@
     "deviceSwipe": "滑动",
     "devicePress": "按设备按键",
     "deviceApp": "模拟器应用",
-    "deviceLogs": "模拟器日志"
+    "deviceLogs": "模拟器日志",
+    "pullRequestWatch": "盯 PR"
   },
   "ChatCommandSettings": {
     "emptyTitle": "把常用提示词存成命令",

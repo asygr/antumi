@@ -1,3 +1,4 @@
+import { PullRequestNote } from './pull-request-note'
 import { RoutineRunNote } from './routine-run-note'
 import { WorkFailureReason } from './work-failure'
 import { AgentProxySettings } from './agent-proxy'
@@ -540,7 +541,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
     }).nullable().optional(),
     // How a routine's run came out, put into the home conversation of the agent it ran as (feature
     // routine-home-notes). text says the same, for a client that reads no more of it.
-    routineRun: RoutineRunNote.optional().catch(undefined)
+    routineRun: RoutineRunNote.optional().catch(undefined),
+    // What happened on a pull request core watches for the agent (feature pull-request-watch); text
+    // says the same.
+    pullRequest: PullRequestNote.optional().catch(undefined)
   }),
   // The turn before it (turn:<ref> for limit:<ref>) failed because the account's usage limit was
   // reached. The agent's words come from the stage; what is done about it is core's, kept apart.

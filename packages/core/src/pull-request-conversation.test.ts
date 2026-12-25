@@ -177,6 +177,26 @@ describe('pull requests of plain conversations', () => {
     expect(service.list(chat.id)[0]?.fetchedAt).toBe(now)
   })
 
+  it('asks about a watched pull request more often, and most while its checks run', async () => {
+    await service.add(chat.id, 'https://github.com/o/r/pull/7')
+    const link = service.list(chat.id)[0]!
+    const timers: number[] = []
+    const real = globalThis.setTimeout
+    const record = { baseline: { sha: SHA, failed: [], passed: false, conflict: false, said: {} }, sending: null, fixes: 0, talks: 0, paused: null, head: SHA, turn: null, unread: 0, autoPush: false, pushFailed: null }
+    const spy = () => vi.spyOn(globalThis, 'setTimeout').mockImplementation((run, ms, ...rest) => { timers.push(ms ?? 0); return real(run, ms, ...rest) })
+    try {
+      const wait = () => { const watching = spy(); service.start(); service.watchChanged(chat.id); service.stop(); watching.mockRestore(); return timers.at(-1) }
+      expect(wait()).toBe(5 * 60_000)
+      store.putWatch({ owner: chat.id, repoPath: repo, number: 7, record })
+      expect(wait()).toBe(2 * 60_000)
+      store.put({ ...link, status: { ...link.status!, checks: [{ id: 'run:1', name: 'unit', state: 'running', url: null, completedAt: null }] } })
+      expect(wait()).toBe(30_000)
+      store.put({ ...link, status: { ...link.status!, state: 'merged' } })
+      timers.length = 0
+      expect(wait()).toBeUndefined()
+    } finally { vi.restoreAllMocks() }
+  })
+
   it('hands failed checks to the conversation\'s agent, readying one that is not running', async () => {
     await service.add(chat.id, 'https://github.com/o/r/pull/7')
     expect(await service.handoff(chat.id, repo, 'checks', ['run:1'])).toBeNull()
@@ -222,7 +242,7 @@ describe('the move to conversation pull requests', () => {
       const index = MIGRATIONS.findIndex((sql) => sql.includes('CREATE TABLE conversation_pull_requests'))
       const db = new DatabaseSync(file)
       new TaskStore(file).close()
-      db.exec('DROP VIEW owned_pull_requests; DROP TABLE conversation_pull_requests')
+      db.exec('DROP TABLE pull_request_watches; DROP VIEW owned_pull_requests; DROP TABLE conversation_pull_requests')
       db.exec(`PRAGMA user_version = ${index}`)
       db.prepare("INSERT INTO tasks (id, title, status, agent, created_at, updated_at) VALUES ('t', 'T', 'review', 'claude', 0, 0)").run()
       const link = { taskId: 't', repoPath: '/a', repo: { host: 'github', owner: 'o', name: 'r' }, number: 3, url: 'https://github.com/o/r/pull/3', headBranch: 'b', base: 'main', status: null, problem: null, fetchedAt: null, refreshing: false }
