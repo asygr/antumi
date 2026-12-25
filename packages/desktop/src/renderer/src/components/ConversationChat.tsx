@@ -9,7 +9,7 @@ import { jumpToEntry } from '../chat-jump'
 import { replyExcerpt } from '../sent-messages'
 import { focusChatInput } from '../helper-conversations'
 import { Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { agentDescriptor, antigravityProviderError, BACKGROUND_ASSISTANT_PREFIX, CODEX_IMAGE_GENERATION, cursorProviderError, isBrowserTool, isLocked, isPlanApproval, isPreviewTool, chatReferencesIn, parseHandoffMessage, scheduledRunIn, toolImagePath, type AgentKind, type ChatItem, type Conversation, type ConversationStage } from '@antumi/protocol'
+import { heldReplies, agentDescriptor, antigravityProviderError, BACKGROUND_ASSISTANT_PREFIX, CODEX_IMAGE_GENERATION, cursorProviderError, isBrowserTool, isLocked, isPlanApproval, proposalOf, isPreviewTool, chatReferencesIn, parseHandoffMessage, scheduledRunIn, toolImagePath, type AgentKind, type ChatItem, type Conversation, type ConversationStage } from '@antumi/protocol'
 import { ChatBrowserTabs, firstBrowserCall, shouldOpenBrowser, useWatchBrowserTabs } from '../browser-state'
 import { ChatBrowserCard, ChatBrowserRun, ChatShotCard } from './ChatBrowserCard'
 import { chatBlocks, chatPageCursor, olderChatParams, disclosuresOfTools, finalReplies, foldHolding, itemKey, pathShortener, prependChatPage, previousTodos, saidText, stageAgents, thoughtDurations, timeline, useChat, type ChatBlock, type TimelineEntry, type TurnAgent, type TurnFile } from '../chat-state'
@@ -41,7 +41,8 @@ import { usePreferences } from '../preferences'
 import { ChatDock } from './ChatDock'
 import { ChatMessageList } from './ChatMessageList'
 import { AgentDelegationQuestion, AgentDelegationResult } from './AgentDelegation'
-import { isAgentCallDelivery, isAgentCallQuestion, isAgentCallResult, useAgentCalls, useAgentCallsSupported } from '../agent-calls'
+import { PullRequestEvent, PullRequestNews } from './PullRequestEvent'
+import { isAgentCallDelivery, isAgentCallQuestion, isAgentCallResult, isPullRequestNews, useAgentCalls, useAgentCallsSupported } from '../agent-calls'
 import { withDelegations, withTaskDelegations, withTeamDelegations } from '../delegation-timeline'
 import { ChatDelegationGroup } from './ChatDelegationGroup'
 import { ProjectRunNotice } from './ProjectRunNotice'
@@ -54,6 +55,7 @@ import { copyTextForItem } from '../message-copy'
 import { ChatRunScope } from './ChatCodeRun'
 import { ChatPlanLine } from './ChatPlan'
 import { ChatRequestLine, type RequestItem } from './ChatRequestCards'
+import { ProposalLine } from './ProposalCard'
 import { ChatSubagents } from './ChatSubagents'
 import { ChatTodosLine, TodoHistory } from './ChatTodos'
 import { ChatUsageLimitEntry } from './ChatUsageLimit'
@@ -85,6 +87,7 @@ import { ChatActivityStep } from './ChatActivityStep'
 import { StartReportButton } from './StartReportButton'
 import { ProblemDetail } from './ProblemDetail'
 import { PluginChatCard } from './PluginChatCard'
+import { RoutineRunNotice } from './RoutineRunNotice'
 import { colon } from '../text-punctuation'
 
 type ToolItem = Extract<ChatItem, { kind: 'tool' }>
@@ -385,7 +388,7 @@ function UserMessage({ conversationId, item, pending = false }: { conversationId
         {item.plugin && <span className="chat-user-origin"><PluginOriginPill pluginId={item.plugin} /></span>}
         {item.steer && <span className="chat-user-steer" title={t('ConversationChat.messageInsertedDuringTheTurn')}>{t('ConversationChat.additionalInstructions')}</span>}
         {withMainContext && <span className="chat-user-steer">{t('ConversationChat.withMainContext')}</span>}
-        {scheduled && <span className="chat-user-steer" title={scheduled.note}>{scheduled.routine ? tr('ConversationChat.routineRun', { value1: scheduled.routine }) : t('ConversationChat.scheduledRun')}</span>}
+        {scheduled && <span className="chat-user-steer" title={scheduled.note}>{scheduled.routine ? tr('ConversationChat.routineRun', { value1: scheduled.routine }) : t(scheduled.wake ? 'ConversationChat.agentWake' : 'ConversationChat.scheduledRun')}</span>}
         <ChatImageStrip images={item.images} />
         {quotes.length > 0 && <UserQuotes quotes={quotes} />}
         <ChatUserText text={body} references={chatReferencesIn(item.text, body, item.references)} />
@@ -571,6 +574,8 @@ function AssistantReply({ conversationId, item, completedAt, ending, blockKey }:
   const carried = useContext(CarriedReplies).has(blockKey)
   const translated = useTranslated(conversationId, blockKey, text, (completedAt !== undefined || carried) && !item.streaming, box)
   const { shown } = translated
+  // The agent's word for that is Antumi's own.
+  if (item.quiet) return <div className="chat-turn" data-message-id={item.id}>{[t('ConversationChat.nothingToSay'), endingText].filter(Boolean).join(' · ')}</div>
   return (
     <div ref={box} className="chat-assistant" data-message-id={item.id} data-streaming={item.streaming || undefined} data-translated={shown !== text || undefined}>
       {shown && <ChatMarkdown text={shown} highlight={!item.streaming} runnable={!item.streaming} visualization={visualization} conversationId={conversationId} />}
@@ -599,6 +604,7 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
     case 'user':
       if (isAgentCallResult(item)) return <AgentDelegationResult conversationId={conversationId} item={item} />
       if (isAgentCallQuestion(item)) return <AgentDelegationQuestion conversationId={conversationId} item={item} />
+      if (isPullRequestNews(item)) return <PullRequestNews item={item} />
       return <UserMessage conversationId={conversationId} item={item} />
     case 'assistant':
       return <AssistantReply conversationId={conversationId} item={item} completedAt={completedAt} ending={ending} blockKey={blockKey} />
@@ -610,8 +616,10 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
       return item.images?.length || toolImagePath(item) || item.name === CODEX_IMAGE_GENERATION ? <ChatShotCard item={item} /> : <ChatToolCard item={item} />
     case 'approval':
       return isPlanApproval(item) ? <ChatPlanLine item={item} /> : <ChatRequestLine item={item} tool={item.toolItemId ? tools.get(item.toolItemId) : undefined} />
-    case 'question':
-      return <ChatRequestLine item={item} />
+    case 'question': {
+      const proposal = proposalOf(item)
+      return proposal ? <ProposalLine item={item} proposal={proposal} /> : <ChatRequestLine item={item} />
+    }
     case 'turn': {
       const summary = turnSummary(item)
       return (
@@ -624,7 +632,8 @@ function Item({ conversationId, item, completedAt, blockKey }: { conversationId:
       )
     }
     case 'notice':
-      return <ChatNotice conversationId={conversationId} item={item} />
+      if (item.pullRequest) return <PullRequestEvent note={item.pullRequest} time={<MessageTime at={item.at} />} />
+      return item.routineRun ? <RoutineRunNotice run={item.routineRun} /> : <ChatNotice conversationId={conversationId} item={item} />
     case 'todos':
       return <ChatTodosLine item={item} />
     case 'usageLimit':
@@ -1022,9 +1031,11 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     const limited = new Set(items.flatMap((item) =>
       item.kind === 'usageLimit' ? [itemKey({ stageId: item.stageId, id: item.id.replace(/^limit:/, 'turn:') })] : []))
     const limitWords = new Set(items.flatMap((item) => (item.kind === 'usageLimit' && item.message ? [`${item.stageId}\n${item.message.trim()}`] : [])))
+    const held = heldReplies(items)
     return timeline(stages, items, redoneAt).flatMap((entry): TimelineEntry[] => {
       if (entry.kind !== 'item') return [entry]
       const { item } = entry
+      if (held.has(item)) return []
       if (plans.has(itemKey(item))) return []
       if (item.kind === 'assistant' && limitWords.has(`${item.stageId}\n${item.text.trim()}`)) return []
       return item.kind === 'turn' && limited.has(itemKey(item)) ? [{ kind: 'item', item: { ...item, error: null } }] : [entry]

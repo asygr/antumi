@@ -137,6 +137,8 @@ export const SOURCE_RUN_STOPPED = 'issue-changed'
 // The reason of an analysis waiting on a reply to what it asked on the issue: it holds no slot, and
 // nothing but such a reply (or the user) takes it on.
 export const SOURCE_RUN_AWAITING_REPLY = 'tracker-reply'
+// Why one waits whose agent booked itself a wake-up (agent-wake.ts): it goes on with that.
+export const SOURCE_RUN_AWAITING_WAKE = 'agent-wake'
 
 // What a run asked on its issue (docs/SOURCE-AUTO-INVESTIGATION.md, 在事项上提问): whom it mentioned,
 // where the comment is and how long it waits. state is asked, answered, expired or cancelled this

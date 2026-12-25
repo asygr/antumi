@@ -44,6 +44,8 @@ export type WindowState = {
   // tab last shown; a chat task's plan tab shows taskInspectorPlan (an item key; null: the newest).
   inspectorOpen: boolean
   taskInspectorTab: InspectorTab
+  // Whose pull request panel is to open (a task's or conversation's id), as from a notification.
+  pullRequestWanted: string | null
   taskInspectorPlan: string | null
   // A conversation's, which the user opens, or a plan the agent proposes; on the tab last shown.
   conversationInspectorOpen: boolean
@@ -169,6 +171,7 @@ export const useWindow = create<WindowState>()(() => ({
   view: 'detail',
   inspectorOpen: false,
   taskInspectorTab: 'changes',
+  pullRequestWanted: null,
   taskInspectorPlan: null,
   conversationInspectorOpen: false,
   conversationInspectorTab: 'changes',
