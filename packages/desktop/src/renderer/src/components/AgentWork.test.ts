@@ -70,7 +70,8 @@ it('has everything of the agent in one place, the most pressing first', async ()
   expect(html).toContain('>两个检查没过</span>')
   expect(html).toContain('没有要告诉你的')
   expect(html).not.toContain('NO_REPLY')
-})
+  // Waits for the cards' modules, loaded on demand: over twenty seconds where other runs keep the machine busy.
+}, 60_000)
 
 it('makes or declines a proposal there, and leads to the chat where core gives no cards', async () => {
   const proposal = Proposal.parse({ kind: 'agent', reason: '每周都要', fields: { name: '周报助手', agent: 'claude', instructions: '写周报' } })
