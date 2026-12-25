@@ -69,7 +69,7 @@ beforeEach(() => {
 
 it('says on an agent\'s card how many of its memory\'s entries wait, and nothing where none do or it has no memory page', () => {
   const other = AgentProfile.parse({ ...profile, id: id(9), name: 'Writer' })
-  const waiting = () => renderToStaticMarkup(createElement(AgentsView)).match(/<div class="agent-profile-marks">.*?<\/div>/g)?.map((button) => button.replace(/<[^>]*>/g, ''))
+  const waiting = () => renderToStaticMarkup(createElement(AgentsView)).match(/<button type="button" class="agent-profile-mark" aria-label="[^"]*"/g)?.map((button) => /aria-label="([^"]*)"/.exec(button)?.[1])
   testCore.setState({ agentProfiles: { [profile.id]: profile, [other.id]: other }, agentMemoryPending: { [profile.id]: 3 } })
   expect(waiting()).toEqual(['3 条记忆待确认'])
   testCore.setState({ agentProfiles: { [profile.id]: { ...profile, audience: 'channels' } } })
@@ -85,7 +85,8 @@ it('says on a card how the agent stands, leading to what waits, with its tool an
   testCore.setState({ rpc: connection(['agent-profiles', 'agent-home']), agentProfiles: { [profile.id]: { ...profile, model: 'haiku', capability: 'develop', coordinator: true, permissions: { mode: 'bypass' } } } })
   expect(card()).toMatch(/<p class="agent-profile-status" data-state="idle"[^>]*>.*?还没用过/)
   expect(card()).toContain('Claude Code · haiku · 可改文件 · 只分派 · <span class="agent-profile-allowed">全部放行</span>')
-  expect(card()).not.toContain('agent-profile-marks')
+  expect(card()).not.toContain('agent-profile-mark"')
+  expect(card()).not.toContain('agent-profile-card-actions')
   expect(card()).toContain('aria-label="打开常驻会话"')
   testCore.setState({ conversations: { [chat.id]: chat } })
   expect(card()).toMatch(/<button type="button" class="agent-profile-status" data-state="awaiting"[^>]*>.*?等你回答 · 先回滚吗？/)

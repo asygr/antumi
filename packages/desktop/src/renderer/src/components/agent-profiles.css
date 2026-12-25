@@ -16,7 +16,6 @@
 /* The card is a badge: the face on top, the name and what it does centred under it, then how it
    stands, and in small grey what it runs on. */
 .squad-cards.agent-profile-list { grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); }
-.agent-profile-card.squad-card { min-height: 288px; }
 /* The whole card opens the agent, past what is a button of its own. */
 .agent-profile-card-main::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .agent-profile-card-main .squad-card-top { flex-direction: column; justify-content: center; gap: 8px; width: 100%; }
@@ -34,21 +33,24 @@
 .agent-profile-status[data-state='idle'], .agent-profile-status[data-state='scheduled'] { color: var(--text-muted); }
 button.agent-profile-status { position: relative; z-index: 1; cursor: pointer; }
 button.agent-profile-status:hover { background: var(--fill); color: var(--text); }
-.agent-profile-status:focus-visible, .agent-profile-marks > button:focus-visible { outline: 2px solid var(--focus); }
+.agent-profile-status:focus-visible, .agent-profile-mark:focus-visible { outline: 2px solid var(--focus); }
 .agent-profile-status-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text-3) 50%, transparent); }
 [data-state='awaiting'] > .agent-profile-status-dot { background: var(--warning); }
 [data-state='running'] > .agent-profile-status-dot { background: var(--status-running); }
 [data-state='scheduled'] > .agent-profile-status-dot { border: 2px solid var(--text-3); background: transparent; }
-/* What waits on its page: there to be found, not to call out. */
-.agent-profile-marks { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-self: center; justify-content: center; gap: 0 4px; padding: 0 12px; }
-.agent-profile-marks > button { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; cursor: pointer; }
-.agent-profile-marks > button:hover { background: var(--fill); color: var(--text); }
-.agent-profile-marks svg { width: 14px; height: 14px; }
-.agent-profile-facts { display: flex; align-items: center; justify-content: center; gap: 4px; margin: auto 0 0; padding: 8px 8px 0; color: var(--text-3); font-size: 12px; line-height: 20px; }
+/* How it stands, and beside it what waits on its page as a mark and a count: there to be found, not
+   to call out, and on the one row so a card with them is no taller than one without. */
+.agent-profile-standing { display: flex; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 0 8px; }
+.agent-profile-standing > .agent-profile-status { flex: 0 1 auto; min-width: 0; max-width: none; }
+.agent-profile-mark { position: relative; z-index: 1; display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; height: 24px; padding: 0 4px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.agent-profile-mark:hover { background: var(--fill); color: var(--text); }
+.agent-profile-mark svg { width: 14px; height: 14px; }
+.agent-profile-facts { display: flex; align-items: center; justify-content: center; gap: 4px; margin: auto 0 0; padding: 4px 12px 16px; color: var(--text-3); font-size: 12px; line-height: 20px; }
 .agent-profile-facts > span:not(.agent-profile-channel) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-profile-facts .agent-mark { flex-shrink: 0; width: 14px; height: 14px; }
 /* The colour the composer gives the mode that asks nothing. */
 .agent-profile-allowed { color: var(--danger); }
+/* The actions under a group chat preset's card, shown as the card is pointed at. */
 .agent-profile-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; position: relative; z-index: 1; align-self: center; padding: 4px 12px 12px; opacity: 0; transition: opacity 0.12s; }
 .agent-profile-card:hover .agent-profile-card-actions, .agent-profile-card:focus-within .agent-profile-card-actions { opacity: 1; }
 .agent-profile-card-actions .button { padding: 4px 8px; font-size: 12px; }

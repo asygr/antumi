@@ -168,16 +168,16 @@ function AgentCardFacts({ profile, group }: { profile: AgentProfile; group: stri
 }
 
 // memories, suggestions: how many of each wait on its page. group: the one to name, if any.
-function AgentCard({ profile, now, selecting, picked, group, memories, suggestions, busy, menuOpen, onOpen, onMenu, onEdit, onCopy, onRestore }: {
-  profile: AgentProfile; now: number; selecting: boolean; picked: boolean; group: string | null; memories: number; suggestions: number; busy: boolean; menuOpen: boolean
-  onOpen(): void; onMenu(trigger: HTMLElement): void; onEdit(): void; onCopy(): void; onRestore(): void
+function AgentCard({ profile, now, selecting, picked, group, memories, suggestions, menuOpen, onOpen, onMenu }: {
+  profile: AgentProfile; now: number; selecting: boolean; picked: boolean; group: string | null; memories: number; suggestions: number; menuOpen: boolean
+  onOpen(): void; onMenu(trigger: HTMLElement): void
 }) {
   const host = useHostKey()
   const status = useAgentStatus(profile, now)
   const homes = useAgentHomeSupported()
-  const pinned = useHostPreferences((state) => state.pinnedAgentIds).includes(profile.id)
   const talks = profile.archivedAt === null && !forChannels(profile)
-  const pin = t(pinned ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')
+  const memoriesSaid = t('AgentMemories.callWaiting', { count: memories })
+  const suggestionsSaid = t('AgentStatus.suggestions', { count: suggestions })
   return <li><article className="squad-card agent-profile-card" data-archived={profile.archivedAt !== null || undefined} data-selected={(selecting && picked) || undefined}>
     <button type="button" className="agent-profile-card-main" aria-pressed={selecting ? picked : undefined} onClick={onOpen}>
       <span className="squad-card-top">{selecting && <span className="agent-profile-select" aria-hidden="true"><CheckIcon /></span>}<AgentCardFace profile={profile} state={status.state} /><span className="squad-card-name">{profile.name}</span></span>
@@ -185,21 +185,13 @@ function AgentCard({ profile, now, selecting, picked, group, memories, suggestio
     </button>
     {!selecting && talks && homes && <button type="button" className="tool-button agent-profile-home" aria-label={t('AgentHome.open')} data-tooltip={t('AgentHome.open')} data-tooltip-align="start" onClick={() => void openAgentHome(host, profile.id)}><ChatIcon /></button>}
     {!selecting && <button type="button" className="tool-button agent-profile-more" aria-label={t('AgentProfiles.moreActions')} data-tooltip={t('AgentProfiles.moreActions')} aria-haspopup="menu" aria-expanded={menuOpen} onClick={(event) => onMenu(event.currentTarget)}><MoreIcon /></button>}
-    <AgentCardStatus profile={profile} status={status} pressable={!selecting} />
-    {!selecting && memories + suggestions > 0 && <div className="agent-profile-marks">
-      {memories > 0 && <button type="button" onClick={() => openAgentProfile(host, profile.id, 'memory')}><BookmarkIcon />{t('AgentMemories.callWaiting', { count: memories })}</button>}
-      {suggestions > 0 && <button type="button" onClick={() => openAgentProfile(host, profile.id, 'work')}><ListIcon />{t('AgentStatus.suggestions', { count: suggestions })}</button>}
-    </div>}
+    {/* How it stands and what waits on its page share a row, so every card is as tall as the next. */}
+    <div className="agent-profile-standing">
+      <AgentCardStatus profile={profile} status={status} pressable={!selecting} />
+      {!selecting && memories > 0 && <button type="button" className="agent-profile-mark" aria-label={memoriesSaid} data-tooltip={memoriesSaid} onClick={() => openAgentProfile(host, profile.id, 'memory')}><BookmarkIcon />{memories}</button>}
+      {!selecting && suggestions > 0 && <button type="button" className="agent-profile-mark" aria-label={suggestionsSaid} data-tooltip={suggestionsSaid} onClick={() => openAgentProfile(host, profile.id, 'work')}><ListIcon />{suggestions}</button>}
+    </div>
     <AgentCardFacts profile={profile} group={group} />
-    {!selecting && <footer className="agent-profile-card-actions">
-      {talks && <>
-        <button type="button" className="tool-button" aria-label={t('AgentProfiles.chat')} data-tooltip={t('AgentProfiles.chat')} onClick={() => newAgentConversation(host, profile.id)}><CommentAddIcon /></button>
-        <button type="button" className="tool-button" aria-label={pin} data-tooltip={pin} aria-pressed={pinned} onClick={() => pinAgent(host, profile.id, !pinned)}><PinIcon /></button>
-      </>}
-      <button type="button" className="tool-button" aria-label={t('AgentProfiles.edit')} data-tooltip={t('AgentProfiles.edit')} onClick={onEdit}><PencilIcon /></button>
-      <button type="button" className="tool-button" aria-label={t('CopyButton.copy')} data-tooltip={t('CopyButton.copy')} onClick={onCopy}><CopyIcon /></button>
-      {profile.archivedAt !== null && <button type="button" className="tool-button" aria-label={t('AgentProfiles.restore')} data-tooltip={t('AgentProfiles.restore')} disabled={busy} onClick={onRestore}><RevertIcon /></button>}
-    </footer>}
   </article></li>
 }
 
@@ -211,6 +203,7 @@ function ProfilesView() {
   const squads = useCore((state) => state.squads)
   const channels = useChannels()
   const pendingMemories = useCore((state) => state.agentMemoryPending)
+  const pinnedIds = useHostPreferences((state) => state.pinnedAgentIds)
   // One locked down on every chat platform it answers on has no memory page to lead to (AgentProfileEditor).
   const memoriesWaiting = (item: AgentProfile) => !forChannels(item) || channels.some((channel) => channel.profileId === item.id && channelOpenings(channel).includes(true)) ? pendingMemories[item.id] ?? 0 : 0
   const canDelete = useCore((state) => state.rpc?.features.includes('agent-profile-deletion') ?? false)
@@ -411,13 +404,19 @@ function ProfilesView() {
         : shown.length > 0 && <button type="button" className="button ghost agent-select-button" onClick={() => setSelecting(true)}>{t('AgentGroups.select')}</button>} />}
       {shown.length === 0 && <p className={!searching && tab === 'active' && filter === ALL_GROUPS ? 'agent-templates-empty muted' : 'worktrees-empty muted'}>{emptyText}</p>}
       {(shown.length > 0 || newCard) && <ul className="squad-cards agent-profile-list" data-selecting={selecting || undefined}>{shown.map((item) => <AgentCard key={item.id} profile={item} now={now} selecting={selecting} picked={picked.includes(item.id)} group={filter === ALL_GROUPS ? groups.find((group) => group.id === groupOf(item, groups))?.name ?? null : null}
-        memories={memoriesWaiting(item)} suggestions={suggestionCount(suggestions.get(item.id))} busy={busy} menuOpen={menu?.item.id === item.id} onOpen={() => selecting ? toggle(item.id) : edit(item)} onMenu={(trigger) => openMenu(trigger, item)}
-        onEdit={() => edit(item)} onCopy={() => copy(item)} onRestore={() => void archive(item)} />)}
+        memories={memoriesWaiting(item)} suggestions={suggestionCount(suggestions.get(item.id))} menuOpen={menu?.item.id === item.id} onOpen={() => selecting ? toggle(item.id) : edit(item)} onMenu={(trigger) => openMenu(trigger, item)} />)}
       {newCard && <li><button type="button" className="squad-card squad-card-new" onClick={create}><span className="squad-card-plus"><PlusIcon /></span>{t('AgentProfiles.create')}</button></li>}
       </ul>}
     </section>}
     {templatesOpen && <AgentProfileTemplatesDialog description={describing} onDescriptionChange={(text) => useProfileEditor.of(host).setState({ describing: text })} onDrafted={applyDraft} onPick={pick} onBlank={blank} onImportMarkdown={openImport} onClose={() => useProfileEditor.of(host).setState({ templatesOpen: false })} />}
     {menu && <ContextMenu at={menu.at} align="end" trigger={menu.trigger} label={t('AgentProfiles.moreActions')} onClose={() => setMenu(null)}>
+      {menu.item.archivedAt === null && !forChannels(menu.item) && <>
+        <MenuItem label={t('AgentProfiles.chat')} icon={<CommentAddIcon />} onSelect={() => { setMenu(null); newAgentConversation(host, menu.item.id) }} />
+        <MenuItem label={t(pinnedIds.includes(menu.item.id) ? 'AgentProfiles.unpinFromSidebar' : 'AgentProfiles.pinToSidebar')} icon={<PinIcon />} onSelect={() => { setMenu(null); pinAgent(host, menu.item.id, !pinnedIds.includes(menu.item.id)) }} />
+      </>}
+      <MenuItem label={t('AgentProfiles.edit')} icon={<PencilIcon />} onSelect={() => { setMenu(null); edit(menu.item) }} />
+      {menu.item.archivedAt !== null && <MenuItem label={t('AgentProfiles.restore')} icon={<RevertIcon />} disabled={busy} onSelect={() => { setMenu(null); void archive(menu.item) }} />}
+      <div className="menu-separator" role="separator" />
       {groupsSupported && <MenuItem label={t('AgentGroups.moveTo')} icon={<FolderIcon />} onSelect={() => { const { trigger, item } = menu; setMenu(null); setMoving({ at: menuBelow(trigger), trigger, ids: [item.id], current: groupOf(item, groups), batch: false }) }} />}
       <MenuItem label={t('CopyButton.copy')} icon={<CopyIcon />} onSelect={() => { setMenu(null); copy(menu.item) }} />
       <MenuItem label={t('AgentMarkdown.exportButton')} icon={<DownloadIcon />} onSelect={() => { setMenu(null); downloadAgentProfileMarkdown(menu.item) }} />

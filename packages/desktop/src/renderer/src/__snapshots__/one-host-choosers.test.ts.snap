@@ -50,29 +50,17 @@ exports[`a window on one host > draws the agents page discussions as before 1`] 
 <button type="button" class="tool-button agent-profile-more" aria-label="More actions" data-tooltip="More actions" aria-haspopup="menu" aria-expanded="false">
 <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
 </button>
+<div class="agent-profile-standing">
 <p class="agent-profile-status" data-state="idle" title="Not used yet">
 <span class="agent-profile-status-dot" aria-hidden="true">
 </span>
 <span>Not used yet</span>
 </p>
+</div>
 <p class="agent-profile-facts">
 <svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 <span title="Claude Code · Read-only">Claude Code · Read-only</span>
 </p>
-<footer class="agent-profile-card-actions">
-<button type="button" class="tool-button" aria-label="Start conversation" data-tooltip="Start conversation">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="tool-button" aria-label="Pin under Agents" data-tooltip="Pin under Agents" aria-pressed="false">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="tool-button" aria-label="Edit" data-tooltip="Edit">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="tool-button" aria-label="Copy" data-tooltip="Copy">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-</footer>
 </article>
 </li>
 <li>
@@ -137,29 +125,17 @@ exports[`a window on one host > draws the agents page profiles as before 1`] = `
 <button type="button" class="tool-button agent-profile-more" aria-label="More actions" data-tooltip="More actions" aria-haspopup="menu" aria-expanded="false">
 <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
 </button>
+<div class="agent-profile-standing">
 <p class="agent-profile-status" data-state="idle" title="Not used yet">
 <span class="agent-profile-status-dot" aria-hidden="true">
 </span>
 <span>Not used yet</span>
 </p>
+</div>
 <p class="agent-profile-facts">
 <svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 <span title="Claude Code · Read-only">Claude Code · Read-only</span>
 </p>
-<footer class="agent-profile-card-actions">
-<button type="button" class="tool-button" aria-label="Start conversation" data-tooltip="Start conversation">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="tool-button" aria-label="Pin under Agents" data-tooltip="Pin under Agents" aria-pressed="false">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="tool-button" aria-label="Edit" data-tooltip="Edit">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-<button type="button" class="tool-button" aria-label="Copy" data-tooltip="Copy">
-<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</button>
-</footer>
 </article>
 </li>
 <li>
