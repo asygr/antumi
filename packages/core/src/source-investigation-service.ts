@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
-  AutoInvestigationConfig, AutoInvestigationRun, ChatPermissionMode, SOURCE_RUN_AWAITING_REPLY, SOURCE_RUN_STOPPED, agentDescriptor, answersUnattended, checkHubProfile, checkHubSquad, hubLeader, isStartRef, issuePassesFilter, savedHubProfile, sourceHubConfig, sourceHubRun, sourceRunStop, type AgentKind, type AgentProfile, type ChatItem,
+  AutoInvestigationConfig, AutoInvestigationRun, ChatPermissionMode, SOURCE_RUN_AWAITING_REPLY, SOURCE_RUN_STOPPED, agentDescriptor, answersUnattended, checkHubProfile, checkHubSquad, hubLeader, isStartRef, issuePassesFilter, pullRequestPageHost, savedHubProfile, sourceHubConfig, sourceHubRun, sourceRunStop, type AgentKind, type AgentProfile, type ChatItem,
   type Squad, type SourceReport, type SourceTaskDraft, type SourceTaskProposal, type SourceFixInfo, type Task, type UnattendedMode, type AutoInvestigationInfo, type AutoInvestigationSummary, type Conversation, type RpcResult, type SourceIssue, type SourceOutcome
 } from '@antumi/protocol'
 import type { TaskCreationLink } from './task-store'
@@ -528,7 +528,7 @@ export class SourceInvestigationService {
   }
 
   private isPullRequest(run: InvestigationRun): boolean {
-    if (run.issueTypeId === 'pull-request' || /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+(?:\/?[?#]|\/?$)/i.test(run.url)) return true
+    if (run.issueTypeId === 'pull-request' || pullRequestPageHost(run.url) === 'github') return true
     if (run.issueTypeId !== undefined) return false
     const snapshot = this.deps.snapshot(run.provider, run.instance)
     return snapshot?.binding === run.binding && snapshot.issues.some((issue) =>

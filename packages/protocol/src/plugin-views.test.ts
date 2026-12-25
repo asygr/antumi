@@ -96,7 +96,17 @@ describe('views in a manifest', () => {
     expect(PluginInfo.parse(info).views).toEqual([panel])
   })
 
+  it('takes when on a panel, and drops a kind of condition it does not know', () => {
+    const shown = { ...panel, when: { source: { providers: ['github', 'cnb'], pullRequest: true } } }
+    expect(PluginManifest.parse({ ...base, contributes: { views: [shown] } }).contributes.views).toEqual([shown])
+    expect(PluginManifest.parse({ ...base, contributes: { views: [{ ...panel, when: { project: { language: 'go' } } }] } }).contributes.views).toEqual([{ ...panel, when: {} }])
+  })
+
   it.each([
+    ['when on an overview card', { views: [{ ...panel, slot: 'overview', when: { source: {} } }] }, {}],
+    ['when with no provider named', { views: [{ ...panel, when: { source: { providers: [] } } }] }, {}],
+    ['when with 17 providers', { views: [{ ...panel, when: { source: { providers: Array.from({ length: 17 }, (_, index) => `p${index}`) } } }] }, {}],
+    ['when with a bad provider id', { views: [{ ...panel, when: { source: { providers: ['Git Hub'] } } }] }, {}],
     ['a declarative view with an entry', { views: [{ ...panel, entry: 'ci/index.html' }] }, {}],
     ['a frame view without one', { views: [{ ...frame, entry: undefined }] }, {}],
     ['two views with one id', { views: [panel, { ...panel, title: 'Again' }] }, {}],

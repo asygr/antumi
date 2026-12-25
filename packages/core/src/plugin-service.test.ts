@@ -1031,6 +1031,26 @@ describe('plugin installation and activation', () => {
     expect(sources.list()[0]?.instances[0]?.settings.query).toBe('mine')
   })
 
+  it('goes on with a panel\'s when an older Antumi left out of the record, on or off', async () => {
+    const view = { id: 'status', slot: 'panel', title: 'Status', render: 'declarative' }
+    const when = { source: { pullRequest: true } }
+    await install('1.0.0')
+    const file = path.join(root, 'plugins/demo.source/1.0.0/manifest.json')
+    const manifest = JSON.parse(await readFile(file, 'utf8'))
+    const saved = JSON.parse(await readFile(pointerFile(), 'utf8'))
+    saved.plugins[0].manifest.contributes.views = [view]
+    await writeFile(file, JSON.stringify({ ...manifest, contributes: { ...manifest.contributes, views: [{ ...view, when }] } }))
+    for (const enabled of [true, false]) {
+      saved.plugins[0].enabled = enabled
+      await writeFile(pointerFile(), JSON.stringify(saved))
+      await restart()
+      expect(plugins.list()[0]).toMatchObject({ enabled, problem: null, views: [{ ...view, when }] })
+    }
+    await writeFile(file, JSON.stringify({ ...manifest, contributes: { ...manifest.contributes, views: [{ ...view, title: 'Other', when }] } }))
+    await restart()
+    expect(plugins.list()[0]?.manifestRecovery).toBe('reinstall')
+  })
+
   it('keeps an unverified change to an installed manifest from starting the plugin', async () => {
     await install('1.0.0')
     const file = path.join(root, 'plugins/demo.source/1.0.0/manifest.json')

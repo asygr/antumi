@@ -5,14 +5,13 @@ import { TaskImage } from './attachments'
 import { AgentKind } from './agent'
 import { ChatPermissionMode } from './chat'
 import { AutoInvestigationFilter } from './source-filter'
+import { SourceId } from './source-id'
 import { SourceWritebackConfig, WritebackLane, WritebackOptions, WritebackRuleHints, WritebackType } from './source-writeback-rules'
 
 // Where tasks can come from besides being written by hand: an issue tracker, reached through a
 // source provider. A provider may be configured more than once (two Jira sites); each is an instance.
 
-// Provider and instance ids end up in file keys and task records, so they stay plain.
-export const SOURCE_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
-export const SourceId = z.string().regex(SOURCE_ID_PATTERN)
+export { SOURCE_ID_PATTERN, SourceId } from './source-id'
 export const DEFAULT_INSTANCE = 'default'
 
 // Issue keys come from the tracker; core re-checks every one before it reaches a URL or branch name.

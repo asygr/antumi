@@ -47,8 +47,15 @@ export function legacyManifest(saved: PluginManifest, next: PluginManifest): boo
     && isDeepStrictEqual(saved, earlier) && !isDeepStrictEqual(saved, next)
 }
 
+// Whether the package still says what was installed. A panel's when is let differ: an Antumi from
+// before it saved the record without it, and it decides nothing but when the panel shows.
+function sameManifest(expected: PluginManifest, actual: PluginManifest): boolean {
+  const compared = ({ contributes: { views, ...contributes }, ...manifest }: PluginManifest) => ({ ...manifest, contributes, views: views?.map(({ when, ...view }) => view) })
+  return isDeepStrictEqual(compared(expected), compared(actual))
+}
+
 function checkManifest(expected: PluginManifest, actual: PluginManifest): void {
-  if (!isDeepStrictEqual(expected, actual)) throw new Error(legacyManifest(expected, actual) ? LEGACY_MANIFEST : MANIFEST_CHANGED)
+  if (!sameManifest(expected, actual)) throw new Error(legacyManifest(expected, actual) ? LEGACY_MANIFEST : MANIFEST_CHANGED)
 }
 // Refusals a client acts on by their reason, passed through serialize as they are.
 const OWN_REASONS = new Set([ACCESS_WIDENED, PACKAGE_CHANGED, KEPT_DATA, RECORDS_UNREADABLE, ALL_OFF, 'plugin-dev-disabled'])
@@ -219,7 +226,10 @@ export class PluginRegistry {
         const directory = this.directoryOf(record)
         if (!this.isOn(record)) {
           const read = await readPluginPackage(directory, this.antumiVersion)
-          if (!record.dev) checkManifest(record.manifest, read.manifest)
+          if (!record.dev) {
+            checkManifest(record.manifest, read.manifest)
+            this.adoptManifest(record, read.manifest)
+          }
           this.keepIcon(record.manifest.id, read.icon)
           continue
         }
@@ -243,6 +253,7 @@ export class PluginRegistry {
         // A plugin reading no environment has nothing to learn at startup once it has handshaken.
         const deferred = record.manifest.env.length === 0 && record.handshakeVersion === record.manifest.version
         const candidate = await this.prepare(directory, deferred, record.manifest)
+        this.adoptManifest(record, candidate.manifest)
         this.loaded.set(record.manifest.id, candidate)
         this.keepIcon(record.manifest.id, candidate.icon)
         if (candidate.handshaken && record.handshakeVersion !== record.manifest.version) marked.add(record.manifest.id)
@@ -253,6 +264,12 @@ export class PluginRegistry {
       // A failed write costs only a handshake at the next start.
       await this.save(next).then(() => { this.registry = next }, (error: unknown) => console.error(`[plugins] could not record handshakes: ${message(error)}`))
     }
+  }
+
+  // Takes in what checkManifest let differ; saved with the next change to the records.
+  private adoptManifest(record: Installed, manifest: PluginManifest): void {
+    if (isDeepStrictEqual(record.manifest, manifest)) return
+    this.registry = { ...this.registry, plugins: this.registry.plugins.map((entry) => entry === record ? { ...record, manifest } : entry) }
   }
 
   // Two plugins declaring memory found on (a file edited by hand): the first by id stays on.

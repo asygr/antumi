@@ -4,7 +4,8 @@ import { PLUGIN_CHECKINS_SINCE } from './plugin-checkins'
 // What a plugin may declare only when engines.antumi keeps out every Antumi from before it. An older
 // one drops the declaration and installs the rest: the plugin works without it unnoticed, and after an
 // update its install record no longer matches its manifest. A declaration of that kind added from now
-// on gets a line here. since: the first Antumi that reads it. declared: over the raw contributes, so
+// on gets a line here, unless the plugin is as good without it and core lets the record differ (a
+// panel's when, sameManifest in core's plugin-registry.ts). since: the first Antumi that reads it. declared: over the raw contributes, so
 // that core can say it in words before the manifest is parsed. The highest since comes first, so that
 // meeting the floor one names meets them all.
 export type PluginEngineFloor = { id: 'memory' | 'bindsCredential' | 'requiredUnless' | 'checkins'; since: string; name: string; declared: (contributes: unknown) => boolean }

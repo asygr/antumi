@@ -28,6 +28,15 @@ export const PULL_REQUEST_GITLAB = 'pull-requests-gitlab'
 export const PULL_REQUEST_CNB = 'pull-requests-cnb'
 export const CLIENT_READS = [PULL_REQUEST_GITLAB, PULL_REQUEST_CNB] as const
 
+// The kind of host whose pull or merge request a page's address is, by the path alone, so an instance
+// of one's own counts; null for any other page. Pages under it (its changed files) are still it.
+const PULL_REQUEST_PAGES: readonly (readonly [PullRequestHostKind, RegExp])[] = [
+  ['github', /^https?:\/\/[^/?#]+\/[^/?#]+\/[^/?#]+\/pull\/\d+(?:[/?#]|$)/i],
+  ['gitlab', /^https?:\/\/[^/?#]+\/[^?#]+\/-\/merge_requests\/\d+(?:[/?#]|$)/i],
+  ['cnb', /^https?:\/\/[^/?#]+\/[^?#]+\/-\/pulls\/\d+(?:[/?#]|$)/i]
+]
+export const pullRequestPageHost = (url: string): PullRequestHostKind | null => PULL_REQUEST_PAGES.find(([, page]) => page.test(url))?.[0] ?? null
+
 // What the host calls one, in the interface's words: GitLab's are merge requests.
 export const pullRequestNoun = (host: PullRequestHostKind | undefined): 'PR' | 'MR' => (host === 'gitlab' ? 'MR' : 'PR')
 
