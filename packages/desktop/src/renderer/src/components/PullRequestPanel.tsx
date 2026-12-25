@@ -8,6 +8,7 @@ import { pullRequestProblemText } from '../labels'
 import { commentText } from '../pull-request-comment-text'
 import { PAUSED } from '../pull-request-headline'
 import { checksProgress, checksSummary, openPullRequest, pullRequestName, refreshPullRequests, unlinkPullRequests, usePullRequestWatchSupported } from '../pull-requests'
+import { ChatPicker } from './ChatPicker'
 
 const CHECK_MARK: Record<PullRequestCheck['state'], string> = { queued: '…', running: '…', success: '✓', failure: '✗', skipped: '–', neutral: '–' }
 const REVIEW_LABEL: Record<PullRequestReview['state'], () => string> = {
@@ -194,9 +195,9 @@ function MergeRow({ link }: { link: PullRequestLink }) {
   }
   return (
     <div className="pr-merge-row">
-      <select className="input pr-merge-method" aria-label={t('PullRequest.mergeMethodLabel')} value={method} onChange={(event) => setMethod(methods.find((each) => each === event.target.value) ?? 'squash')}>
-        {methods.map((each) => <option key={each} value={each}>{METHOD_LABEL[each]()}</option>)}
-      </select>
+      <ChatPicker label={t('PullRequest.mergeMethodLabel')} value={method} placeholder="" size="large" placement="below"
+        options={methods.map((each) => ({ value: each, label: METHOD_LABEL[each]() }))}
+        onChange={(value) => setMethod(methods.find((each) => each === value) ?? 'squash')} />
       <button type="button" className="button primary" disabled={busy || link.refreshing} data-tooltip={reason ?? undefined} onClick={() => void merge()}>{busy ? t('PullRequest.merging') : t('PullRequest.merge')}</button>
       {reason && <span className="pr-merge-reason muted">{reason}</span>}
     </div>

@@ -73,8 +73,6 @@
 .pet-community-search:focus-within { border-color: var(--accent); }
 .pet-community-search svg { width: 14px; height: 14px; color: var(--text-3); flex-shrink: 0; }
 .pet-community-search input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text); font: inherit; outline: none; }
-.pet-community-select { height: 34px; padding: 0 10px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
-.pet-community-select:focus { border-color: var(--accent); outline: none; }
 .pet-community-toolbar .button { display: inline-flex; align-items: center; gap: 6px; height: 34px; }
 .pet-community-toolbar .button svg { width: 14px; height: 14px; }
 

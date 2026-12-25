@@ -8,6 +8,7 @@ import { projectName } from './ProjectPicker'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsGroup } from './SettingsControls'
 import { PencilIcon, PinIcon, TerminalIcon } from './icons'
+import { ChatPicker } from './ChatPicker'
 
 type Draft = { id?: string; name: string; description: string; prompt: string; projectPath: string | null }
 
@@ -80,15 +81,11 @@ function CommandForm({ draft, projects, onDone }: { draft: Draft; projects: read
         />
         <span id={promptHintId} className="chat-command-hint">{tr('ChatCommandSettings.expandsIntoTheComposerForEditingBeforeSending', { CHAT_COMMAND_ARGUMENTS: CHAT_COMMAND_ARGUMENTS })}</span>
       </label>
-      <label className="chat-command-field">
+      <div className="chat-command-field">
         <span>{t('ChatCommandSettings.showInConversations')}</span>
-        <select className="input" value={projectPath ?? ''} onChange={(event) => setProjectPath(event.target.value || null)}>
-          <option value="">{t('ChatCommandSettings.allConversations')}</option>
-          {choices.map((project) => (
-            <option key={project} value={project}>{tr('ChatCommandSettings.only', { value1: projectName(host, project), project: project })}</option>
-          ))}
-        </select>
-      </label>
+        <ChatPicker label={t('ChatCommandSettings.showInConversations')} value={projectPath ?? ''} placeholder="" size="field" placement="below" onChange={(value) => setProjectPath(value || null)}
+          options={[{ value: '', label: t('ChatCommandSettings.allConversations') }, ...choices.map((project) => ({ value: project, label: t('ChatCommandSettings.only', { value1: projectName(host, project), project }) }))]} />
+      </div>
       <div className="chat-command-actions">
         <button type="button" className="button ghost" onClick={onDone}>{t('ChatCommandSettings.cancel')}</button>
         <button type="submit" className="button primary" disabled={!valid || saving}>{tr('ChatCommandSettings.save', { value1: submitKey && <kbd>{submitKey}</kbd> })}</button>

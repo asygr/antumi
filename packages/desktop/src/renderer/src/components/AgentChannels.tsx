@@ -482,20 +482,16 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
           {writes && <div className="agent-channel-grid">
             <div className="squad-field">
               <span className="agent-channel-option"><label htmlFor={`${formId}-doc`}>{t('AgentChannels.docLocation')}</label><InfoTip text={t('AgentChannels.docLocationHint')} /></span>
-              <select className="input" aria-label={t('AgentChannels.docLocationKind')} value={draft.docKind} onChange={(event) => setDraft({ ...draft, docKind: event.target.value === 'wikiSpace' || event.target.value === 'folder' ? event.target.value : 'wikiNode' })}>
-                <option value="wikiNode">{t('AgentChannels.docWikiNode')}</option>
-                <option value="wikiSpace">{t('AgentChannels.docWikiSpace')}</option>
-                <option value="folder">{t('AgentChannels.docFolder')}</option>
-              </select>
+              <ChatPicker label={t('AgentChannels.docLocationKind')} value={draft.docKind} placeholder="" size="field" placement="below"
+                options={[{ value: 'wikiNode', label: t('AgentChannels.docWikiNode') }, { value: 'wikiSpace', label: t('AgentChannels.docWikiSpace') }, { value: 'folder', label: t('AgentChannels.docFolder') }]}
+                onChange={(value) => setDraft({ ...draft, docKind: value === 'wikiSpace' || value === 'folder' ? value : 'wikiNode' })} />
               <input id={`${formId}-doc`} className="input" spellCheck={false} value={draft.docValue} placeholder={t('AgentChannels.docLocationPlaceholder')} onKeyDown={onEnter} onChange={(event) => setDraft({ ...draft, docValue: event.target.value })} />
             </div>
             <div className="squad-field">
               <label htmlFor={`${formId}-access`}>{t('AgentChannels.docAccess')}</label>
-              <select id={`${formId}-access`} className="input" value={draft.docAccess} onChange={(event) => setDraft({ ...draft, docAccess: event.target.value === 'view' || event.target.value === 'none' ? event.target.value : 'edit' })}>
-                <option value="edit">{t('AgentChannels.docAccessEdit')}</option>
-                <option value="view">{t('AgentChannels.docAccessView')}</option>
-                <option value="none">{t('AgentChannels.docAccessNone')}</option>
-              </select>
+              <ChatPicker id={`${formId}-access`} label={t('AgentChannels.docAccess')} value={draft.docAccess} placeholder="" size="field" placement="below"
+                options={[{ value: 'edit', label: t('AgentChannels.docAccessEdit') }, { value: 'view', label: t('AgentChannels.docAccessView') }, { value: 'none', label: t('AgentChannels.docAccessNone') }]}
+                onChange={(value) => setDraft({ ...draft, docAccess: value === 'view' || value === 'none' ? value : 'edit' })} />
             </div>
           </div>}
         </>
@@ -512,11 +508,9 @@ function ChannelDialog({ profileId, platform, channel, agent, capability, hasPro
       {opened && <div className="agent-channel-grid agent-channel-limits">
         <div className="squad-field">
           <span className="agent-channel-option"><label htmlFor={`${formId}-openTimeout`}>{t('AgentChannels.openTimeout')}</label><InfoTip text={t('AgentChannels.openTimeoutHint')} /></span>
-          <select id={`${formId}-openTimeout`} className="input" value={draft.openTimeout} onChange={(event) => setDraft({ ...draft, openTimeout: event.target.value === 'none' || event.target.value === 'minutes' ? event.target.value : 'follow' })}>
-            <option value="follow">{t('AgentChannels.openTimeoutFollow')}</option>
-            <option value="minutes">{t('AgentChannels.openTimeoutCustom')}</option>
-            <option value="none">{t('AgentChannels.openTimeoutNone')}</option>
-          </select>
+          <ChatPicker id={`${formId}-openTimeout`} label={t('AgentChannels.openTimeout')} value={draft.openTimeout} placeholder="" size="field" placement="below"
+            options={[{ value: 'follow', label: t('AgentChannels.openTimeoutFollow') }, { value: 'minutes', label: t('AgentChannels.openTimeoutCustom') }, { value: 'none', label: t('AgentChannels.openTimeoutNone') }]}
+            onChange={(value) => setDraft({ ...draft, openTimeout: value === 'none' || value === 'minutes' ? value : 'follow' })} />
         </div>
         {draft.openTimeout === 'minutes' && <div className="squad-field"><label htmlFor={`${formId}-openTimeoutMinutes`}>{t('AgentChannels.openTimeoutMinutes')}</label>
           <input id={`${formId}-openTimeoutMinutes`} className="input" type="number" min={1} max={MAX_OPEN_TURN_TIMEOUT_SEC / 60} value={draft.openTimeoutMinutes} onKeyDown={onEnter} onChange={(event) => setDraft({ ...draft, openTimeoutMinutes: event.target.value })} /></div>}

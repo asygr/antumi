@@ -188,7 +188,7 @@ describe('ProviderForm layout', () => {
     const html = form(draftOfPreset('volcengine-agent-plan'))
     expect(count(html, '要用 Agent Plan 专属的 API Key')).toBe(1)
     expect(count(html, 'ark-code-latest 实际用哪个模型')).toBe(1)
-    expect(html).not.toContain('默认模型：')
+    expect(html).not.toContain('>默认模型：')
     const order = ['provider-plan-chosen', '>名称<', '>API Key<', '去控制台获取', '要用 Agent Plan 专属', '>模型<', '>适用 Agent<', '>高级<', 'provider-form-actions']
     const at = order.map((text) => html.indexOf(text))
     expect(at.every((index) => index >= 0)).toBe(true)

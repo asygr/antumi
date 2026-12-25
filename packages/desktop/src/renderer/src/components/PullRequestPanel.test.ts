@@ -33,14 +33,13 @@ beforeEach(() => {
 it('offers a CNB browser action instead of an unsupported merge method', () => {
   const html = renderToStaticMarkup(createElement(PullRequestPanel, { link, unpushed: 0, onClose: () => {} }))
   expect(html).toContain('在 CNB 合并')
-  expect(html).not.toContain('pr-merge-method')
+  expect(html).not.toContain('aria-label="合并方式')
   expect(html).toContain('https://cnb.cool/team/sub/app/-/pulls/3')
 })
 
 it('keeps the in-app merge choices for existing GitHub repositories', () => {
   const html = renderToStaticMarkup(createElement(PullRequestPanel, { link: { ...link, repo: { ...link.repo, host: 'github' } }, unpushed: 0, onClose: () => {} }))
-  expect(html).toContain('pr-merge-method')
-  expect(html).toContain('value="rebase"')
+  expect(html).toContain('aria-label="合并方式')
   expect(html).not.toContain('在 CNB 合并')
 })
 

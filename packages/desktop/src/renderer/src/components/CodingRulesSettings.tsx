@@ -61,6 +61,7 @@ import { SettingsEmptyState } from './SettingsEmptyState'
 import { ArrowDownIcon, ArrowUpIcon, DocumentIcon, PencilIcon, RulesIcon, SearchIcon } from './icons'
 import './coding-rules.css'
 import { parenthesized } from '../text-punctuation'
+import { ChatPicker } from './ChatPicker'
 
 type ImportedNotice = {
   source: string
@@ -340,24 +341,16 @@ function RuleForm({ draft, projects, onDone }: { draft: RuleDraft; projects: rea
         <div className="coding-rules-field">
           <span className="coding-rules-field-label">{t('CodingRules.fieldProject')}</span>
           {projects.length > 0 && (
-            <select
-              className="input"
-              aria-label={t('CodingRules.fieldProject')}
-              value={customProjectMode ? CUSTOM_PROJECT : projectPath}
-              onChange={(event) => {
-                if (event.target.value === CUSTOM_PROJECT) {
+            <ChatPicker label={t('CodingRules.fieldProject')} value={customProjectMode ? CUSTOM_PROJECT : projectPath} placeholder="" size="field" placement="below"
+              options={[...projects.map((folder) => ({ value: folder, label: `${projectName(host, folder)} — ${folder}` })), { value: CUSTOM_PROJECT, label: t('CodingRules.fieldProjectCustom') }]}
+              onChange={(value) => {
+                if (value === CUSTOM_PROJECT) {
                   setCustomProjectMode(true)
                 } else {
                   setCustomProjectMode(false)
-                  setProjectPath(event.target.value)
+                  setProjectPath(value)
                 }
-              }}
-            >
-              {projects.map((folder) => (
-                <option key={folder} value={folder}>{projectName(host, folder)} — {folder}</option>
-              ))}
-              <option value={CUSTOM_PROJECT}>{t('CodingRules.fieldProjectCustom')}</option>
-            </select>
+              }} />
           )}
           {(customProjectMode || projects.length === 0) && (
             <input
@@ -680,26 +673,20 @@ function RulePreviewSection({
     <SettingsGroup title={t('CodingRules.previewTitle')} icon={<SearchIcon />}>
       <div className="coding-rules-preview">
         <div className="coding-rules-preview-controls">
-          <label className="coding-rules-field">
+          <div className="coding-rules-field">
             <span className="coding-rules-field-label">{t('CodingRules.fieldProject')}</span>
-            <select className="input" value={projectPath} onChange={(event) => setProjectPath(event.target.value)}>
-              <option value="">{t('CodingRules.previewNoProject')}</option>
-              {projectOptions.map((folder) => (
-                <option key={folder} value={folder}>{projectName(host, folder)} — {folder}</option>
-              ))}
-            </select>
-          </label>
-          <label className="coding-rules-field">
+            <ChatPicker label={t('CodingRules.fieldProject')} value={projectPath} placeholder="" size="field" placement="below" onChange={setProjectPath}
+              options={[{ value: '', label: t('CodingRules.previewNoProject') }, ...projectOptions.map((folder) => ({ value: folder, label: `${projectName(host, folder)} — ${folder}` }))]} />
+          </div>
+          <div className="coding-rules-field">
             <span className="coding-rules-field-label">{t('CodingRules.fieldAgents')}</span>
-            <select className="input" value={agent} onChange={(event) => {
-              const found = AGENT_KINDS.find((each) => each === event.target.value)
-              if (found) setAgent(found)
-            }}>
-              {agentOptions.map((kind) => (
-                <option key={kind} value={kind}>{agentLabel(kind)}</option>
-              ))}
-            </select>
-          </label>
+            <ChatPicker label={t('CodingRules.fieldAgents')} value={agent} placeholder="" size="field" placement="below"
+              options={agentOptions.map((kind) => ({ value: kind, label: agentLabel(kind) }))}
+              onChange={(value) => {
+                const found = AGENT_KINDS.find((each) => each === value)
+                if (found) setAgent(found)
+              }} />
+          </div>
           <div className="coding-rules-field">
             <span id={previewWorkModeId} className="coding-rules-field-label">{t('CodingRules.fieldWorkMode')}</span>
             <Segmented

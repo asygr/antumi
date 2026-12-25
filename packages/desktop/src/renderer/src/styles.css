@@ -4893,10 +4893,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
   font-size: 15px;
 }
 
-.modal select.modal-input {
-  background: var(--surface);
-}
-
 .modal-textarea {
   min-height: 96px;
   padding: 10px 14px;
@@ -11806,7 +11802,6 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .git-push-dialog { width: min(540px, calc(100vw - 32px)); }
 .git-push-route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .git-push-route > .mono { overflow-wrap: anywhere; }
-.git-push-route .git-push-remote { width: auto; min-width: 88px; }
 .git-push-route .git-push-target { flex: 1; min-width: 160px; }
 .git-push-route .git-push-target[data-other] { border-color: var(--warning); color: var(--warning); }
 .git-push-tag { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -11897,8 +11892,9 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .git-conflict-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; }
 .git-conflict-row > span { width: 100%; overflow-wrap: anywhere; font-size: var(--chat-font-small, 12px); }
 .git-conflicts .git-toolbar { padding: 8px 0 0; }
-.git-dialog label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.git-dialog label > .input { flex: 1; min-width: 0; }
+.git-dialog :is(label, .git-dialog-field) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.git-dialog label > .input,
+.git-dialog-field > .chat-picker[data-size='field'] { flex: 1; width: auto; min-width: 0; }
 .git-dialog p { overflow-wrap: anywhere; }
 @container git (min-width: 960px) {
   .git-layout, .git-layout[data-detail] { display: grid; grid-template-columns: minmax(160px, min(var(--git-branch-width), 28%)) 4px minmax(260px, 1fr) 4px minmax(240px, min(var(--git-detail-width), 36%)); }
@@ -13240,7 +13236,6 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 .markdown-content[data-md-theme]:not([data-md-theme='default']) .chat-code { margin-block: 1.2em; }
 .markdown-content:is([data-md-theme='sunset'], [data-md-theme='ocean'], [data-md-theme='neon']) .chat-code { background: var(--md-code-bg); }
 .markdown-content[data-md-theme]:not([data-md-theme='default']) .chat-code pre { margin: 0; padding: 0 12px 12px; border: 0; border-radius: 0; background: transparent; }
-.markdown-theme-select.input { flex-shrink: 0; width: auto; min-height: 24px; max-width: 100px; margin-right: 4px; padding: 0 4px; font-size: var(--chat-font-small, 12px); }
 .markdown-theme-picker { container: markdown-picker / inline-size; min-width: 0; margin: 0; padding: 20px 0 0; border: 0; }
 .markdown-theme-picker legend { padding: 0; font-weight: 500; }
 .markdown-theme-picker > p { margin: 0 0 16px; font-size: 12px; line-height: 1.7; }
@@ -13317,7 +13312,7 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 .markdown-library-row span, .markdown-library-row a { display: block; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
 .markdown-library-row a { color: var(--accent); }
 .markdown-theme-editor { display: grid; gap: 16px; margin-top: 24px; }
-.markdown-theme-editor label { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.markdown-theme-editor :is(label, .markdown-theme-field) { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .markdown-theme-editor .input { width: 100%; min-width: 0; }
 .markdown-theme-editor textarea { resize: vertical; font-family: var(--mono); line-height: 1.7; }
 .markdown-theme-fields { display: flex; flex-wrap: wrap; gap: 16px; }
@@ -13356,7 +13351,6 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
 .source-writeback-header > .source-writeback-actions { margin-inline-start: auto; gap: 4px; }
 .source-writeback-header > .source-writeback-actions .button { height: 26px; padding-inline: 8px; font-size: 12px; }
 .source-writeback-header > .source-writeback-actions .button.ghost:last-child { margin-inline-end: -8px; }
-.source-writeback-actions select { width: auto; max-width: 240px; min-height: 26px; height: 26px; font-size: 12px; }
 .source-writeback-status { color: var(--text-muted); }
 .source-writeback-composer { display: flex; flex-direction: column; gap: 6px; }
 .source-writeback-report-text { margin: 4px 0 0; white-space: pre-wrap; color: var(--text-muted); }

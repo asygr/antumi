@@ -102,7 +102,7 @@ button.agent-profile-status:hover { background: var(--fill); color: var(--text);
 .agent-batch-note { margin: 0; font-size: 12px; }
 .agent-batch-footer { align-items: center; flex-wrap: wrap; }
 .agent-batch-group { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12px; }
-.agent-batch-group .input { max-width: 220px; }
+.agent-batch-group .chat-picker { max-width: 220px; }
 .agent-markdown-textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
 .modal.agent-template-dialog { width: min(var(--page-form), calc(100vw - 48px)); overflow: hidden; }
 .agent-template-dialog > .modal-body { max-height: calc(100dvh - 48px); padding: 24px 24px 0; gap: 16px; overflow-y: auto; }

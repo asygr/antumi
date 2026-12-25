@@ -442,11 +442,10 @@ export function RoutineEditor({ routine, seed = null, template = null, moved = n
             )}
             {kind === 'hourly' && (
               <>
-                <label className="routine-editor-every">{tr('RoutineEditor.everyHours', {
-                  value1: <select className="input" aria-label={t('RoutineEditor.hourInterval')} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
-                    {HOURLY_EVERY.map((count) => <option key={count} value={count}>{count}</option>)}
-                  </select>
-                })}</label>
+                <div className="routine-editor-every">{tr('RoutineEditor.everyHours', {
+                  value1: <ChatPicker label={t('RoutineEditor.hourInterval')} value={String(every)} placeholder="" size="large" placement="below"
+                    options={HOURLY_EVERY.map((count) => ({ value: String(count), label: String(count) }))} onChange={(value) => setEvery(Number(value))} />
+                })}</div>
                 <label className="routine-editor-every">{tr('RoutineEditor.atMinute', {
                   value1: <input
                     type="number"

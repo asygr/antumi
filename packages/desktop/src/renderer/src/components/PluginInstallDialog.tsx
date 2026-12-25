@@ -8,6 +8,7 @@ import { useHostPlace } from '../host-place'
 import { CloseIcon } from './icons'
 import { NamedTitle } from './HostPicker'
 import { installAfterReview } from './PluginAccessConfirm'
+import { ChatPicker } from './ChatPicker'
 
 type Run = (action: Parameters<Perform>[0], message: string, done: () => void, onError: (reason: string) => void) => Promise<void>
 
@@ -83,12 +84,11 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
       <header className="modal-header"><NamedTitle id={`${ids}-title`}>{t('PluginSettings.installFromElsewhere')}</NamedTitle><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} disabled={busy} onClick={onClose}><CloseIcon /></button></header>
       <div className="settings-field">
         <label className="settings-field-label" htmlFor={`${ids}-kind`}>{t('PluginSettings.installationSource')}</label>
-        <select id={`${ids}-kind`} className="input" value={kind} disabled={busy} onChange={(event) => {
-          setKind(event.target.value === 'github' ? 'github' : 'local'); setLocation(''); setPackages(null); setAsset(''); setTrusted(false); setRefusal(null)
-        }}>
-          <option value="github">GitHub Release</option>
-          <option value="local">{t('PluginSettings.localDirectoryOrZip')}</option>
-        </select>
+        <ChatPicker id={`${ids}-kind`} label={t('PluginSettings.installationSource')} value={kind} placeholder="" size="field" placement="below" disabled={busy}
+          options={[{ value: 'github', label: 'GitHub Release' }, { value: 'local', label: t('PluginSettings.localDirectoryOrZip') }]}
+          onChange={(value) => {
+            setKind(value === 'github' ? 'github' : 'local'); setLocation(''); setPackages(null); setAsset(''); setTrusted(false); setRefusal(null)
+          }} />
       </div>
       <div className="settings-field">
         <label className="settings-field-label" htmlFor={`${ids}-location`}>{kind === 'local' ? t('PluginSettings.pluginPath') : t('PluginSettings.githubRepository')}</label>
@@ -103,10 +103,9 @@ export function PluginInstallDialog({ busy, installing, run, onClose }: { busy: 
         {packages?.repository === repository && packages.names.length === 1 && <p className="settings-note">{t('PluginSettings.packageFound', { name: packages.names[0] ?? '', tag: packages.tag })}</p>}
         {packages?.repository === repository && packages.names.length > 1 && <div className="settings-field">
           <label className="settings-field-label" htmlFor={`${ids}-package`}>{t('PluginSettings.choosePackage')}</label>
-          <select id={`${ids}-package`} className="input" value={packages.names.includes(asset) ? asset : ''} disabled={busy || looking} onChange={(event) => { setAsset(event.target.value); setRefusal(null) }}>
-            <option value="">{t('PluginSettings.chooseOnePackage')}</option>
-            {packages.names.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
+          <ChatPicker id={`${ids}-package`} label={t('PluginSettings.choosePackage')} value={packages.names.includes(asset) ? asset : ''} placeholder="" size="field" placement="below" disabled={busy || looking}
+            options={[{ value: '', label: t('PluginSettings.chooseOnePackage') }, ...packages.names.map((name) => ({ value: name, label: name }))]}
+            onChange={(value) => { setAsset(value); setRefusal(null) }} />
         </div>}
       </>}
       <p className="settings-note">{t('PluginSettings.pluginsRunLocalCodeAndReceiveCredentialsFor', at)}</p>

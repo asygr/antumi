@@ -7,6 +7,7 @@ import { ArrowLeftIcon, CloseIcon, RefreshIcon } from './icons'
 import { PluginMarketCard } from './PluginMarketCard'
 import { NamedTitle } from './HostPicker'
 import { PluginMarketDetail } from './PluginMarketDetail'
+import { ChatPicker } from './ChatPicker'
 
 // Where an author lists a plugin (the index repository's issue form) and learns to write one.
 const SUBMIT_URL = `https://github.com/${PLUGIN_MARKET_OFFICIAL_REPOSITORY}/issues/new?template=submit-plugin.yml`
@@ -58,10 +59,9 @@ export function PluginMarketDialog({ initialId = null, market, loading, installe
       </div>
       {!open && <div className="plugin-market-tools">
         <input className="input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('PluginMarket.search')} aria-label={t('PluginMarket.search')} />
-        <select className="input plugin-market-sort" value={sort} aria-label={t('PluginMarket.sort')} onChange={(event) => setSort(event.target.value === 'updated' ? 'updated' : 'name')}>
-          <option value="name">{t('PluginMarket.sortName')}</option>
-          <option value="updated">{t('PluginMarket.sortUpdated')}</option>
-        </select>
+        <ChatPicker label={t('PluginMarket.sort')} value={sort} placeholder="" size="large" placement="below"
+          options={[{ value: 'name', label: t('PluginMarket.sortName') }, { value: 'updated', label: t('PluginMarket.sortUpdated') }]}
+          onChange={(value) => setSort(value === 'updated' ? 'updated' : 'name')} />
         <label className="plugin-market-only"><input type="checkbox" role="switch" checked={installedOnly} onChange={(event) => setInstalledOnly(event.target.checked)} />{t('PluginMarket.installedOnly')}</label>
         {market !== null && <p className="settings-list-count" role="status">{t('PluginMarket.shown', { count: rows.length })}</p>}
       </div>}
