@@ -19,10 +19,16 @@ export function AddPullRequestDialog() {
 function Dialog({ owner }: { owner: string }) {
   useOccludesBrowser()
   const dialog = useRef<HTMLDialogElement>(null)
+  const link = useRef<HTMLInputElement>(null)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  useEffect(() => { dialog.current?.showModal(); return () => dialog.current?.close() }, [])
+  useEffect(() => {
+    dialog.current?.showModal()
+    // After showModal(), which otherwise leaves focus on the header's close button: a paste then goes nowhere.
+    link.current?.focus()
+    return () => dialog.current?.close()
+  }, [])
   const add = async () => {
     setBusy(true)
     setProblem(null)
@@ -34,7 +40,7 @@ function Dialog({ owner }: { owner: string }) {
       <header className="modal-header"><h2 id="pr-add-title">{t('PullRequest.addTitle')}</h2><button type="button" className="icon-button modal-close" aria-label={t('BackdropPicker.close')} onClick={close}><CloseIcon /></button></header>
       <label className="modal-field">
         <span className="modal-label">{t('PullRequest.addHint')}</span>
-        <input className="input" type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" spellCheck={false} disabled={busy} autoFocus />
+        <input ref={link} className="input" type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" spellCheck={false} disabled={busy} />
       </label>
       {problem && <p className="settings-note danger" role="alert">{problem}</p>}
       <footer className="modal-footer"><button type="button" className="button ghost" onClick={close}>{t('ChatCommandSettings.cancel')}</button><button type="submit" className="button primary" disabled={busy || !url.trim()}>{t('PullRequest.addButton')}</button></footer>
