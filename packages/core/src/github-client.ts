@@ -86,6 +86,7 @@ export function pullOf(data: z.infer<typeof Pull>): HostPull {
     headSha: data.head.sha,
     headRef: data.head.ref,
     headOwner: data.head.repo?.owner.login ?? null,
+    ...(data.head.repo ? {} : { fork: true }),
     base: data.base.ref,
     mergeable: data.mergeable === true ? 'mergeable' : data.mergeable === false ? 'conflicting' : 'unknown',
     mergedAt: at(data.merged_at),

@@ -1057,6 +1057,8 @@ export class ConversationService {
     return this.withChat(found)
   }
 
+  find(id: string): Conversation | null { return this.store.get(id) ?? null }
+
   previewRoot(id: string) {
     return { path: path.join(this.sessionsRoot, `${id}.previews`), anchor: this.sessionsRoot }
   }

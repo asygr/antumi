@@ -331,6 +331,7 @@ const conversations = new ConversationService(
       pluginOrigins.forgetConversation(event.id)
       pluginSystem?.conversationDeleted(event.id)
       schedules.conversationDeleted(event.id)
+      pullRequests.current?.taskDeleted(event.id)
       routines.conversationDeleted(event.id)
       sources.tasksChanged()
       todos.drop(event.id)
@@ -379,6 +380,7 @@ const conversations = new ConversationService(
         if (stage?.account && adapterOf(stage.agent).accounts?.loginRefused?.(item.error)) void accounts.chatRefused(stage.agent, stage.account).catch((error: unknown) => console.error('[antumi-core] renewing a refused sign-in failed', error))
       }
       pluginSystem?.chatItems(event.conversationId, event.items)
+      if (ended) void pullRequests.current?.discover(event.conversationId, true)
       if (ended) { profiles.tick(); squadCalls?.tick(); taskCalls?.tick() }
       // A calling conversation switched to another mode takes its team along.
       else if (event.items.some((item) => item.kind === 'state')) squadCalls?.tick()
@@ -1752,7 +1754,7 @@ server = await startRpcServer({
     // Each client gets the links on hosts it reads (pull-request-readers).
     { store: pullRequestStore, changed: (taskId, links) => {
       server?.connections.forEach((connection) => connection.notify('pullRequests.changed', { taskId, links: linksFor(connection, links) }))
-      pluginSystem?.pullRequestsChanged(taskId, links)
+      if (service.find(taskId)) pluginSystem?.pullRequestsChanged(taskId, links)
     }, ready: (service) => { pullRequests.current = service } }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices)
 })
 await writeCoreEndpoint({ port: server.port, token, pid: process.pid, protocolVersion: PROTOCOL_VERSION, version: packageJson.version })

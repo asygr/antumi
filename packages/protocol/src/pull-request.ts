@@ -1,7 +1,9 @@
 import { z } from 'zod'
+import { isHelper, type Conversation } from './conversation'
 import { checkMove, type Task } from './task'
 
-// A pull request for a task's branch in one of its repos (feature pull-requests). Core opens it on
+// A pull request for a task's branch in one of its repos (feature pull-requests), or for the branch
+// a plain conversation works on (feature pull-request-conversations). Core opens it on
 // the host, remembers it, and keeps a copy of what the host says about it; a client never talks to
 // the host itself. GitLab calls one a merge request. GitLab and CNB also support instances
 // the user signed in to.
@@ -26,7 +28,10 @@ export type PullRequestRepo = z.infer<typeof PullRequestRepo>
 // schema refuses them, and with them every link in the same answer.
 export const PULL_REQUEST_GITLAB = 'pull-requests-gitlab'
 export const PULL_REQUEST_CNB = 'pull-requests-cnb'
-export const CLIENT_READS = [PULL_REQUEST_GITLAB, PULL_REQUEST_CNB] as const
+// A client from before conversations had pull requests files a link by its task, so it is sent none
+// of a conversation's.
+export const PULL_REQUEST_CONVERSATIONS = 'pull-request-conversations'
+export const CLIENT_READS = [PULL_REQUEST_GITLAB, PULL_REQUEST_CNB, PULL_REQUEST_CONVERSATIONS] as const
 
 // What the host calls one, in the interface's words: GitLab's are merge requests.
 export const pullRequestNoun = (host: PullRequestHostKind | undefined): 'PR' | 'MR' => (host === 'gitlab' ? 'MR' : 'PR')
@@ -98,7 +103,14 @@ export const PullRequestProblem = z.object({ code: PullRequestFailure, message: 
 export type PullRequestProblem = z.infer<typeof PullRequestProblem>
 
 export const PullRequestLink = z.object({
+  // Whose it is: a task's id, or with `of` that of a plain conversation. A task's conversation has
+  // none of its own, as the task's are its too (pullRequestOwner).
   taskId: z.string(),
+  of: z.literal('conversation').optional(),
+  // Found on the branch the conversation has checked out, and so replaced once that is another.
+  found: z.boolean().optional(),
+  // Its branch is in another repository, where core never pushes.
+  fork: z.boolean().optional(),
   repoPath: z.string(),
   repo: PullRequestRepo,
   number: z.number().int().positive(),
@@ -113,6 +125,16 @@ export const PullRequestLink = z.object({
   refreshing: z.boolean()
 })
 export type PullRequestLink = z.infer<typeof PullRequestLink>
+
+// Whose pull requests a conversation shows: its task's, or its own.
+export const pullRequestOwner = (conversation: Pick<Conversation, 'id' | 'taskId'>): string => conversation.taskId ?? conversation.id
+
+// Whether a conversation has pull requests: one of the user's own that works in a project. What
+// others opened to have work done answers to them, and they show it.
+export function holdsPullRequests(conversation: Pick<Conversation, 'taskId' | 'projectPaths' | 'managedWorkspace' | 'parentConversationId' | 'agentCallId' | 'squadRunId' | 'discussionId' | 'channel' | 'helperOf'>): boolean {
+  if (conversation.parentConversationId || conversation.agentCallId || conversation.squadRunId || conversation.discussionId || conversation.channel || isHelper(conversation)) return false
+  return Boolean(conversation.taskId) || (!conversation.managedWorkspace && conversation.projectPaths.length > 0)
+}
 
 // Why a branch cannot have a pull request opened for it, the first that applies, in this order.
 // not-github: origin is on no host Antumi can open one on (github.com, or a GitLab it has a

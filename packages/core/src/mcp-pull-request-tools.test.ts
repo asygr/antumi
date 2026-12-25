@@ -54,10 +54,12 @@ describe('pull request MCP tools', () => {
     expect(await tools().create.run({ title: '' })).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('参数不对') }] })
   })
 
-  it('reads where the task pull requests stand, and that a plain conversation has none', async () => {
+  it('reads where the pull requests stand, of a plain conversation as of a task', async () => {
     expect((await tools().status.run({})).content[0]?.text).toBe(describeLink(link))
-    expect((await tools({ links: [] }).status.run({})).content[0]?.text).toBe('这个任务还没有 PR。')
-    expect((await tools({ taskId: null }).status.run({})).content[0]?.text).toBe('这条会话不是任务，没有 PR。')
+    expect((await tools({ links: [] }).status.run({})).content[0]?.text).toBe('还没有 PR。')
+    const plain = tools({ taskId: null })
+    expect((await plain.status.run({})).content[0]?.text).toBe(describeLink(link))
+    expect(plain.calls.at(-1)).toEqual({ method: 'pullRequests.refresh', params: { taskId: CONVERSATION } })
   })
 
   it('describes checks, changes asked for, comments and conflicts in a few lines', () => {

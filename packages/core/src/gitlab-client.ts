@@ -135,6 +135,7 @@ function pullOf(data: z.infer<typeof MergeRequest>): HostPull {
     headSha: data.sha ?? '',
     headRef: data.source_branch,
     headOwner: null,
+    ...((data.source_project_id ?? null) === (data.project_id ?? null) ? {} : { fork: true }),
     base: data.target_branch,
     mergeable: mergeableOf(data),
     mergedAt: at(data.merged_at),

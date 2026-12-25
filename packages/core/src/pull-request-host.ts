@@ -21,7 +21,8 @@ export function pullRequestProblem(error: unknown): PullRequestProblem {
 
 // A pull request as the host has it, reduced to what core keeps. headOwner is null when the fork
 // it came from is gone. pipeline: GitLab's head pipeline, whose jobs are its checks, null when it
-// has none; GitHub reads checks off the head commit and leaves it out.
+// has none; GitHub reads checks off the head commit and leaves it out. fork: its branch is in
+// another repository, where the host says so outright; else headOwner tells.
 export type HostPull = {
   number: number
   url: string
@@ -31,6 +32,7 @@ export type HostPull = {
   headSha: string
   headRef: string
   headOwner: string | null
+  fork?: boolean
   base: string
   mergeable: 'mergeable' | 'conflicting' | 'unknown'
   mergedAt: number | null

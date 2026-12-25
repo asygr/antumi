@@ -16,7 +16,7 @@ import { hostName } from './host-identity'
 import { EMPTY_BASELINE, type SmallModelStore } from './small-model-store'
 import { GitService } from './git-service'
 import type { GitFavoriteStore } from './git-favorite-store'
-import { codexSpritesheetFile, mobileAccounts, workspaceReadOnlyFor, isCodexPetResource, PET_PNG_READ, SourceDeliveryInfo, channelPlatform, DEFAULT_INSTANCE, taskCallOpen, type ChannelInput, type AgentProfileDeletionBlocker, type Conversation, agentDescriptor, agentSupportsReadOnly, canBindWechatAgent, isHome, checkExecutorProfile, isLocked, CORE_FEATURES, PROTOCOL_VERSION, RPC_MAX_FRAME_BYTES, type ChatPermissionMode, type PullRequestLink, type RpcParsedParams } from '@antumi/protocol'
+import { holdsPullRequests, codexSpritesheetFile, mobileAccounts, workspaceReadOnlyFor, isCodexPetResource, PET_PNG_READ, SourceDeliveryInfo, channelPlatform, DEFAULT_INSTANCE, taskCallOpen, type ChannelInput, type AgentProfileDeletionBlocker, type Conversation, agentDescriptor, agentSupportsReadOnly, canBindWechatAgent, isHome, checkExecutorProfile, isLocked, CORE_FEATURES, PROTOCOL_VERSION, RPC_MAX_FRAME_BYTES, type ChatPermissionMode, type PullRequestLink, type RpcParsedParams } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import type { AgentRunStore } from './agent-run-store'
 import type { ChatTurnStore } from './chat-turn-store'
@@ -335,9 +335,11 @@ export function createRpcHandlers(
     gitlab: new GitLabClient(sources),
     cnb: new CnbClient(sources),
     changed: pullRequestStore.changed,
+    conversation: (id) => conversations.find(id),
     chat: {
       turnOver: (id) => conversations.turnOver(id),
       resumeChat: (taskId) => service.resumeChat(taskId).then(() => {}),
+      ready: (id) => conversations.continue(id).then(() => {}),
       send: (id, text, ref) => ref ? sendSourceRunMessage(conversations, id, text, ref) : conversations.send(id, text),
       putText: (id, text) => attachments.store.putText(id, Buffer.from(text, 'utf8'))
     },
@@ -350,7 +352,7 @@ export function createRpcHandlers(
   }
   // An agent's own pull requests, asked about in the chat where the agent asks nothing for MCP tools.
   const agentPullRequests = pullRequests ? new AgentPullRequests(
-    (id) => { const conversation = conversations.get(id); return { agent: conversation.agent, taskId: conversation.taskId ?? null, readOnly: conversation.workspaceReadOnly ?? false } },
+    (id) => { const conversation = conversations.get(id); return { agent: conversation.agent, id: conversation.taskId ?? (holdsPullRequests(conversation) ? conversation.id : null), readOnly: conversation.workspaceReadOnly ?? false } },
     pullRequests,
     (id, title, detail) => conversations.askPullRequest(id, title, detail)
   ) : undefined
@@ -735,12 +737,14 @@ export function createRpcHandlers(
     'pullRequests.list': ({ taskId }, connection) => linksFor(connection, requirePullRequests().list(taskId)),
     'pullRequests.listAll': (_, connection) => linksFor(connection, requirePullRequests().listAll()),
     'pullRequests.refresh': async ({ taskId, repoPath }, connection) => linksFor(connection, await requirePullRequests().refresh(taskId, repoPath, true)),
+    'pullRequests.add': ({ taskId, url }, connection) => requirePullRequests().add(taskId, url, hostsRead(connection)),
+    'pullRequests.discover': async ({ id }) => { await requirePullRequests().discover(id); return OK },
     'pullRequests.unlink': ({ taskId, repoPath }) => { requirePullRequests().unlink(taskId, repoPath); return OK },
     'pullRequests.watch': ({ taskId, open }, connection) => { requirePullRequests().watch(taskId, open, connection); return OK },
     'pullRequests.merge': async ({ taskId, repoPath, method, expectedHeadSha }, connection) => linkFor(connection, await requirePullRequests().merge(taskId, repoPath, method, expectedHeadSha)),
     'pullRequests.agentCreate': ({ conversationId, ...fields }) => requireAgentPullRequests().run(conversationId, fields),
     'pullRequests.handoff': ({ taskId, repoPath, kind, ids }) => {
-      const { conversationId } = service.get(taskId)
+      const { conversationId } = requirePullRequests().owner(taskId)
       const run = () => requirePullRequests().handoff(taskId, repoPath, kind, ids)
       return conversationId ? userSent(conversationId, run) : run()
     },
