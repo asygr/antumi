@@ -14,7 +14,7 @@ const GUIDE_URL = `${PROJECT_GITHUB_URL}/blob/main/docs/PLUGINS.md`
 
 // The market as a large view inside the window. It asks for the index when it opens and when the
 // user refreshes it, never on a timer; a card opens the entry in full, within the same view.
-export function PluginMarketDialog({ initialId = null, market, loading, installedIds, ready, busy, installing, status, onLoad, onInstall, onClose }: {
+export function PluginMarketDialog({ initialId = null, market, loading, installedIds, ready, busy, installing, status, refusal = null, onLoad, onInstall, onClose }: {
   // The entry to open first, in full.
   initialId?: string | null
   market: PluginMarket | null
@@ -25,6 +25,8 @@ export function PluginMarketDialog({ initialId = null, market, loading, installe
   busy: boolean
   installing: boolean
   status: string | null
+  // Why the last install failed, and of which entry: another entry's details do not show it.
+  refusal?: { id: string, reason: string } | null
   onLoad: (refresh: boolean) => void
   onInstall: (entry: PluginMarketEntry) => void
   onClose: () => void
@@ -64,6 +66,7 @@ export function PluginMarketDialog({ initialId = null, market, loading, installe
         {market !== null && <p className="settings-list-count" role="status">{t('PluginMarket.shown', { count: rows.length })}</p>}
       </div>}
       {market?.error && <p className={market.from === 'network' ? 'update-error' : 'update-hint'} role="status">{t('PluginMarket.failed', { error: market.error })}{market.from !== 'network' ? ` ${market.from === 'cache' ? t('PluginMarket.fromCache') : t('PluginMarket.fromSnapshot')}` : ''}</p>}
+      {refusal && (openId === null || openId === refusal.id) && <p className="modal-error" role="alert">{refusal.reason}</p>}
     </header>
     <div className="plugin-market-body">
       {open ? <PluginMarketDetail row={open} busy={busy || !ready} installing={installing} status={status} onInstall={() => onInstall(open.entry)} />

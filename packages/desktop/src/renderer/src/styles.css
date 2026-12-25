@@ -12735,6 +12735,7 @@ button.squad-member-main { cursor: pointer; }
 .plugin-market-detail .plugin-access { max-height: none; }
 .plugin-recommended-list .settings-row + .settings-row { border-top: 1px solid var(--border); }
 .modal.plugin-install-dialog { width: min(560px, calc(100vw - 32px)); }
+.plugin-install-dialog .modal-error, .plugin-market-header .modal-error { overflow-wrap: anywhere; }
 .modal.plugin-settings-dialog { width: min(520px, calc(100vw - 32px)); }
 .plugin-settings-dialog .modal-body { max-height: min(720px, calc(100vh - 64px)); overflow-y: auto; }
 /* With a settings page it is a settings panel, large: the fields, then the page filling what is left
