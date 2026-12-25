@@ -2039,6 +2039,17 @@ export interface MessageValues {
   "antumiTools.pullRequestStatus": NoValues
   "antumiTools.pullRequestCreate": NoValues
   "antumiTools.propose": NoValues
+  "antumiTools.deviceList": NoValues
+  "antumiTools.deviceOpen": NoValues
+  "antumiTools.deviceClose": NoValues
+  "antumiTools.deviceSnapshot": NoValues
+  "antumiTools.deviceScreenshot": NoValues
+  "antumiTools.deviceTap": NoValues
+  "antumiTools.deviceType": NoValues
+  "antumiTools.deviceSwipe": NoValues
+  "antumiTools.devicePress": NoValues
+  "antumiTools.deviceApp": NoValues
+  "antumiTools.deviceLogs": NoValues
   "ChatCommandSettings.emptyTitle": NoValues
   "ChatCommandSettings.emptyHint": NoValues
   "ChatCommandSettings.startFromExample": NoValues
@@ -5327,6 +5338,9 @@ export interface MessageValues {
   "AntumiToolSettings.skillsDescription": NoValues
   "AntumiToolSettings.chatCommands": NoValues
   "AntumiToolSettings.chatCommandsDescription": NoValues
+  "AntumiToolSettings.devices": NoValues
+  "AntumiToolSettings.devicesDescription": NoValues
+  "AntumiToolSettings.devicesOff": NoValues
   "SourceSettingsList.sourceSettings": { name: unknown }
   "SourceSettingsList.notSetUp": NoValues
   "SourceSettingsList.signedIn": NoValues
@@ -8354,4 +8368,75 @@ export interface MessageValues {
   "AgentCallFollowUp.hint": NoValues
   "AgentCallFollowUp.placeholder": NoValues
   "AgentCallFollowUp.send": NoValues
+  "DevicePanel.title": NoValues
+  "DevicePanel.hide": NoValues
+  "DevicePanel.emulator": NoValues
+  "DevicePanel.choose": NoValues
+  "DevicePanel.chooseAbove": NoValues
+  "DevicePanel.harmony": NoValues
+  "DevicePanel.running": NoValues
+  "DevicePanel.loading": NoValues
+  "DevicePanel.looking": NoValues
+  "DevicePanel.noTools": NoValues
+  "DevicePanel.noAndroid": NoValues
+  "DevicePanel.noHarmony": NoValues
+  "DevicePanel.noIos": NoValues
+  "DevicePanel.openSettings": NoValues
+  "DevicePanel.off": NoValues
+  "DevicePanel.notFound": NoValues
+  "DevicePanel.componentNeeded": NoValues
+  "DevicePanel.starting": { name: unknown }
+  "DevicePanel.startingSlow": NoValues
+  "DevicePanel.failed": NoValues
+  "DevicePanel.ended": NoValues
+  "DevicePanel.wasShutDown": NoValues
+  "DevicePanel.reconnect": NoValues
+  "DevicePanel.retry": NoValues
+  "DevicePanel.start": NoValues
+  "DevicePanel.toolbar": NoValues
+  "DevicePanel.back": NoValues
+  "DevicePanel.home": NoValues
+  "DevicePanel.recents": NoValues
+  "DevicePanel.power": NoValues
+  "DevicePanel.volumeUp": NoValues
+  "DevicePanel.volumeDown": NoValues
+  "DevicePanel.rotate": NoValues
+  "DevicePanel.screenshot": NoValues
+  "DevicePanel.screenshotFailed": NoValues
+  "DevicePanel.shutdown": NoValues
+  "DevicePanel.shutdownConfirm": { name: unknown }
+  "DevicePanel.screen": { name: unknown }
+  "DeviceSettings.title": NoValues
+  "DeviceSettings.description": NoValues
+  "DeviceSettings.enable": NoValues
+  "DeviceSettings.enableDescription": NoValues
+  "DeviceSettings.availability": NoValues
+  "DeviceSettings.found": { count: number }
+  "DeviceSettings.available": NoValues
+  "DeviceSettings.unavailable": NoValues
+  "DeviceSettings.refresh": NoValues
+  "DeviceSettings.harmonyTool": NoValues
+  "DeviceSettings.iosTool": NoValues
+  "DeviceSettings.checking": NoValues
+  "DeviceSettings.ready": NoValues
+  "DeviceSettings.missing": NoValues
+  "DeviceSettings.needsSetup": NoValues
+  "DeviceSettings.unsupported": NoValues
+  "DeviceSettings.error": NoValues
+  "DeviceSettings.iosUnsupported": NoValues
+  "DeviceSettings.chooseFolder": NoValues
+  "DeviceSettings.chooseFolderFor": { name: unknown }
+  "DeviceSettings.automatic": NoValues
+  "DeviceSettings.download": NoValues
+  "DeviceSettings.downloadSize": { size: unknown }
+  "DeviceSettings.downloading": NoValues
+  "DeviceSettings.downloadingPercent": { percent: unknown }
+  "DeviceSettings.downloadFailed": NoValues
+  "DeviceSettings.opening": NoValues
+  "DeviceSettings.openingLast": NoValues
+  "DeviceSettings.openingAsk": NoValues
+  "DeviceSettings.clipboard": NoValues
+  "DeviceSettings.clipboardDescription": NoValues
+  "DeviceSettings.agentTools": NoValues
+  "DeviceSettings.agentToolsDescription": NoValues
 }

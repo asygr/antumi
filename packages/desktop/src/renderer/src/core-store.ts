@@ -93,6 +93,7 @@ import { activeInboxes, inboxKey } from './source-inboxes'
 import { expiredQuestion } from './source-run-stop'
 import { reworkNotice } from './source-automation'
 import { focusBrowserTab, receiveBrowserTabs } from './browser-state'
+import { followsDevices, receiveDevices } from './devices'
 import type { TodoLocateTarget } from './todo-chat-locate'
 import { resolveCoreEndpoint, rpcTarget } from './core-endpoint'
 import { connectionFailure } from './connection-failure'
@@ -2098,6 +2099,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         if (full) rpc.on('browser.changed', ({ status }) => coreOf(host).setState({ browser: status }))
         if (full && rpc.features.includes('browser')) rpc.on('browser.showTab', ({ tabId }) => showBrowserTab(host, tabId))
         if (full) rpc.on('system.awakeChanged', ({ status }) => coreOf(host).setState({ awake: status }))
+        if (full && followsDevices(host, rpc)) rpc.on('devices.changed', ({ status }) => receiveDevices(host, status))
         if (full) rpc.on('system.chatSettingsChanged', ({ settings }) => {
           if (summariesLoaded) receiveChatSettings(host, rpc, settings)
           else pendingChatSettings.settings = settings
@@ -2282,6 +2284,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         // Asked only of a core that has one, and never waited for: it starts the host when it is down.
         if (full && rpc.features.includes('browser')) void rpc.call('browser.status', {}).then((status) => coreOf(host).setState({ browser: status })).catch(() => {})
         if (full && rpc.features.includes('bookmarks')) void rpc.call('bookmarks.list', {}).then((bookmarks) => coreOf(host).setState({ bookmarks })).catch(() => {})
+        if (full && followsDevices(host, rpc)) void rpc.call('devices.status', {}).then((status) => receiveDevices(host, status)).catch(() => {})
         if (full && rpc.features.includes('keep-awake')) void rpc.call('system.awakeStatus', {}).then((awake) => coreOf(host).setState({ awake })).catch(() => {})
         // What is left to do everywhere, for the overview; todos.changed keeps it current.
         if (full && rpc.features.includes('todo-overview')) void rpc.call('todos.open', {}).then((open) => open.forEach(({ conversationId, groups }) => { if (!isOthers(host, conversationId)) receiveTodos(conversationId, groups) })).catch(() => {})

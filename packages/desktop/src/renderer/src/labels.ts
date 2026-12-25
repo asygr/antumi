@@ -262,6 +262,9 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
   'daemon-unavailable': t('labels.terminalDaemonIsNotRunningPnpmDevDaemon'),
   'port-process-changed': t('labels.serviceStoppedOrPortOwnershipChangedRefreshAnd'),
   'port-process-protected': t('PortsPanel.thisIsAnAgentProcessAndCannotBe'),
+  'devices-off': t('DevicePanel.off'),
+  'device-not-found': t('DevicePanel.notFound'),
+  'device-component-needed': t('DevicePanel.componentNeeded'),
   'command-not-found': t('labels.agentCommandClaudeOrCodexNotFoundInstall'),
   'command-needs-shell': t('labels.thisWindowsCommandRequiresCmdAntumiStartsAgents'),
   'opencode-upgrade-required': t('labels.openCodeUpgradeRequired'),
@@ -454,6 +457,7 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
 // Reasons whose message says what went wrong in the agent's own words, kept after the summary.
 const REASON_WITH_DETAIL: Record<string, string> = localized(() => ({
   'markdown-url-failed': t('AgentMarkdown.urlFailed'),
+  'device-failed': t('DevicePanel.failed'),
   'channel-project-not-recent': t('labels.channelProjectNotRecent'),
   'channel-wecom-duplicate': t('labels.channelWecomDuplicate'),
   'channel-not-connected': t('labels.channelNotConnected'),

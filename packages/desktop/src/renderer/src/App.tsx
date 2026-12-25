@@ -131,6 +131,7 @@ export function App() {
   const browserPanelOpen = useWindow((s) => s.browserPanelOpen)
   const portsPanelOpen = useWindow((s) => s.portsPanelOpen)
   const filesPanelOpen = useWindow((s) => s.filesPanelOpen)
+  const devicesPanelOpen = useWindow((s) => s.devicesPanelOpen)
   const search = useWindow((s) => s.search)
   const utilityPanelOrder = useWindow((s) => s.utilityPanelOrder)
   const menuCollapsed = usePreferences((s) => s.sidebarMenuCollapsed)
@@ -229,9 +230,9 @@ export function App() {
           </>
         )}
         <PluginPageStack open={!settingsOpen && !overviewOpen && !inboxOpen && !worktreesOpen && !routinesOpen && section === 'plugin' ? pluginPage : null} />
-        {(portsPanelOpen || browserPanelOpen || terminalPanelOpen || filesPanelOpen || gitPanelOpen || utilityPanelOrder.some(isPluginPanel)) && (
+        {(portsPanelOpen || browserPanelOpen || terminalPanelOpen || filesPanelOpen || gitPanelOpen || devicesPanelOpen || utilityPanelOrder.some(isPluginPanel)) && (
           <FrontScope><UtilityPanelDock
-            open={{ browser: browserPanelOpen, terminal: terminalPanelOpen, ports: portsPanelOpen, files: filesPanelOpen, git: gitPanelOpen }}
+            open={{ browser: browserPanelOpen, terminal: terminalPanelOpen, ports: portsPanelOpen, files: filesPanelOpen, git: gitPanelOpen, devices: devicesPanelOpen }}
             maximized={maximizedUtility}
             order={utilityPanelOrder}
           /></FrontScope>

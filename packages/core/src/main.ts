@@ -143,6 +143,7 @@ import { useSystemProxy } from './system-proxy'
 import { MobileStore } from './mobile-store'
 import { MobileService } from './mobile-service'
 import { mobileChatUpdates } from './mobile-chat-page'
+import { DeviceService } from './devices/device-service'
 import { WebAccessService } from './web-access-service'
 import { harmonyPushSender, readHarmonyPushAccount } from './harmony-push'
 import { gitTopLevel } from './workspace'
@@ -243,6 +244,8 @@ const web = new WebAccessService({
   changed: (status) => server?.broadcast('web.changed', { status }),
   phones: () => mobile.approvingComputerId()
 })
+// Starts nothing by itself: the device process comes with the first client that asks.
+const devices = new DeviceService({ dir: paths.devices, changed: (status) => server?.broadcast('devices.changed', { status }) })
 let awake: ComputerAwakeService | null = null
 // Built with the RPC handlers, which own the Git service it reads branches through.
 const pullRequests: { current: PullRequestService | null } = { current: null }
@@ -310,6 +313,7 @@ const conversations = new ConversationService(
       schedules.conversationChanged(event.conversation)
       routines.conversationChanged(event.conversation)
       discussions.conversationChanged(event.conversation)
+      if (conversation.archivedAt != null) devices.conversationEnded(conversation.id)
       squads.conversationChanged(event.conversation)
       profiles.tick()
       squadCalls?.tick()
@@ -334,6 +338,7 @@ const conversations = new ConversationService(
       memories.forgetConversation(event.id)
       workNotes?.forget(event.id)
       void browser.closeForConversation(event.id)
+      devices.conversationEnded(event.id)
       // In the background: a command may take seconds to stop, and the conversation is gone already.
       void terminals.closeForConversation(event.id).catch((error: unknown) => console.error('[antumi-core] stopping a deleted conversation\'s terminals failed', error))
       void profiles.forgetCalls(event.id).catch((error: unknown) => console.error('[antumi-core] forgetting agent calls failed', error))
@@ -1748,7 +1753,7 @@ server = await startRpcServer({
     { store: pullRequestStore, changed: (taskId, links) => {
       server?.connections.forEach((connection) => connection.notify('pullRequests.changed', { taskId, links: linksFor(connection, links) }))
       pluginSystem?.pullRequestsChanged(taskId, links)
-    }, ready: (service) => { pullRequests.current = service } }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId)
+    }, ready: (service) => { pullRequests.current = service } }, browserSites, mobile, channels, squadCalls, writeback, agentProxy, wechat, memories, danmakuCorpus, workbuddy.plugins, discussionPresets, taskCalls, codingRules, configTransfer, { ...pluginRpc, tools: pluginTools }, webhooks, web, undefined, hostId, devices)
 })
 await writeCoreEndpoint({ port: server.port, token, pid: process.pid, protocolVersion: PROTOCOL_VERSION, version: packageJson.version })
 console.log(`[antumi-core] pid ${process.pid} published endpoint after ${process.uptime().toFixed(1)}s`)
@@ -1853,6 +1858,7 @@ async function shutdown(): Promise<void> {
   daemon.stop()
   mobile.stop()
   await web.stop()
+  await devices.stop()
   await webhooks.stop()
   channels?.stop()
   wechat?.stop()

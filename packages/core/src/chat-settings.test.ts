@@ -8,7 +8,7 @@ import { ChatSettingsStore } from './chat-settings'
 import { Rejection } from './rejection'
 
 const defaultConcurrency = {}
-const TOOLS = { terminal: true, pullRequests: true, browser: true, profiles: false, squads: false, schedules: false, routines: false, skills: false, chatCommands: false }
+const TOOLS = { terminal: true, pullRequests: true, browser: true, devices: false, profiles: false, squads: false, schedules: false, routines: false, skills: false, chatCommands: false }
 
 describe('ChatSettingsStore', () => {
   let root: string

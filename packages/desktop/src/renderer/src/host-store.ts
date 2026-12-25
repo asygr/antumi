@@ -1,5 +1,5 @@
 import type {
-  AgentAccounts, AgentCliStatus, AgentGroup, AgentKind, AgentProfile, AgentUsage, AutoInvestigationRun, Bookmark, BrowserStatus, ChatSettings, CodingRule, ComputerAwakeStatus, Conversation, ConversationRuleSnapshots, Discussion, DiscussionPreset, Environment, LoginNotice, LoginPrompt, McpServer, ModelProvider, PluginInfo, PluginNotification, PluginsState, PullRequestLink, QuotaAlert, Routine, RpcConnection, RpcResult, SavedChatCommand, ScheduledRun, SkillRepo, SourceDescriptor, SourceInbox, SourceProblem, SourceUpdateSummary, SourceWriteback, Squad, SquadRun, Task, Terminal, TerminalCommand, WorkFailureNotice
+  AgentAccounts, AgentCliStatus, AgentGroup, AgentKind, AgentProfile, AgentUsage, AutoInvestigationRun, Bookmark, BrowserStatus, ChatSettings, CodingRule, ComputerAwakeStatus, DevicesStatus, Conversation, ConversationRuleSnapshots, Discussion, DiscussionPreset, Environment, LoginNotice, LoginPrompt, McpServer, ModelProvider, PluginInfo, PluginNotification, PluginsState, PullRequestLink, QuotaAlert, Routine, RpcConnection, RpcResult, SavedChatCommand, ScheduledRun, SkillRepo, SourceDescriptor, SourceInbox, SourceProblem, SourceUpdateSummary, SourceWriteback, Squad, SquadRun, Task, Terminal, TerminalCommand, WorkFailureNotice
 } from '@antumi/protocol'
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import type { AttentionSummaryMode } from './attention-summaries'
@@ -71,6 +71,8 @@ export type CoreState = {
   // The hosted browser as core last reported it; null until core says, or on a core without one.
   browser: BrowserStatus | null
   awake: ComputerAwakeStatus | null
+  // This computer's phone emulators (devices.ts); only the local host's is filled.
+  devices: DevicesStatus | null
   // How chats run, as core keeps them; null until core says, or on a core without them.
   chatSettings: ChatSettings | null
   chatSettingsStatus: 'loading' | 'ready' | 'failed' | 'unsupported'
@@ -159,6 +161,7 @@ export const createHostStore = (): HostStore => create<CoreState>()(() => ({
   gitRevision: 0,
   browser: null,
   awake: null,
+  devices: null,
   chatSettings: null,
   chatSettingsStatus: 'loading',
   agentCli: {},

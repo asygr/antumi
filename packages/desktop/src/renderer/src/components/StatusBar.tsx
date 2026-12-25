@@ -5,14 +5,15 @@ import { HostScope, useHostKeys } from '../host-scope'
 import { hostName, useSeveralHosts } from '../host-links'
 import { openHostSettings } from '../front-host'
 import type { ConnectionState } from '../host-store'
-import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
+import { openGuide, openStats, setOverviewView, setSchedulesOpen, setSettingsOpen, setWorktreesOpen, toggleBrowserPanel, toggleDevicesPanel, toggleFilesPanel, toggleGitPanel, togglePluginPanel, togglePortsPanel, useSchedulesOpen, useStatsOpen, useWindow } from '../window-store'
 import { ALL_TABS, useBrowserTabs } from '../browser-state'
 import { formatBytes, worktreeRows, worktreeSummary } from '../worktree-groups'
 import { useWorktrees } from '../worktree-store'
 import { useShortcutLabel } from '../keyboard-shortcuts'
 import { usePanelShortcut } from '../panel-shortcuts'
 import { useCompactToolbar } from '../toolbar-layout'
-import { BoltIcon, BookIcon, BugIcon, ChartIcon, WorktreeIcon, ChatIcon, CheckIcon, ClockIcon, CloseIcon, CoffeeIcon, DanmakuIcon, FilesIcon, GearIcon, GitIcon, GlobeIcon, HelpIcon, MegaphoneIcon, PortsIcon, PulseIcon, SparkIcon, TerminalIcon } from './icons'
+import { useDevicesHere } from '../devices'
+import { BoltIcon, BookIcon, BugIcon, ChartIcon, WorktreeIcon, ChatIcon, CheckIcon, ClockIcon, CloseIcon, CoffeeIcon, DanmakuIcon, EmulatorIcon, FilesIcon, GearIcon, GitIcon, GlobeIcon, HelpIcon, MegaphoneIcon, PortsIcon, PulseIcon, SparkIcon, TerminalIcon } from './icons'
 import { pluginOwnerName } from '../plugin-owner-name'
 import { PLUGIN_VIEWS_FEATURE, pluginViewEntries, viewMark } from '../plugin-view-surfaces'
 import { pluginPanelKind } from '../utility-panel-order'
@@ -365,6 +366,29 @@ function PortsButton({ side }: { side?: TooltipSide }) {
   )
 }
 
+function DevicesButton({ side }: { side?: TooltipSide }) {
+  const supported = useDevicesHere()
+  const enabled = useCore((s) => s.devices?.enabled ?? false)
+  const open = useWindow((s) => s.devicesPanelOpen)
+  if (!supported || !enabled) return null
+  return (
+    <button
+      type="button"
+      className="tool-button utility-panel-button statusbar-devices"
+      data-tour-target="panels"
+      aria-label={t('DevicePanel.title')}
+      aria-pressed={open}
+      data-active={open}
+      data-tooltip={open ? t('DevicePanel.hide') : t('DevicePanel.title')}
+      data-tooltip-side={side}
+      onClick={toggleDevicesPanel}
+    >
+      <EmulatorIcon />
+      <span className="statusbar-label">{t('DevicePanel.title')}</span>
+    </button>
+  )
+}
+
 // One switch per panel a plugin's view declares, after the built-in ones.
 function PluginPanelButtons({ side }: { side?: TooltipSide }) {
   const host = useHostKey()
@@ -408,6 +432,7 @@ export function UtilityPanelButtons({ side }: { side?: TooltipSide }) {
       <BrowserButton side={side} />
       <TerminalButton side={side} />
       <PortsButton side={side} />
+      <DevicesButton side={side} />
       <PluginPanelButtons side={side} />
     </>
   )

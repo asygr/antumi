@@ -1590,3 +1590,53 @@ export function BrainIcon() {
     </svg>
   )
 }
+
+export function EmulatorIcon() {
+  return (
+    <svg {...stroked}>
+      <rect x="5" y="2.5" width="10" height="15" rx="2" />
+      <path d="M8.5 7.5 12 10l-3.5 2.5z" />
+    </svg>
+  )
+}
+
+// A phone's own keys, as its toolbar has them.
+export function HomeKeyIcon() {
+  return (
+    <svg {...stroked}>
+      <circle cx="10" cy="10" r="6" />
+    </svg>
+  )
+}
+
+export function RecentsKeyIcon() {
+  return (
+    <svg {...stroked}>
+      <rect x="4.5" y="4.5" width="11" height="11" rx="2" />
+    </svg>
+  )
+}
+
+export function VolumeUpIcon() {
+  return (
+    <svg {...stroked}>
+      <path d="M3 8v4h3l4 3.5v-11L6 8H3zM13 10h4M15 8v4" />
+    </svg>
+  )
+}
+
+export function VolumeDownIcon() {
+  return (
+    <svg {...stroked}>
+      <path d="M3 8v4h3l4 3.5v-11L6 8H3zM13 10h4" />
+    </svg>
+  )
+}
+
+export function PowerIcon() {
+  return (
+    <svg {...stroked}>
+      <path d="M10 3v7M6.3 5.3a6.2 6.2 0 1 0 7.4 0" />
+    </svg>
+  )
+}

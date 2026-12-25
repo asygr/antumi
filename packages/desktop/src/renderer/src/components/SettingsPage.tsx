@@ -48,7 +48,7 @@ import {
   ContrastIcon,
   FolderIcon,
   GaugeIcon,
-  GlobeIcon,
+  EmulatorIcon, GlobeIcon,
   InboxIcon,
   MegaphoneIcon,
   ArrowUpIcon,
@@ -87,6 +87,8 @@ import { projectName } from './ProjectPicker'
 import { Segmented, SettingsGroup, SettingsRow, Stepper, Toggle } from './SettingsControls'
 import { WebhookSettings } from './WebhookSettings'
 import { MobileSettings, useMobileSupported } from './MobileSettings'
+import { useDevicesSupported } from '../devices'
+import { DeviceSettings } from './DeviceSettings'
 import { BrowserNotificationsRow, useWebAccessSupported, WebAccessSettings } from './WebAccessSettings'
 import { canUseVoiceBridge } from '../voice/voice-bridge'
 import { StorageSettings, useAttachmentSweepSupported } from './StorageSettings'
@@ -506,6 +508,7 @@ const TOOL_GROUP_TEXT: Record<AntumiToolGroup, ToolGroupText> = {
   terminal: () => ({ label: t('AntumiToolSettings.terminal'), description: t('AntumiToolSettings.terminalDescription') }),
   pullRequests: () => ({ label: t('AntumiToolSettings.pullRequests'), description: t('AntumiToolSettings.pullRequestsDescription') }),
   browser: () => ({ label: t('AntumiToolSettings.browser'), description: t('AntumiToolSettings.browserDescription') }),
+  devices: () => ({ label: t('AntumiToolSettings.devices'), description: t('AntumiToolSettings.devicesDescription') }),
   profiles: () => ({ label: t('AntumiToolSettings.profiles'), description: t('AntumiToolSettings.profilesDescription') }),
   squads: () => ({ label: t('AntumiToolSettings.squads'), description: t('AntumiToolSettings.squadsDescription') }),
   schedules: () => ({ label: t('AntumiToolSettings.schedules'), description: t('AntumiToolSettings.schedulesDescription') }),
@@ -520,10 +523,12 @@ const withCount = (count: number, description: string) => `${t('AntumiToolSettin
 function ToolGroupRow({ group, on }: { group: AntumiToolGroup; on: boolean }) {
   const host = useHostKey()
   const text = TOOL_GROUP_TEXT[group]()
+  // Known only where this window follows the emulators; unknown says nothing.
+  const emulatorsOff = useCore((s) => group === 'devices' && s.devices?.enabled === false)
   return (
     <SettingsRow
       label={text.label}
-      description={withCount(ANTUMI_TOOL_COUNTS[group], text.description)}
+      description={withCount(ANTUMI_TOOL_COUNTS[group], emulatorsOff ? `${text.description} ${t('AntumiToolSettings.devicesOff')}` : text.description)}
       control={(labelId) => (
         <Toggle labelId={labelId} checked={on} onChange={(next) => void setChatSettings(host, { antumiTools: { [group]: next } })} />
       )}
@@ -535,6 +540,7 @@ function AntumiToolSettings() {
   const host = useHostKey()
   const chatSettings = useCore((s) => s.chatSettings)
   const groups = chatSettings?.antumiTools
+  const emulators = useCore((s) => s.rpc?.features.includes('devices') ?? false)
   const on = antumiToolsOn(groups)
   // Folded like the per-agent limits: what is on still reads at a glance.
   const [managementOpen, setManagementOpen] = useState(false)
@@ -569,7 +575,7 @@ function AntumiToolSettings() {
           )}
         />
       )}
-      {groups !== undefined && ANTUMI_TOOL_GROUPS.filter((group) => !isManagementToolGroup(group)).map((group) => (
+      {groups !== undefined && ANTUMI_TOOL_GROUPS.filter((group) => !isManagementToolGroup(group) && (group !== 'devices' || emulators)).map((group) => (
         <ToolGroupRow key={group} group={group} on={on[group]} />
       ))}
       {groups !== undefined && (
@@ -1328,6 +1334,18 @@ const BROWSER_SECTION: Section = localized(() => ({
   Body: BrowserRows
 }))
 
+// This computer's phone emulators, where its core shows them.
+const DEVICES_SECTION: Section = localized(() => ({
+  id: 'devices',
+  place: 'computer',
+  group: t('SettingsPage.integrations'),
+  title: t('DeviceSettings.title'),
+  description: t('DeviceSettings.description'),
+  keywords: [t('DeviceSettings.title'), 'emulator', 'simulator', 'Android', 'HarmonyOS', 'iOS', 'Xcode', 'DevEco', 'adb', '模拟器', '鸿蒙', '手机'],
+  Icon: EmulatorIcon,
+  Body: DeviceSettings
+}))
+
 const BACKEND_LOCATION_SECTION: Section = localized(() => ({
   id: 'backend-location',
   place: 'computer',
@@ -1419,6 +1437,7 @@ export function SettingsPage() {
   const plugins = has(useCore((s) => s.rpc?.features.includes('plugins') ?? false))
   const browser = has(useBrowserSupported())
   const phones = has(useMobileSupported())
+  const devices = useDevicesSupported()
   const webAccess = has(useWebAccessSupported())
   const webhooks = has(useCore((s) => s.rpc?.features.includes('webhook-notices') ?? false))
   const storage = has(useAttachmentSweepSupported())
@@ -1506,8 +1525,8 @@ export function SettingsPage() {
         }
         return [section]
       })
-    return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourcesSection(sources ?? [], away), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(webAccess ? [WEB_ACCESS_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...(configTransfer ? [CONFIG_TRANSFER_SECTION] : []), ...update, ...support, ...(wireLog ? [DEBUG_SECTION] : [])]
-  }, [sources, browser, phones, webAccess, pet, voice, storage, knowledge, skills, mcp, configTransfer, sessionImport, workbenchImport, archive, isolation, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, antumiTools, backendLocation, loginItem, closeBehavior, language, away])
+    return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourcesSection(sources ?? [], away), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(devices ? [DEVICES_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(webAccess ? [WEB_ACCESS_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...(configTransfer ? [CONFIG_TRANSFER_SECTION] : []), ...update, ...support, ...(wireLog ? [DEBUG_SECTION] : [])]
+  }, [sources, browser, devices, phones, webAccess, pet, voice, storage, knowledge, skills, mcp, configTransfer, sessionImport, workbenchImport, archive, isolation, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, antumiTools, backendLocation, loginItem, closeBehavior, language, away])
   const requestedId = useWindow((state) => state.settingsSection)
   let activeId = requestedId ?? SECTIONS[0]?.id ?? ''
   if ((requestedId === 'run' && !run) || (requestedId === 'permissions' && !permissions)) activeId = 'run-permissions'

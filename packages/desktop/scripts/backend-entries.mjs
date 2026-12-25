@@ -13,6 +13,8 @@ export const BACKEND_ENTRIES = [
   ['channel-gateway', 'packages/core/src/channel-gateway-main.ts'],
   // The web gateway, likewise (web-access-service.ts): the interface for browsers.
   ['web-gateway', 'packages/core/src/web-gateway-main.ts'],
+  // The device process, likewise (devices/device-service.ts): this machine's phone emulators.
+  ['device-host', 'packages/core/src/devices/device-host-main.ts'],
   ['wechat-ilink', 'packages/core/src/wechat-ilink-main.ts'],
   // CodeArts' bridge, which an agent stage runs (codearts-bridge-command.ts).
   ['codearts-bridge', 'packages/core/src/codearts-bridge-main.ts'],

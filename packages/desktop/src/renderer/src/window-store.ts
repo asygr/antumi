@@ -84,6 +84,9 @@ export type WindowState = {
   portsMaximized: boolean
   filesPanelOpen: boolean
   filesMaximized: boolean
+  // This computer's phone emulators.
+  devicesPanelOpen: boolean
+  devicesMaximized: boolean
   // Folders the user picked in the files panel over what they look at, while they still look at it
   // (the context it was picked in); null to follow it.
   filesFolders: { host: HostKey; scope: FileScope; context: string } | null
@@ -191,6 +194,8 @@ export const useWindow = create<WindowState>()(() => ({
   portsMaximized: false,
   filesPanelOpen: false,
   filesMaximized: false,
+  devicesPanelOpen: false,
+  devicesMaximized: false,
   filesFolders: null,
   browserPanelOpen: false,
   browserMaximized: false,
@@ -443,7 +448,7 @@ export function showSourceUpdates(target: SourceUpdateTarget): void {
 
 // --- The dock's panels ---
 
-type UtilityPanelState = Pick<WindowState, 'utilityPanelOrder' | 'pluginPanelMaximized' | 'browserPanelOpen' | 'terminalPanelOpen' | 'portsPanelOpen' | 'filesPanelOpen' | 'browserMaximized' | 'terminalMaximized' | 'portsMaximized' | 'filesMaximized' | 'gitPanelOpen' | 'gitMaximized'>
+type UtilityPanelState = Pick<WindowState, 'utilityPanelOrder' | 'pluginPanelMaximized' | 'browserPanelOpen' | 'terminalPanelOpen' | 'portsPanelOpen' | 'filesPanelOpen' | 'browserMaximized' | 'terminalMaximized' | 'portsMaximized' | 'filesMaximized' | 'gitPanelOpen' | 'gitMaximized' | 'devicesPanelOpen' | 'devicesMaximized'>
 
 // The browser, terminal and ports panels as the dock's order says, which is what decides: those in
 // it are open, and a maximized one stays so only while it is, and only if asked to.
@@ -457,16 +462,18 @@ export function utilityPanels(s: WindowState, order: UtilityPanelKind[], keepMax
     portsPanelOpen: open('ports'),
     filesPanelOpen: open('files'),
     gitPanelOpen: open('git'),
+    devicesPanelOpen: open('devices'),
     browserMaximized: keepMaximized && s.browserMaximized && open('browser'),
     terminalMaximized: keepMaximized && s.terminalMaximized && open('terminal'),
     portsMaximized: keepMaximized && s.portsMaximized && open('ports'),
     filesMaximized: keepMaximized && s.filesMaximized && open('files'),
-    gitMaximized: keepMaximized && s.gitMaximized && open('git')
+    gitMaximized: keepMaximized && s.gitMaximized && open('git'),
+    devicesMaximized: keepMaximized && s.devicesMaximized && open('devices')
   }
 }
 
 function openPanels(s: WindowState): UtilityPanelsOpen {
-  return { browser: s.browserPanelOpen, terminal: s.terminalPanelOpen, ports: s.portsPanelOpen, files: s.filesPanelOpen, git: s.gitPanelOpen }
+  return { browser: s.browserPanelOpen, terminal: s.terminalPanelOpen, ports: s.portsPanelOpen, files: s.filesPanelOpen, git: s.gitPanelOpen, devices: s.devicesPanelOpen }
 }
 
 export function maximizedUtilityPanel(s: WindowState): UtilityPanelKind | undefined {
@@ -482,7 +489,9 @@ export function maximizedUtilityPanel(s: WindowState): UtilityPanelKind | undefi
           ? 'files'
           : s.gitPanelOpen && s.gitMaximized
             ? 'git'
-            : undefined
+            : s.devicesPanelOpen && s.devicesMaximized
+              ? 'devices'
+              : undefined
 }
 
 // One panel brought up: below what is open, the top one going past two, and no other left
@@ -543,11 +552,11 @@ export function togglePortsPanel(): void {
 }
 
 export function setPortsMaximized(maximized: boolean): void {
-  useWindow.setState({ portsMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, browserMaximized: false, filesMaximized: false } : {}) })
+  useWindow.setState({ portsMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, browserMaximized: false, filesMaximized: false, devicesMaximized: false } : {}) })
 }
 
 export function setTerminalMaximized(maximized: boolean): void {
-  useWindow.setState({ terminalMaximized: maximized, ...(maximized ? { gitMaximized: false, browserMaximized: false, portsMaximized: false, filesMaximized: false } : {}) })
+  useWindow.setState({ terminalMaximized: maximized, ...(maximized ? { gitMaximized: false, browserMaximized: false, portsMaximized: false, filesMaximized: false, devicesMaximized: false } : {}) })
 }
 
 export function toggleBrowserPanel(): void {
@@ -559,7 +568,7 @@ export function toggleBrowserPanel(): void {
 }
 
 export function setBrowserMaximized(maximized: boolean): void {
-  useWindow.setState({ browserMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, portsMaximized: false, filesMaximized: false } : {}) })
+  useWindow.setState({ browserMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, portsMaximized: false, filesMaximized: false, devicesMaximized: false } : {}) })
 }
 
 export function setFilesMaximized(maximized: boolean): void {
@@ -593,7 +602,15 @@ export function toggleGitPanel(): void {
 }
 
 export function setGitMaximized(maximized: boolean): void {
-  useWindow.setState({ gitMaximized: maximized, ...(maximized ? { terminalMaximized: false, portsMaximized: false, browserMaximized: false, filesMaximized: false } : {}) })
+  useWindow.setState({ gitMaximized: maximized, ...(maximized ? { terminalMaximized: false, portsMaximized: false, browserMaximized: false, filesMaximized: false, devicesMaximized: false } : {}) })
+}
+
+export function toggleDevicesPanel(): void {
+  useWindow.setState((s) => (s.devicesPanelOpen ? hiddenUtilityPanel(s, 'devices') : shownUtilityPanel(s, 'devices')))
+}
+
+export function setDevicesMaximized(maximized: boolean): void {
+  useWindow.setState({ devicesMaximized: maximized, ...(maximized ? { gitMaximized: false, terminalMaximized: false, portsMaximized: false, browserMaximized: false, filesMaximized: false } : {}) })
 }
 
 export function setGitLocation(host: HostKey, project: string, workspace: string): void {

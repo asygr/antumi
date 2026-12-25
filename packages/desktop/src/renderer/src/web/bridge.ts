@@ -13,7 +13,9 @@ type Bridge = NonNullable<Window['antumi']>
 // there (webMayCall): to this page core has none of it.
 const LACKS: ReadonlySet<string> = new Set([
   'browser', 'browser-collaboration', 'browser-file-transfers', 'browser-sites', 'browser-history', 'bookmarks',
-  'mobile', 'wechat-remote', 'wechat-agents'
+  'mobile', 'wechat-remote', 'wechat-agents',
+  // Their screens come over a loopback socket of core's machine.
+  'devices'
 ])
 
 const ACCESS: BackendAccess = { where: null, filesHere: false }
