@@ -763,7 +763,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 | `conversations.list` | 列出会话 | `conversations:read` | 默认只列没有归档的、不属于任务的会话；`tasks` 加上任务里的，`archived: true` 只列已归档的；聊天平台的会话、小助手会话和委派、团队、群聊成员的会话不列，按 ID 读、设徽标、开视图、通知跳转也一律当作不存在（`not-found`） |
 | `conversations.get` | 读一个会话的标题和状态 | `conversations:read` | 不含对话内容 |
 | `conversations.items` | 分页读会话里说过的话 | `conversations:content` | 最新的在最后；`limit` 最多 100（默认 50），一页最多约 256 KiB；文字每条最多 16,000 字符并标 `truncated`；工具调用只给摘要和最多 1000 字符的节选；没有推理过程，图片只给张数 |
-| `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的；智能体和已保存的智能体二选一；不能指定模式、模型和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话) |
+| `conversations.create` | 新开一个会话 | `conversations:send` | 项目同样限于用户已打开过的；智能体和已保存的智能体二选一；不能指定模式、模型和账号，只能用 `readOnly: true` 让它只读，见[只读的会话](#只读的会话)；智能体没能启动（比如没登录）时会被拒绝，不留下会话 |
 | `conversations.send` | 向会话发一条消息 | `conversations:send` | 最多 16,000 字符；任务里的会话、已归档的、聊天平台的、自动分析的会话一律拒绝；返回这条消息的 `ref` |
 | `conversations.archive` | 归档一个会话 | `conversations:manage` | 有 `conversations:read` 时返回带 `conversation`，下面两个也一样；智能体还在工作（`chat-busy`）、任务里的会话（`task-conversation`）等用户自己也归档不了的一律拒绝，另见下文；没有取消归档和删除 |
 | `conversations.rename` | 给会话改名 | `conversations:manage` | 最多 200 字符；改过之后 Antumi 不再自动起名，和用户自己改名一样 |
