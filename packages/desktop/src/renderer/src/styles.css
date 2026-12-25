@@ -8301,11 +8301,18 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-changes-review { flex-shrink: 0; height: 24px; padding: 0 10px; border-color: transparent; color: var(--text-muted); font-size: 12px; }
 .chat-changes-review:hover:not(:disabled) { border-color: transparent; background: var(--fill); color: var(--text); }
 .chat-changes-files { display: flex; flex-direction: column; padding: 4px 0; border-top: 1px solid var(--border); }
+.chat-changes-row { display: flex; align-items: center; }
+.chat-changes-row:hover { background: var(--fill); }
+.chat-changes-row[data-active] { background: var(--fill-2); }
+/* Held in place while hidden, so the counts stay put as the pointer comes and goes. */
+.chat-changes-reveal { flex-shrink: 0; width: 24px; height: 24px; margin-right: 8px; border-radius: var(--radius-xs); }
+.chat-changes-reveal svg { width: 14px; height: 14px; }
+.chat-changes-row:not(:hover, :has(:focus-visible)) > .chat-changes-reveal { opacity: 0; }
 .chat-changes-file {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
   min-width: 0;
   min-height: 28px;
   padding: 0 12px;
@@ -8318,7 +8325,6 @@ div.inspector-empty > p { margin: 0 0 8px; }
   text-align: left;
   cursor: pointer;
 }
-.chat-changes-file:hover { background: var(--fill); }
 .chat-changes-file:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--focus); outline-offset: -2px; }
 .chat-changes-kind { flex-shrink: 0; font-size: 11px; color: var(--text-muted); }
 .chat-changes-kind[data-kind='add'] { color: var(--status-done); }

@@ -49,7 +49,11 @@ import { ProjectRunNotice } from './ProjectRunNotice'
 import { ChatImageStrip } from './ChatImages'
 import { ChatMarkdown, ChatRoots } from './ChatMarkdown'
 import { ChatUserText } from './ChatUserText'
-import { ChatFilesContext, useChatContextMenu } from './ChatContextMenu'
+import { ChatFilesContext, useChatContextMenu, useChatFiles } from './ChatContextMenu'
+import { canRevealFile } from '../desktop-bridge'
+import { FILE_MANAGER, resolveChatFile, revealChatFile, showResolvedFile, useFilePreviewSupported } from '../file-actions'
+import { fileScopeKey, useFileTabs } from '../file-tabs'
+import { sameFile } from '../inspector-file'
 import { ChatCopyRegion } from './ChatCopyRegion'
 import { copyTextForItem } from '../message-copy'
 import { ChatRunScope } from './ChatCodeRun'
@@ -79,7 +83,7 @@ import { InvestigationReference } from './InvestigationReference'
 import { TranslateButton, useTranslated } from './TranslateButton'
 import { ChatFind, useChatFindState, type ChatHistoryResult } from './ChatFind'
 import { takeChatFindRequest, useChatFindRequest } from '../chat-find-requests'
-import { ArrowDownIcon, ChevronDownIcon, ChevronRightIcon, EnterIcon, FileChangesIcon, AgentIcon, ForkIcon, PencilIcon, QuoteIcon } from './icons'
+import { ArrowDownIcon, ChevronDownIcon, ChevronRightIcon, EnterIcon, FileChangesIcon, AgentIcon, FolderIcon, ForkIcon, PencilIcon, QuoteIcon } from './icons'
 import { AgentAvatar, useSavedProfile } from './AgentAvatar'
 import { StopBackground } from '../background-work'
 import { activityOf } from '../chat-activity'
@@ -732,8 +736,8 @@ function TurnFold({ foldKey, conversationId, turn, blocks, task, replies, steps,
 
 // The files a finished turn changed, under its answer: three up front, then the rest on demand.
 // A file in the projects opens its current diff in the inspector, where changes are available; one
-// outside them (a plan under ~/.claude, say) has no git diff, so it opens the turn's own edit, and
-// review is offered only when some file is in the projects.
+// with no git diff (a chat without a project, a plan under ~/.claude) opens in the files panel, or at
+// the turn's own edit when it is gone. Review is offered only when some file is in the projects.
 function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: { conversationId: string; fold: string; files: readonly TurnFile[]; turn: TurnItem; reply: { key: string; text: string } | null; collapsible: boolean }) {
   const [showAll, setShowAll] = useDisclosure(`changes:${fold}`)
   // The reply above shares its translation by its key; it is the one that comes into view to start
@@ -750,6 +754,17 @@ function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: 
   const inProject = (path: string) => surface.changes !== null && surface.inProject(path)
   const reviewable = files.some((file) => inProject(file.path))
   const summary = turnSummary(turn, true)
+  const host = useHostKey()
+  const scope = useChatFiles()
+  const previewSupported = useFilePreviewSupported()
+  const revealable = scope !== null && previewSupported && canRevealFile(host)
+  const panelOpen = useWindow((s) => s.filesPanelOpen)
+  const activeFile = useFileTabs((tabs) => scope ? tabs[fileScopeKey(scope)]?.active ?? null : null)
+  const preview = async (path: string, fold: string | null) => {
+    const found = scope && await resolveChatFile(host, scope, { path, line: null })
+    if (found) showResolvedFile(host, scope, found, null)
+    else folds.reveal(fold, path)
+  }
   return (
     <div className="chat-turn-result">
       <div className="chat-changes-rollup">
@@ -774,22 +789,36 @@ function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: 
             const name = slash === -1 ? path : path.slice(slash + 1)
             const edit = { conversationId, fold: collapsible ? fold : null, path: file.path }
             const outside = surface.changes !== null && !inProject(file.path)
+            const previewable = scope !== null && previewSupported && !surface.noSidePanel && file.change !== 'delete'
+            const active = scope !== null && panelOpen && activeFile !== null && sameFile(file.path, activeFile, scope.roots)
+            const hint = !outside ? file.path
+              : previewable ? t('ConversationChat.outsideProjectClickToPreview', { value1: file.path })
+              : t('ConversationChat.outsideProjectClickToViewThisTurnS', { value1: file.path })
+            const showIn = t('ChatMarkdown.showIn', { FILE_MANAGER: FILE_MANAGER(), value2: name })
             return (
-              <button key={file.path} type="button" className="chat-changes-file" data-change={file.change} data-file-path={file.path} title={outside ? t('ConversationChat.outsideProjectClickToViewThisTurnS', { value1: file.path }) : file.path}
-                onClick={() => inProject(file.path) ? surface.showFileChange(file.path, edit) : folds.reveal(edit.fold, file.path)}>
-                {outside && <span className="chat-changes-kind" data-kind="outside">{t('ConversationChat.outsideProject')}</span>}
-                {file.change !== 'update' && (
-                  <span className="chat-changes-kind" data-kind={file.change}>{file.change === 'add' ? t('ConversationChat.new') : t('ChatCommandSettings.delete')}</span>
-                )}
-                <span className="chat-changes-path mono">
-                  {directory && <span className="chat-changes-directory">{directory}</span>}
-                  <span className="chat-changes-name">{name}</span>
-                </span>
-                <span className="chat-diff-count mono">
-                  <span className="chat-diff-added">+{file.added}</span>
-                  <span className="chat-diff-removed">−{file.removed}</span>
-                </span>
-              </button>
+              <div key={file.path} className="chat-changes-row" data-file-path={file.path} data-active={active || undefined}>
+                <button type="button" className="chat-changes-file" data-change={file.change} title={hint}
+                  onClick={() => {
+                    if (inProject(file.path)) surface.showFileChange(file.path, edit)
+                    else if (previewable) void preview(file.path, edit.fold)
+                    else folds.reveal(edit.fold, file.path)
+                  }}>
+                  {outside && <span className="chat-changes-kind" data-kind="outside">{t('ConversationChat.outsideProject')}</span>}
+                  {file.change !== 'update' && (
+                    <span className="chat-changes-kind" data-kind={file.change}>{file.change === 'add' ? t('ConversationChat.new') : t('ChatCommandSettings.delete')}</span>
+                  )}
+                  <span className="chat-changes-path mono">
+                    {directory && <span className="chat-changes-directory">{directory}</span>}
+                    <span className="chat-changes-name">{name}</span>
+                  </span>
+                  <span className="chat-diff-count mono">
+                    <span className="chat-diff-added">+{file.added}</span>
+                    <span className="chat-diff-removed">−{file.removed}</span>
+                  </span>
+                </button>
+                {revealable && (file.change === 'delete' ? <span className="chat-changes-reveal" aria-hidden="true" />
+                  : <button type="button" className="tool-button chat-changes-reveal" aria-label={showIn} title={showIn} onClick={() => void revealChatFile(host, scope, file.path)}><FolderIcon /></button>)}
+              </div>
             )
           })}
           {hidden > 0 && (
