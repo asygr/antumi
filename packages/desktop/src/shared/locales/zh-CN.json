@@ -6769,6 +6769,7 @@
   },
   "AppUpdate": {
     "available": "Antumi {version} 可以更新了",
+    "published": "{date}发布",
     "installAndRestart": "下载并安装",
     "installDownloaded": "安装并重启",
     "downloadInstaller": "下载安装包",

@@ -117,11 +117,16 @@ export function UpdateActions({ state, onSkip }: { state: UpdateState; onSkip?: 
   )
 }
 
+export function publishedText(latest: NonNullable<UpdateState['latest']>): string {
+  const at = Date.parse(latest.publishedAt ?? '')
+  return Number.isNaN(at) ? '' : t('AppUpdate.published', { date: new Date(at).toLocaleDateString(getLanguage(), { year: 'numeric', month: 'short', day: 'numeric' }) })
+}
+
 function statusText(state: UpdateState): string {
   if (state.status === 'checking') return t('AppUpdate.checking')
   if (state.status === 'error' && !state.latest && state.error) return t('AppUpdate.checkFailed', { reason: updateErrorText(state.error) })
   if (state.latest && state.latest.version === state.skipped) return t('AppUpdate.skipped', { version: state.latest.version })
-  if (state.latest) return t('AppUpdate.available', { version: state.latest.version })
+  if (state.latest) return [t('AppUpdate.available', { version: state.latest.version }), publishedText(state.latest)].filter(Boolean).join(' · ')
   if (state.status === 'none') return t('AppUpdate.upToDate')
   return ''
 }

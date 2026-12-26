@@ -6769,6 +6769,7 @@
   },
   "AppUpdate": {
     "available": "Antumi {version} is available",
+    "published": "Released {date}",
     "installAndRestart": "Download and install",
     "installDownloaded": "Install and restart",
     "downloadInstaller": "Download installer",

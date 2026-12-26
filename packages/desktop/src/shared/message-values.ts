@@ -6181,6 +6181,7 @@ export interface MessageValues {
   "InboxIssueDetail.moreComments": NoValues
   "InboxIssueDetail.footerHint": NoValues
   "AppUpdate.available": { version: unknown }
+  "AppUpdate.published": { date: unknown }
   "AppUpdate.installAndRestart": NoValues
   "AppUpdate.installDownloaded": NoValues
   "AppUpdate.downloadInstaller": NoValues
