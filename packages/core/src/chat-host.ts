@@ -30,10 +30,10 @@ const HISTORY_CACHE = 20
 const MESSAGE_INDEX_CACHE = 4096
 const SILENCE_NOTICE_MS = 5 * 60_000
 // A turn of an agent that reports its frames (ChatDriver.turnSignal) is stuck when none of its
-// frames arrive for this long: a live turn streams updates, while a stalled request sends none.
-// A foreground tool may run quietly, so it gets a longer limit (and one waiting for input would
-// otherwise be exempt from the silence warning too). Tests shorten both.
-export const STUCK_TIMING = { noticeMs: 10 * 60_000, toolNoticeMs: 30 * 60_000 }
+// frames arrive for noticeMs: a live turn streams updates, while a stalled request sends none.
+// A foreground tool may run quietly, so it gets longer, but not forever: one waiting for input
+// never ends. sleptMs: how late a timer fires before it means the computer slept.
+export const STUCK_TIMING = { noticeMs: 10 * 60_000, toolNoticeMs: 30 * 60_000, sleptMs: 60_000 }
 // How a message sent into a turn for it alone (steerInto) is waited on. settleMs: how long a turn
 // that took one is held as maybe not the last, once it ends: Claude says nothing of a message it
 // read too late and runs it as a turn of its own right after. answerMs: how long an agent that
@@ -103,7 +103,6 @@ type StuckWatch = {
   ref: string
   // When the turn last sent a frame (or when watching began, for a turn that sent none yet).
   lastDataAt: number
-  due: number
   noticed: boolean
   timer: ReturnType<typeof setTimeout> | null
 }
@@ -1163,9 +1162,7 @@ export class ChatHost {
       // A frame of the turn shows it is alive; config answers and rate-limit ticks do not count.
       if (live.stuck && nextRef === live.stuck.ref && live.driver.turnSignal?.(frame, 'in') === 'turn') {
         live.stuck.lastDataAt = at
-        live.stuck.due = 0
         live.stuck.noticed = false
-        if (live.stuck.timer) { clearTimeout(live.stuck.timer); live.stuck.timer = null }
       }
       this.watchFrame(live, frame, at)
       if (before !== 'idle' && live.driver.activity() === 'idle') this.watchEnded(live, at)
@@ -1243,6 +1240,8 @@ export class ChatHost {
         if (verdict && !verdict.refusedBy && call.toolItemId) live.noted.set(call.toolItemId, verdict.notes)
         // Taken back while they were asked, or its process gone, it is nobody's to answer.
         if (this.lives.get(live.sessionId) === live && live.driver.heldCalls?.().some((each) => each.requestId === call.requestId)) this.settleHeld(live, call, verdict?.refusedBy ?? null)
+        // Letting the call go flushes nothing, and the agent may never send another frame.
+        this.watchStuck(live)
       })
     }
   }
@@ -1587,64 +1586,42 @@ export class ChatHost {
     live.stuck = null
   }
 
-  private stuckEligible(live: Live): boolean {
-    return this.lives.get(live.sessionId) === live &&
-      live.driver.turnSignal !== undefined &&
-      live.driver.activeTurnRef?.() != null &&
-      live.driver.activity() === 'running' &&
-      live.asking.size === 0
-  }
-
-  // How long the current wait gets: a foreground tool may run quietly for longer, and one waiting
-  // for input would otherwise be exempt from the silence warning too.
-  private stuckLimit(live: Live): number {
-    const tool = live.driver.items.list().some((item) => item.kind === 'tool' && item.status === 'running' && !item.background)
-    return tool ? STUCK_TIMING.toolNoticeMs : STUCK_TIMING.noticeMs
-  }
-
-  // A turn that receives no frame of its own for long enough while it runs and waits on nobody may
-  // be stuck. Only agents whose driver tells frames of a turn apart (ChatDriver.turnSignal) are
-  // watched; waiting on the user or a plugin clears the watch, and resuming starts a fresh wait.
+  // A turn that gets no frame of its own for long enough, while it runs and waits on nobody, may be
+  // stuck. Only agents whose driver tells a turn's frames apart (ChatDriver.turnSignal) are watched.
+  // Waiting on the user or a plugin ends the watch, and going on starts a fresh one.
   private watchStuck(live: Live): void {
     const ref = live.driver.activeTurnRef?.()
-    if (!ref || !this.stuckEligible(live)) {
+    if (!ref || !live.driver.turnSignal || this.lives.get(live.sessionId) !== live || live.driver.activity() !== 'running' || live.asking.size > 0) {
       this.clearStuck(live)
       return
     }
-    const now = this.now()
-    const limit = this.stuckLimit(live)
-    const current = live.stuck
-    if (!current || current.ref !== ref) {
+    if (live.stuck?.ref !== ref) {
       this.clearStuck(live)
-      const watch: StuckWatch = { ref, lastDataAt: now, due: now + limit, noticed: false, timer: null }
-      live.stuck = watch
-      this.scheduleStuck(live, watch)
-      return
+      live.stuck = { ref, lastDataAt: this.now(), noticed: false, timer: null }
     }
-    if (current.noticed) return
-    const due = current.lastDataAt + limit
-    if (current.timer && current.due === due) return
-    if (current.timer) clearTimeout(current.timer)
-    current.due = due
-    this.scheduleStuck(live, current)
+    const watch = live.stuck
+    if (watch && !watch.noticed && !watch.timer) this.scheduleStuck(live, watch, watch.lastDataAt + STUCK_TIMING.noticeMs)
   }
 
-  private scheduleStuck(live: Live, watch: StuckWatch): void {
+  // Frames only move lastDataAt; the timer works out what is left when it fires, so a streaming
+  // turn costs no timer and no look through the items per frame.
+  private scheduleStuck(live: Live, watch: StuckWatch, due: number): void {
     watch.timer = setTimeout(() => {
       watch.timer = null
-      if (live.stuck !== watch || watch.noticed) return
-      if (!this.stuckEligible(live) || live.driver.activeTurnRef?.() !== watch.ref) {
-        this.clearStuck(live)
-        return
-      }
-      // A tool that started or ended since the timer was set changes the wait; flush reschedules it.
-      if (watch.lastDataAt + this.stuckLimit(live) !== watch.due) {
+      if (live.stuck !== watch) return
+      const now = this.now()
+      // This late, the computer slept: the agent could send nothing either, so it gets a new wait.
+      if (now - due >= STUCK_TIMING.sleptMs) watch.lastDataAt = now
+      const tool = live.driver.items.list().some((item) => item.kind === 'tool' && item.status === 'running' && !item.background)
+      const stuckAt = watch.lastDataAt + (tool ? STUCK_TIMING.toolNoticeMs : STUCK_TIMING.noticeMs)
+      if (now >= stuckAt) {
+        watch.noticed = true
         this.flush(live)
         return
       }
-      watch.noticed = true
-      this.flush(live)
-    }, Math.max(0, watch.due - this.now()))
+      // Never further off than noticeMs: the tool may end long before its own limit.
+      this.scheduleStuck(live, watch, Math.min(stuckAt, now + STUCK_TIMING.noticeMs))
+    }, Math.max(0, due - this.now()))
     watch.timer.unref()
   }
 

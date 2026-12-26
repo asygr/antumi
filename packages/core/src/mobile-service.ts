@@ -548,6 +548,7 @@ export class MobileService {
         ? { title: payload.title || 'Antumi', body: harmonyBody(conversation, alert, this.options.turnReply), open: click, replaces: harmonyNotifyId(conversation.id), badge: waitingCount(this.seen.values()) }
         : null
       for (const [deviceId, subscription] of phones) {
+        if (alert === 'stuck' && 'endpoint' in subscription && !subscription.stuckAlerts) continue
         if (!('harmony' in subscription)) void this.webPush(deviceId, subscription, payload)
         else if (harmony) void this.harmonyPush(deviceId, subscription.harmony, harmony)
       }

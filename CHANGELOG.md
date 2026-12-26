@@ -6,7 +6,7 @@
 
 ### 新功能
 
-- 会话的一轮长时间收不到 Agent 的任何数据帧、且不在等待确认或插件处理时，会通过桌面通知、手机推送和 Webhook 提醒可能卡住了；前台工具运行中给更长的宽限，收到新数据或本轮结束就清除。目前对能分辨回合数据帧的 ACP 系 Agent 生效。（感谢 @Tong-bit-art 贡献）
+- Agent 长时间没有响应、可能卡住时，会通过桌面通知、手机推送和 Webhook 提醒你；已有的 Webhook 要自己勾选。目前支持 OpenCode、Cursor 等经 ACP 接入的 Agent，不含 Claude Code 和 Codex。（感谢 @Tong-bit-art 贡献）
 
 ### 改进
 

@@ -784,6 +784,42 @@ describe('ChatHost', () => {
     }
   })
 
+  it('goes back to the short stuck limit once the foreground tool ends', async () => {
+    vi.useFakeTimers()
+    try {
+      const { host, sessionId, stage } = await startedAcp()
+      daemon.reply = () => {}
+      await host.send(stage.conversationId, 'work')
+      const tool = (update: object) => daemon.emit(sessionId, { method: 'session/update', params: { sessionId: 'ses', update: { toolCallId: 'call', ...update } } })
+      tool({ sessionUpdate: 'tool_call', title: 'pnpm test', kind: 'execute', status: 'in_progress' })
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs + 120_000)
+      const endedAt = Date.now()
+      tool({ sessionUpdate: 'tool_call_update', status: 'completed' })
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs - 1)
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(host.stuckSince(stage.conversationId)).toBe(endedAt)
+      host.forget(sessionId, stage.stageId)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('starts the stuck wait over after the computer slept', async () => {
+    vi.useFakeTimers()
+    try {
+      const { host, sessionId, stage } = await startedAcp()
+      daemon.reply = () => {}
+      await host.send(stage.conversationId, 'work')
+      await vi.advanceTimersByTimeAsync(60_000)
+      vi.setSystemTime(Date.now() + 8 * 60 * 60_000)
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs - 60_000)
+      const wokeAt = Date.now()
+      expect(host.stuckSince(stage.conversationId)).toBeNull()
+      await vi.advanceTimersByTimeAsync(STUCK_TIMING.noticeMs)
+      expect(host.stuckSince(stage.conversationId)).toBe(wokeAt)
+      host.forget(sessionId, stage.stageId)
+    } finally { vi.useRealTimers() }
+  })
+
   it('passes on the limits the agent reports while it runs', async () => {
     const recorded = recordingSink()
     const { sessionId } = await started(recorded.sink)
