@@ -1,87 +1,71 @@
 import { chmod, mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import type { ReadAloudInstallState } from '../../shared/read-aloud'
+import type { ReadAloudInstallState, ReadAloudLocalModel } from '../../shared/read-aloud'
 import type { VoiceDownloadSource } from '../../shared/voice'
 import type { VoiceFetch } from './openai-stt-client'
-import { defaultExtractTarBz2, directorySize, downloadVerifiedFile, findFile, pathStat, runCommand, shouldDownloadDirectly, type ExtractArchiveFn, type ResolvedLocalRuntime } from './sherpa-runtime'
-import { KOKORO_ARCHIVE, orderedGithubUrls, runtimePlatformKey, SPEECH_RUNTIMES, type VerifiedArchive } from './voice-manifest'
+import { directorySize, downloadVerifiedFile, pathStat, runCommand, shouldDownloadDirectly, type ExtractArchiveFn } from './sherpa-runtime'
 
-export type SpeechModel = { dir: string; model: string; voices: string; tokens: string; lexicons: string[]; rules: string[] }
-export type InstalledSpeech = { runtime: ResolvedLocalRuntime; model: SpeechModel }
+// One download of a model's: its program, or its weights.
+export type SpeechPart = {
+  name: 'runtime' | 'model'
+  file: { filename: string; bytes: number; sha256: string }
+  urls: (source: VoiceDownloadSource) => { label: string; url: string }[]
+  // Left out for a file used as it comes, which is then large enough to go on after a break.
+  extract?: ExtractArchiveFn
+  // What the part holds, or null when a file of it is missing.
+  find: (dir: string) => Promise<{ executable?: string } | null>
+  // Whether it can do its work on this computer.
+  check?: (dir: string) => Promise<'ok' | 'no-graphics-card'>
+}
 
 export type SpeechRuntimeDeps = {
+  model: ReadAloudLocalModel
   dir: string
   platform: string
-  arch: string
+  // Null where this computer cannot run the model at all.
+  parts: readonly SpeechPart[] | null
   fetchImpl: VoiceFetch
   directFetchImpl?: VoiceFetch
-  extractArchive?: ExtractArchiveFn
   onStateChange?: (state: ReadAloudInstallState) => void
 }
 
-const IDLE = { downloading: false, bytesDownloaded: 0, extracting: false, sourceLabel: null, error: null }
+type Progress = Pick<ReadAloudInstallState, 'downloading' | 'bytesDownloaded' | 'extracting' | 'sourceLabel' | 'noGraphicsCard' | 'error'>
+const IDLE: Progress = { downloading: false, bytesDownloaded: 0, extracting: false, sourceLabel: null, noGraphicsCard: false, error: null }
 
-export async function findSpeechRuntime(dir: string, platform: string): Promise<ResolvedLocalRuntime | null> {
-  const executable = await findFile(dir, [platform === 'win32' ? 'sherpa-onnx-offline-tts.exe' : 'sherpa-onnx-offline-tts'])
-  if (!executable) return null
-  const binDir = path.dirname(executable)
-  const lib = path.join(path.dirname(binDir), 'lib')
-  return { executable, binDir, libDir: (await pathStat(lib))?.isDirectory() ? lib : null }
-}
+class NoGraphicsCard extends Error {}
 
-export async function findSpeechModel(root: string): Promise<SpeechModel | null> {
-  const model = await findFile(root, ['model.int8.onnx'])
-  if (!model) return null
-  const dir = path.dirname(model)
-  const at = (name: string) => path.join(dir, name)
-  const found: SpeechModel = {
-    dir, model, voices: at('voices.bin'), tokens: at('tokens.txt'),
-    lexicons: [at('lexicon-us-en.txt'), at('lexicon-zh.txt')],
-    rules: [at('date-zh.fst'), at('number-zh.fst')]
-  }
-  for (const file of [found.voices, found.tokens, ...found.lexicons, ...found.rules]) {
-    if (!(await pathStat(file))?.isFile()) return null
-  }
-  return found
-}
-
-// Downloads, checks and removes what the local voice needs, in a folder of its own beside voice
-// input's: removing one never takes the other's files.
+// Downloads, checks and removes what one local model needs, in a folder of its own: removing it
+// never takes the other's files, or voice input's.
 export class SpeechRuntimeManager {
-  private readonly runtimeDir: string
-  private readonly modelDir: string
   private readonly stagingDir: string
-  private readonly extract: ExtractArchiveFn
   private active: { controller: AbortController; done: Promise<ReadAloudInstallState> } | null = null
-  private progress: Pick<ReadAloudInstallState, 'downloading' | 'bytesDownloaded' | 'extracting' | 'sourceLabel' | 'error'> = IDLE
+  private progress = IDLE
   private bytesTotal = 0
   private publishedAt = 0
 
   constructor(private readonly deps: SpeechRuntimeDeps) {
-    this.runtimeDir = path.join(deps.dir, 'runtime')
-    this.modelDir = path.join(deps.dir, 'model')
     this.stagingDir = path.join(deps.dir, 'staging')
-    this.extract = deps.extractArchive ?? defaultExtractTarBz2
   }
 
-  private get runtimeArchive(): VerifiedArchive | null {
-    const key = runtimePlatformKey(this.deps.platform, this.deps.arch)
-    return key && SPEECH_RUNTIMES[key]
+  partDir(name: SpeechPart['name']): string {
+    return path.join(this.deps.dir, name)
   }
 
-  async installed(): Promise<InstalledSpeech | null> {
-    const runtime = await findSpeechRuntime(this.runtimeDir, this.deps.platform)
-    const model = await findSpeechModel(this.modelDir)
-    return runtime && model ? { runtime, model } : null
+  async isReady(): Promise<boolean> {
+    const { parts } = this.deps
+    if (!parts) return false
+    for (const part of parts) if (!(await part.find(this.partDir(part.name)))) return false
+    return true
   }
 
   async getState(): Promise<ReadAloudInstallState> {
-    const archive = this.runtimeArchive
+    const { model, parts, dir } = this.deps
     return {
-      supported: archive !== null,
-      ready: archive !== null && (await this.installed()) !== null,
-      diskBytes: (await directorySize(this.runtimeDir)) + (await directorySize(this.modelDir)),
-      bytesTotal: this.bytesTotal || (archive?.bytes ?? 0) + KOKORO_ARCHIVE.bytes,
+      model,
+      supported: parts !== null,
+      ready: await this.isReady(),
+      diskBytes: await directorySize(dir),
+      bytesTotal: this.bytesTotal || (parts ?? []).reduce((sum, part) => sum + part.file.bytes, 0),
       ...this.progress
     }
   }
@@ -101,57 +85,65 @@ export class SpeechRuntimeManager {
   async uninstall(): Promise<ReadAloudInstallState> {
     this.cancel()
     await this.active?.done
-    await rm(this.deps.dir, { recursive: true, force: true })
+    // Windows lets go of a program's file a moment after it ends.
+    await rm(this.deps.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     this.progress = IDLE
     return this.publish()
   }
 
   private async run(source: VoiceDownloadSource, signal: AbortSignal): Promise<ReadAloudInstallState> {
     try {
-      const runtime = this.runtimeArchive
-      if (!runtime) throw new Error(`Unsupported platform: ${this.deps.platform}/${this.deps.arch}`)
-      const parts = [
-        ...((await findSpeechRuntime(this.runtimeDir, this.deps.platform)) ? [] : [{ archive: runtime, to: this.runtimeDir, check: (dir: string) => this.prepareRuntime(dir) }]),
-        ...((await findSpeechModel(this.modelDir)) ? [] : [{ archive: KOKORO_ARCHIVE, to: this.modelDir, check: async (dir: string) => (await findSpeechModel(dir)) !== null }])
-      ]
-      this.bytesTotal = parts.reduce((sum, part) => sum + part.archive.bytes, 0)
+      const { parts } = this.deps
+      if (!parts) throw new Error(`Unsupported platform: ${this.deps.platform}`)
+      const missing: SpeechPart[] = []
+      for (const part of parts) if (!(await part.find(this.partDir(part.name)))) missing.push(part)
+      this.bytesTotal = missing.reduce((sum, part) => sum + part.file.bytes, 0)
       let before = 0
-      for (const part of parts) {
+      for (const part of missing) {
         await this.installPart(part, before, source, signal)
-        before += part.archive.bytes
+        before += part.file.bytes
       }
       this.progress = IDLE
+      await rm(this.stagingDir, { recursive: true, force: true })
     } catch (error) {
-      this.progress = { ...IDLE, error: signal.aborted ? null : error instanceof Error ? error.message : String(error) }
+      const noGraphicsCard = error instanceof NoGraphicsCard
+      this.progress = { ...IDLE, noGraphicsCard, error: signal.aborted || noGraphicsCard ? null : error instanceof Error ? error.message : String(error) }
     } finally {
       this.bytesTotal = 0
-      await rm(this.stagingDir, { recursive: true, force: true }).catch(() => {})
     }
     return this.publish()
   }
 
-  private async installPart(part: { archive: VerifiedArchive; to: string; check: (dir: string) => Promise<boolean> }, before: number, source: VoiceDownloadSource, signal: AbortSignal): Promise<void> {
-    const file = path.join(this.stagingDir, part.archive.filename)
-    await this.download(part.archive, file, before, source, signal)
-    this.progress = { ...this.progress, bytesDownloaded: before + part.archive.bytes, extracting: true }
-    void this.publish()
-    const extracted = path.join(this.stagingDir, part.archive.id)
-    await this.extract(file, extracted, signal)
-    if (!(await part.check(extracted))) throw new Error(`${part.archive.filename} is missing files`)
-    await rm(part.to, { recursive: true, force: true })
-    await rename(extracted, part.to)
-    await rm(file, { force: true })
+  private async installPart(part: SpeechPart, before: number, source: VoiceDownloadSource, signal: AbortSignal): Promise<void> {
+    const staged = path.join(this.stagingDir, part.name)
+    const file = part.extract ? path.join(this.stagingDir, part.file.filename) : path.join(staged, part.file.filename)
+    await this.download(part, file, before, source, signal)
+    if (part.extract) {
+      this.progress = { ...this.progress, bytesDownloaded: before + part.file.bytes, extracting: true }
+      void this.publish()
+      await rm(staged, { recursive: true, force: true })
+      await mkdir(staged, { recursive: true })
+      await part.extract(file, staged, signal)
+      await rm(file, { force: true })
+    }
+    const found = await part.find(staged)
+    if (!found) throw new Error(`${part.file.filename} is missing files`)
+    if (found.executable) await this.allowRunning(staged, found.executable)
+    if ((await part.check?.(staged)) === 'no-graphics-card') throw new NoGraphicsCard()
+    await rm(this.partDir(part.name), { recursive: true, force: true })
+    await rename(staged, this.partDir(part.name))
   }
 
-  private async download(archive: VerifiedArchive, file: string, before: number, source: VoiceDownloadSource, signal: AbortSignal): Promise<void> {
+  private async download(part: SpeechPart, file: string, before: number, source: VoiceDownloadSource, signal: AbortSignal): Promise<void> {
+    if ((await pathStat(file))?.size === part.file.bytes) return
     let failure: unknown = null
-    for (const { label, url } of orderedGithubUrls(archive.githubUrl, source)) {
+    for (const { label, url } of part.urls(source)) {
       try {
         await downloadVerifiedFile({
-          url, destination: file, expectedSha256: archive.sha256, expectedBytes: archive.bytes, signal,
+          url, destination: file, expectedSha256: part.file.sha256, expectedBytes: part.file.bytes, signal, resume: !part.extract,
           fetchImpl: shouldDownloadDirectly(url) ? (this.deps.directFetchImpl ?? this.deps.fetchImpl) : this.deps.fetchImpl,
           onProgress: (loaded) => {
-            this.progress = { downloading: true, bytesDownloaded: before + loaded, extracting: false, sourceLabel: label, error: null }
+            this.progress = { ...IDLE, downloading: true, bytesDownloaded: before + loaded, sourceLabel: label }
             this.publishProgress()
           }
         })
@@ -161,16 +153,13 @@ export class SpeechRuntimeManager {
         failure = error
       }
     }
-    throw failure instanceof Error ? failure : new Error(`Could not download ${archive.filename}`)
+    throw failure instanceof Error ? failure : new Error(`Could not download ${part.file.filename}`)
   }
 
-  private async prepareRuntime(dir: string): Promise<boolean> {
-    const found = await findSpeechRuntime(dir, this.deps.platform)
-    if (!found) return false
-    if (this.deps.platform !== 'win32') await chmod(found.executable, 0o755)
+  private async allowRunning(dir: string, executable: string): Promise<void> {
+    if (this.deps.platform !== 'win32') await chmod(executable, 0o755)
     // Best effort: a quarantined binary would be blocked by Gatekeeper without a word.
     if (this.deps.platform === 'darwin') await runCommand('xattr', ['-dr', 'com.apple.quarantine', dir]).catch(() => {})
-    return true
   }
 
   // Several times a second at most, and without looking at the disk.
@@ -178,7 +167,7 @@ export class SpeechRuntimeManager {
     const now = Date.now()
     if (now - this.publishedAt < 150) return
     this.publishedAt = now
-    this.deps.onStateChange?.({ supported: true, ready: false, diskBytes: 0, bytesTotal: this.bytesTotal, ...this.progress })
+    this.deps.onStateChange?.({ model: this.deps.model, supported: true, ready: false, diskBytes: 0, bytesTotal: this.bytesTotal, ...this.progress })
   }
 
   private async publish(): Promise<ReadAloudInstallState> {

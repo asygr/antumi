@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { once } from 'node:events'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { chmod, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { VoiceCustomModelValidation, VoiceDownloadSource, VoiceDownloadStage, VoiceInstallState } from '../../shared/voice'
@@ -49,6 +50,7 @@ export function shouldDownloadDirectly(url: string): boolean {
 
 const MAX_SCAN_DEPTH = 4
 const DOWNLOAD_CONNECT_TIMEOUT_MS = 25_000
+const DOWNLOAD_STALL_MS = 30_000
 
 export function runtimeBinaryName(platform: string): string {
   return platform === 'win32' ? 'sherpa-onnx-offline.exe' : 'sherpa-onnx-offline'
@@ -183,15 +185,19 @@ export async function downloadVerifiedFile(options: {
   fetchImpl: VoiceFetch
   signal: AbortSignal
   onProgress: (loaded: number, total: number) => void
+  // For a file too large to start over: what came before a break stays, for the next try to go on from.
+  resume?: boolean
 }): Promise<void> {
-  const { url, destination, expectedSha256, expectedBytes, fetchImpl, signal, onProgress } = options
+  const { url, destination, expectedSha256, expectedBytes, fetchImpl, signal, onProgress, resume = false } = options
+  const partFile = `${destination}.part`
+  const had = resume ? (await pathStat(partFile))?.size ?? 0 : 0
   const connectTimer = new AbortController()
   const timer = setTimeout(() => connectTimer.abort(), DOWNLOAD_CONNECT_TIMEOUT_MS)
   const combined = AbortSignal.any([signal, connectTimer.signal])
 
   let response: Response
   try {
-    response = await fetchImpl(url, { redirect: 'follow', signal: combined })
+    response = await fetchImpl(url, { redirect: 'follow', signal: combined, ...(had > 0 ? { headers: { Range: `bytes=${had}-` } } : {}) })
   } finally {
     clearTimeout(timer)
   }
@@ -199,20 +205,22 @@ export async function downloadVerifiedFile(options: {
     throw new Error(`HTTP ${response.status} from ${url}`)
   }
 
+  const goesOn = had > 0 && response.status === 206
   const headerTotal = Number(response.headers.get('content-length') ?? 0)
-  const total = Number.isFinite(headerTotal) && headerTotal > 0 ? headerTotal : expectedBytes
+  const total = !resume && Number.isFinite(headerTotal) && headerTotal > 0 ? headerTotal : expectedBytes
   await mkdir(path.dirname(destination), { recursive: true })
-  const partFile = `${destination}.part`
-  await rm(partFile, { force: true }).catch(() => {})
+  if (!goesOn) await rm(partFile, { force: true }).catch(() => {})
 
   const hash = createHash('sha256')
-  const out = createWriteStream(partFile)
-  let loaded = 0
+  if (goesOn) for await (const bytes of createReadStream(partFile)) hash.update(bytes)
+  const out = createWriteStream(partFile, { flags: goesOn ? 'a' : 'w' })
+  let loaded = goesOn ? had : 0
+  let wrong = false
   const reader = response.body.getReader()
   try {
     while (true) {
       if (signal.aborted) throw new Error('canceled')
-      const chunk = await reader.read()
+      const chunk = resume ? await readOrStall(reader) : await reader.read()
       if (chunk.done) break
       const bytes = chunk.value
       hash.update(bytes)
@@ -239,15 +247,32 @@ export async function downloadVerifiedFile(options: {
     })
     const actual = hash.digest('hex')
     if (actual !== expectedSha256) {
+      wrong = true
       throw new Error(`SHA256 mismatch (expected ${expectedSha256.slice(0, 12)}, got ${actual.slice(0, 12)})`)
     }
     await rm(destination, { force: true }).catch(() => {})
     await rename(partFile, destination)
   } catch (error) {
-    out.destroy()
-    await reader.cancel().catch(() => {})
-    await rm(partFile, { force: true }).catch(() => {})
+    // Ended rather than destroyed, so that all that came is on the disk to go on from.
+    const kept = resume && !wrong
+    if (kept) out.end()
+    else out.destroy()
+    // Never waited for: one that stalled may not answer.
+    void reader.cancel().catch(() => {})
+    if (!out.closed) await once(out, 'close').catch(() => {})
+    if (!kept) await rm(partFile, { force: true }).catch(() => {})
     throw error
+  }
+}
+
+// A mirror that stops sending without closing would hold a long download for good.
+async function readOrStall(reader: ReadableStreamDefaultReader<Uint8Array>) {
+  let timer: NodeJS.Timeout | undefined
+  const stalled = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('The download stopped')), DOWNLOAD_STALL_MS) })
+  try {
+    return await Promise.race([reader.read(), stalled])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

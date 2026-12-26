@@ -166,10 +166,10 @@ declare global {
       voiceTranscribe?(request: unknown): Promise<unknown>
       voiceOpenExternal?(url: string): Promise<unknown>
       // Reading replies aloud (main/voice/read-aloud-service); absent from a main older than the renderer.
-      readAloudInstallState?(): Promise<unknown>
+      readAloudInstallState?(model: string): Promise<unknown>
       readAloudInstallStart?(request: unknown): Promise<unknown>
-      readAloudInstallCancel?(): Promise<unknown>
-      readAloudUninstall?(): Promise<unknown>
+      readAloudInstallCancel?(model: string): Promise<unknown>
+      readAloudUninstall?(model: string): Promise<unknown>
       readAloudSecretState?(preset: string): Promise<unknown>
       readAloudSaveKey?(request: unknown): Promise<unknown>
       readAloudSpeak?(request: unknown): Promise<unknown>

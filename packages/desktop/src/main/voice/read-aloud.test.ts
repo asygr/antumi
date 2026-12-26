@@ -1,13 +1,19 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { spawn } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ReadAloudRequest, speechEndpointUrl, type ReadAloudCloudConfig } from '../../shared/read-aloud'
 import { speakInCloud } from './cloud-speech'
-import { kokoroText } from './kokoro-text'
+import { findKokoroModel, kokoroParts } from './kokoro'
+import { kokoroArgs } from './kokoro-runner'
+import { kokoroText, qwenText } from './model-text'
+import { listsGraphicsCard, QwenSpeaker, qwenParts } from './qwen'
 import { ReadAloudService } from './read-aloud-service'
-import { speechArgs } from './speech-runner'
-import { findSpeechModel, SpeechRuntimeManager } from './speech-runtime'
+import { downloadVerifiedFile } from './sherpa-runtime'
+import { SpeechRuntimeManager, type SpeechPart } from './speech-runtime'
+import { unzip } from './unzip'
 import { VoiceSecretStore, type SecretCipher } from './voice-secret-store'
 
 const dirs: string[] = []
@@ -46,12 +52,12 @@ describe('kokoroText', () => {
   })
 })
 
-describe('speechArgs', () => {
+describe('kokoroArgs', () => {
   it('puts the text behind --, so none of it is taken for an option', async () => {
     const dir = await putModel(await tempDir())
-    const model = await findSpeechModel(dir)
+    const model = await findKokoroModel(dir)
     if (!model) throw new Error('no model')
-    const args = speechArgs(model, 62, '/tmp/o.wav', '--sid=3', 12)
+    const args = kokoroArgs(model, 62, '/tmp/o.wav', '--sid=3', 12)
     expect(args.slice(-2)).toEqual(['--', '--sid=3'])
     expect(args).toContain('--sid=62')
     expect(args).toContain('--num-threads=4')
@@ -116,35 +122,44 @@ describe('speakInCloud', () => {
   })
 })
 
+describe('qwenText', () => {
+  it('says a file’s name by its parts and leaves the rest', () => {
+    expect(qwenText('改了 session.ts 和 README.md，见 0.23.4。')).toBe('改了 session 点 T S 和 README 点 M D，见 0.23.4。')
+    expect(qwenText('See app.ts, e.g. here. Done.')).toBe('See app dot T S, e.g. here. Done.')
+  })
+})
+
+const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
+
 describe('SpeechRuntimeManager', () => {
-  const manager = (dir: string, over: Partial<ConstructorParameters<typeof SpeechRuntimeManager>[0]> = {}) => new SpeechRuntimeManager({ dir, platform: 'darwin', arch: 'arm64', fetchImpl: async () => new Response(new Uint8Array([1, 2, 3])), ...over })
+  const kokoro = (dir: string, over: Partial<ConstructorParameters<typeof SpeechRuntimeManager>[0]> = {}) => new SpeechRuntimeManager({
+    model: 'kokoro', dir, platform: 'linux', parts: kokoroParts('linux', 'x64'), fetchImpl: async () => new Response(new Uint8Array([1, 2, 3])), ...over
+  })
 
   it('is ready only with the whole model and a runtime that speaks', async () => {
     const dir = await tempDir()
-    expect(await manager(dir).getState()).toMatchObject({ supported: true, ready: false, diskBytes: 0 })
+    expect(await kokoro(dir).getState()).toMatchObject({ model: 'kokoro', supported: true, ready: false, diskBytes: 0 })
     await putModel(path.join(dir, 'model'), MODEL_FILES.slice(1))
     await mkdir(path.join(dir, 'runtime', 'v', 'bin'), { recursive: true })
     await writeFile(path.join(dir, 'runtime', 'v', 'bin', 'sherpa-onnx-offline-tts'), 'x')
-    expect((await manager(dir).getState()).ready).toBe(false)
+    expect((await kokoro(dir).getState()).ready).toBe(false)
     await putModel(path.join(dir, 'model'))
-    expect((await manager(dir).getState()).ready).toBe(true)
+    expect((await kokoro(dir).getState()).ready).toBe(true)
   })
 
   it('unpacks nothing whose digest is wrong, and says so', async () => {
-    const dir = await tempDir()
     let extracted = 0
-    const state = await manager(dir, { extractArchive: async () => { extracted += 1 } }).install('github')
+    const state = await kokoro(await tempDir(), { parts: kokoroParts('linux', 'x64', async () => { extracted += 1 }) }).install('github')
     expect(extracted).toBe(0)
     expect(state).toMatchObject({ ready: false, downloading: false })
     expect(state.error).toContain('SHA256 mismatch')
-    await expect(stat(path.join(dir, 'staging'))).rejects.toThrow()
   })
 
   it('stops without an error, and removes only its own folder', async () => {
     const voiceDir = await tempDir()
     await writeFile(path.join(voiceDir, 'secrets.json'), '{}')
-    const dir = path.join(voiceDir, 'read-aloud')
-    const made = manager(dir, { fetchImpl: (_url, init) => new Promise((_resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))) }) })
+    const dir = path.join(voiceDir, 'read-aloud', 'kokoro')
+    const made = kokoro(dir, { fetchImpl: (_url, init) => new Promise((_resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))) }) })
     const done = made.install('github')
     await new Promise((resolve) => setTimeout(resolve, 20))
     made.cancel()
@@ -155,7 +170,119 @@ describe('SpeechRuntimeManager', () => {
   })
 
   it('offers nothing on a system with no runtime', async () => {
-    expect(await manager(await tempDir(), { platform: 'freebsd' }).getState()).toMatchObject({ supported: false, ready: false })
+    expect(await kokoro(await tempDir(), { parts: kokoroParts('freebsd', 'x64') }).getState()).toMatchObject({ supported: false, ready: false })
+    expect(await qwenParts('darwin', 'x64')).toBeNull()
+    expect((await qwenParts('darwin', 'arm64'))?.map((part) => part.name)).toEqual(['runtime', 'model'])
+  })
+
+  const program = new Uint8Array([1, 2, 3]), weights = new Uint8Array(Array.from({ length: 200 }, (_, i) => i))
+  const twoParts = (card: 'ok' | 'no-graphics-card'): SpeechPart[] => [
+    {
+      name: 'runtime', file: { filename: 'p.zip', bytes: 3, sha256: digest(program) }, urls: () => [{ label: 'a', url: 'https://a/program' }],
+      extract: async (_file, to) => writeFile(path.join(to, 'speech'), 'x'), find: async (dir) => stat(path.join(dir, 'speech')).then(() => ({}), () => null), check: async () => card
+    },
+    { name: 'model', file: { filename: 'm.gguf', bytes: 200, sha256: digest(weights) }, urls: () => [{ label: 'a', url: 'https://a/m' }, { label: 'b', url: 'https://b/m' }], find: async (dir) => stat(path.join(dir, 'm.gguf')).then(() => ({}), () => null) }
+  ]
+
+  it('leaves the large part alone where there is no graphics card', async () => {
+    const asked: string[] = []
+    const state = await kokoro(await tempDir(), { model: 'qwen', parts: twoParts('no-graphics-card'), fetchImpl: async (url) => { asked.push(url); return new Response(program) } }).install('mirror')
+    expect(state).toMatchObject({ ready: false, noGraphicsCard: true, error: null })
+    expect(asked).toEqual(['https://a/program'])
+  })
+
+  it('goes on from where a broken download stopped, at the next source', async () => {
+    const ranges: (string | null)[] = []
+    const dir = await tempDir()
+    const state = await kokoro(dir, {
+      model: 'qwen', parts: twoParts('ok'),
+      fetchImpl: async (url, init) => {
+        if (url.endsWith('program')) return new Response(program)
+        ranges.push(new Headers(init?.headers).get('range'))
+        if (url.startsWith('https://b/')) return new Response(weights.slice(120), { status: 206 })
+        let sent = false
+        return new Response(new ReadableStream({ pull: (stream) => { if (sent) stream.error(new Error('reset')); else { sent = true; stream.enqueue(weights.slice(0, 120)) } } }, { highWaterMark: 0 }))
+      }
+    }).install('mirror')
+    expect(ranges).toEqual([null, 'bytes=120-'])
+    expect(state).toMatchObject({ ready: true, error: null })
+    expect(new Uint8Array(await readFile(path.join(dir, 'model', 'm.gguf')))).toEqual(weights)
+  })
+
+  it('starts over at a source that cannot go on from there', async () => {
+    const dir = await tempDir()
+    const destination = path.join(dir, 'm.gguf')
+    await writeFile(`${destination}.part`, 'junk')
+    await downloadVerifiedFile({ url: 'https://a/m', destination, expectedSha256: digest(weights), expectedBytes: 200, fetchImpl: async () => new Response(weights), signal: new AbortController().signal, onProgress: () => {}, resume: true })
+    expect(new Uint8Array(await readFile(destination))).toEqual(weights)
+  })
+})
+
+describe('unzip', () => {
+  it('writes every file, making its folder', async () => {
+    const dir = await tempDir()
+    await writeFile(path.join(dir, 'a.zip'), Buffer.from('UEsDBBQAAAAIAFVlml2Ed+2SCQAAAAcAAAAKAAAAYmluL3NwZWVjaCsoyk8vSswFAFBLAwQUAAAACABVZZpdgxbcjAMAAAABAAAACAAAAHNwZWVjaC5oqwAAUEsBAhQDFAAAAAgAVWWaXYR37ZIJAAAABwAAAAoAAAAAAAAAAAAAAIABAAAAAGJpbi9zcGVlY2hQSwECFAMUAAAACABVZZpdgxbcjAMAAAABAAAACAAAAAAAAAAAAAAAgAExAAAAc3BlZWNoLmhQSwUGAAAAAAIAAgBuAAAAWgAAAAAA', 'base64'))
+    await unzip(path.join(dir, 'a.zip'), path.join(dir, 'out'), new AbortController().signal)
+    expect(await readFile(path.join(dir, 'out', 'bin', 'speech'), 'utf8')).toBe('program')
+    expect(await readFile(path.join(dir, 'out', 'speech.h'), 'utf8')).toBe('x')
+  })
+})
+
+describe('Qwen3-TTS', () => {
+  // Speaks the worker's protocol: two chunks a text, except one it holds and one it dies of.
+  const WORKER = `
+    const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+    say({ type: 'ready', protocol: 4 })
+    require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+      const { type, id, text } = JSON.parse(line)
+      if (type === 'cancel') { say({ type: 'cancelled', id }); return }
+      if (text === 'hold') return
+      if (text === 'die') { process.stderr.write('out of memory\\n'); process.exit(1) }
+      if (text === 'refuse') { say({ type: 'error', id, error: { code: 'x', message: 'no' } }); return }
+      for (const seq of [0, 1]) say({ type: 'chunk', id, seq, pcm: Buffer.from([seq, 0]).toString('base64') })
+      say({ type: 'end', id, samples: 2 })
+    })`
+  const open: QwenSpeaker[] = []
+  afterEach(() => { for (const speaker of open.splice(0)) speaker.close() })
+  const speaker = () => {
+    const runs: string[][] = []
+    const made = new QwenSpeaker((_program, args) => { runs.push(args); return spawn(process.execPath, ['-e', WORKER], { stdio: ['pipe', 'pipe', 'pipe'] }) })
+    open.push(made)
+    return { runs, say: (text: string, signal = new AbortController().signal) => made.speak('speech', 'm.gguf', 'vivian', text, signal) }
+  }
+
+  it('says one piece after another in one process, as WAVE', async () => {
+    const { runs, say } = speaker()
+    const first = await say('hello')
+    if (!first.ok) throw new Error(first.message)
+    expect(Buffer.from(first.audio.slice(0, 4)).toString()).toBe('RIFF')
+    expect([...first.audio.slice(44)]).toEqual([0, 0, 1, 0])
+    expect((await say('again')).ok).toBe(true)
+    expect(runs).toEqual([['worker', 'm.gguf', '--device', 'gpu']])
+  })
+
+  it('stops a piece at once and speaks the next', async () => {
+    const { runs, say } = speaker()
+    const stop = new AbortController()
+    const held = say('hold', stop.signal)
+    stop.abort()
+    expect(await held).toMatchObject({ ok: false, code: 'canceled' })
+    expect((await say('next')).ok).toBe(true)
+    expect(runs).toHaveLength(1)
+  })
+
+  it('says why a piece failed, and starts again after a crash', async () => {
+    const { runs, say } = speaker()
+    expect(await say('refuse')).toMatchObject({ code: 'process-failed', message: 'no' })
+    expect(await say('die')).toMatchObject({ code: 'process-failed', message: 'out of memory' })
+    expect((await say('hello')).ok).toBe(true)
+    expect(runs).toHaveLength(2)
+  })
+
+  it('finds a graphics card in the list of devices', () => {
+    expect(listsGraphicsCard('MTL0       gpu   Apple M5, 19.1 GB\nCPU        cpu   Apple M5')).toBe(true)
+    expect(listsGraphicsCard('Vulkan0    igpu  Intel Iris Xe\r\nCPU  cpu  x')).toBe(true)
+    expect(listsGraphicsCard('CPU        cpu   a gpu-less box')).toBe(false)
   })
 })
 
@@ -178,11 +305,12 @@ describe('ReadAloudService', () => {
   it('says when the local voice is not there', async () => {
     const voiceDir = await tempDir()
     const service = new ReadAloudService({ voiceDir, platform: 'darwin', arch: 'arm64', cipher, voiceSecrets: new VoiceSecretStore(path.join(voiceDir, 'secrets.json'), cipher), fetchImpl: async () => new Response() })
-    expect(await service.speak({ text: '你好', voice: { engine: 'local', speaker: 'female-1' } })).toMatchObject({ ok: false, code: 'not-installed' })
+    expect(await service.speak({ text: '你好', voice: { engine: 'kokoro', speaker: 'female-1' } })).toMatchObject({ ok: false, code: 'not-installed' })
+    expect(await service.speak({ text: '你好', voice: { engine: 'qwen', speaker: 'vivian' } })).toMatchObject({ ok: false, code: 'not-installed' })
   })
 
   it('takes no passage past the services’ limit', () => {
-    const voice = { engine: 'local', speaker: 'female-1' }
+    const voice = { engine: 'kokoro', speaker: 'female-1' }
     expect(ReadAloudRequest.safeParse({ text: '好'.repeat(501), voice }).success).toBe(false)
     expect(ReadAloudRequest.safeParse({ text: '好', voice }).success).toBe(true)
   })

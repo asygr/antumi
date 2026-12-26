@@ -71,7 +71,8 @@ function withoutPaths(text: string): string {
 // than the last. One is made while the one before it plays, and the local voice makes sound only about
 // twice as fast as it is heard: a long piece after a short one would leave a silence. A piece ends
 // where a sentence does, so the gap between two reads as a pause.
-export function speechPieces(text: string): string[] {
+// `quick`: from a voice fast enough to keep up, the first piece ends at its first clause.
+export function speechPieces(text: string, quick = false): string[] {
   const sentences = text.split('\n').flatMap((said) => {
     const parts = said.split(/(?<=[。！？!?；;][”’"')）」』]*)(?![。！？!?；;”’"')）」』])|(?<=[.][”’"')]*)\s+/).filter((part) => part.trim())
     const last = parts.pop()
@@ -80,11 +81,13 @@ export function speechPieces(text: string): string[] {
     const ended = /[）)」』”"'%\p{L}\p{N}]$/u.test(last.trim()) ? `${last.trim()}${/\p{Script=Han}/u.test(last) ? '。' : '.'}` : last
     return [...parts, ended]
   }).flatMap(splitLong)
+  const opening = quick ? /^.{6,}?[，、：；](?=.{6})|^.{16,}?[,:;](?= .{12})/u.exec(sentences[0] ?? '')?.[0] : undefined
+  if (opening) sentences.splice(0, 1, opening, (sentences[0] ?? '').slice(opening.length))
   const pieces: string[] = []
   for (const sentence of sentences) {
     const last = pieces.at(-1)
     const room = Math.min(LONG_PIECE, Math.max(SHORT_PIECE, (pieces.at(-2)?.length ?? 0) * 1.3))
-    if (last !== undefined && last.length + sentence.length <= room && !(pieces.length === 1 && last.length >= 12)) {
+    if (last !== undefined && last.length + sentence.length <= room && !(pieces.length === 1 && (opening !== undefined || last.length >= 12))) {
       pieces[pieces.length - 1] = `${last}${/[!-~]$/.test(last) ? ' ' : ''}${sentence.trim()}`
     } else {
       pieces.push(sentence.trim())

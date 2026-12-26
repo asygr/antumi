@@ -5,6 +5,7 @@ import { usePreferences } from '../preferences'
 import { showError } from '../window-store'
 import { speakPiece, stopSpeaking } from './read-aloud-bridge'
 import { voiceOf } from './read-aloud-preferences'
+import { localModelOf, useReadAloudReadiness } from './read-aloud-readiness'
 import { speechPieces, spokenText } from './spoken-text'
 
 // `key` names the passage: a reply by its own key, so its button shows how the reading goes.
@@ -23,10 +24,10 @@ const patch = (next: Partial<Reading>) => useReading.setState(({ reading }) => (
 // One passage at a time: a new one takes the last one's place.
 export async function readAloud(passage: { key: string; conversationId: string | null; markdown: string }): Promise<void> {
   stopReading()
-  const pieces = speechPieces(spokenText(passage.markdown))
-  if (pieces.length === 0) return
   const prefs = usePreferences.getState().readAloud
-  const voice = voiceOf(prefs)
+  const voice = voiceOf(prefs, localModelOf(prefs, useReadAloudReadiness.getState()))
+  const pieces = speechPieces(spokenText(passage.markdown), voice.engine !== 'kokoro')
+  if (pieces.length === 0) return
   const own: Session = { audio: new Audio(), paused: false, waiting: true, ended: false, finish: () => {} }
   own.audio.preservesPitch = true
   session = own
@@ -34,7 +35,7 @@ export async function readAloud(passage: { key: string; conversationId: string |
   const voiceKey = JSON.stringify(voice)
   if (kept.voice !== voiceKey || !kept.pieces.has(pieces[0] ?? '')) kept = { voice: voiceKey, pieces: new Map() }
 
-  // The next piece is made while this one plays, never two at once: the local voice takes half the CPU.
+  // The next piece is made while this one plays, never two at once: a local voice takes much of the computer.
   let ahead = sound(pieces[0] ?? '', voice)
   for (let index = 0; index < pieces.length; index += 1) {
     own.waiting = true

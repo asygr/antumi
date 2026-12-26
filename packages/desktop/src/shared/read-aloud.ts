@@ -12,8 +12,18 @@ export const READ_ALOUD_PRESETS = ['siliconflow', 'aliyun', 'openai', 'custom'] 
 export const ReadAloudPreset = z.enum(READ_ALOUD_PRESETS)
 export type ReadAloudPreset = z.infer<typeof ReadAloudPreset>
 
-// The speakers offered of the local model's hundred, by their number in its voices file.
-export const READ_ALOUD_LOCAL_VOICES = {
+// The models that run here: Qwen3-TTS sounds better and wants a graphics card and a large download,
+// Kokoro runs anywhere.
+export const READ_ALOUD_LOCAL_MODELS = ['qwen', 'kokoro'] as const
+export const ReadAloudLocalModel = z.enum(READ_ALOUD_LOCAL_MODELS)
+export type ReadAloudLocalModel = z.infer<typeof ReadAloudLocalModel>
+
+export const QWEN_VOICES = ['vivian', 'serena', 'dylan', 'uncle_fu', 'eric', 'ryan', 'aiden'] as const
+export const QwenVoice = z.enum(QWEN_VOICES)
+export type QwenVoice = z.infer<typeof QwenVoice>
+
+// The speakers offered of Kokoro's hundred, by their number in its voices file.
+export const KOKORO_VOICES = {
   'female-1': 3,
   'female-2': 20,
   'female-3': 45,
@@ -21,8 +31,8 @@ export const READ_ALOUD_LOCAL_VOICES = {
   'male-2': 70,
   'male-3': 90
 } as const
-export const ReadAloudLocalVoice = z.enum(['female-1', 'female-2', 'female-3', 'male-1', 'male-2', 'male-3'])
-export type ReadAloudLocalVoice = z.infer<typeof ReadAloudLocalVoice>
+export const KokoroVoice = z.enum(['female-1', 'female-2', 'female-3', 'male-1', 'male-2', 'male-3'])
+export type KokoroVoice = z.infer<typeof KokoroVoice>
 
 export type ReadAloudPresetInfo = {
   baseUrl: string
@@ -77,6 +87,7 @@ export const READ_ALOUD_PRESET_INFO: Record<ReadAloudPreset, ReadAloudPresetInfo
 export const MAX_READ_ALOUD_TEXT = 500
 
 export const ReadAloudInstallState = z.object({
+  model: ReadAloudLocalModel,
   supported: z.boolean(),
   ready: z.boolean(),
   diskBytes: z.number().nonnegative(),
@@ -86,11 +97,13 @@ export const ReadAloudInstallState = z.object({
   bytesTotal: z.number().nonnegative(),
   extracting: z.boolean(),
   sourceLabel: z.string().nullable(),
+  // Found out only by running it, before the large part is downloaded.
+  noGraphicsCard: z.boolean(),
   error: z.string().nullable()
 })
 export type ReadAloudInstallState = z.infer<typeof ReadAloudInstallState>
 
-export const ReadAloudInstallRequest = z.object({ source: VoiceDownloadSource })
+export const ReadAloudInstallRequest = z.object({ model: ReadAloudLocalModel, source: VoiceDownloadSource })
 
 export const ReadAloudCloudConfig = z.object({
   preset: ReadAloudPreset,
@@ -103,7 +116,8 @@ export type ReadAloudCloudConfig = z.infer<typeof ReadAloudCloudConfig>
 export const ReadAloudRequest = z.object({
   text: z.string().trim().min(1).max(MAX_READ_ALOUD_TEXT),
   voice: z.discriminatedUnion('engine', [
-    z.object({ engine: z.literal('local'), speaker: ReadAloudLocalVoice }),
+    z.object({ engine: z.literal('qwen'), speaker: QwenVoice }),
+    z.object({ engine: z.literal('kokoro'), speaker: KokoroVoice }),
     ReadAloudCloudConfig.extend({ engine: z.literal('cloud') })
   ])
 })

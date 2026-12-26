@@ -14,6 +14,12 @@ export function kokoroText(text: string): string {
     .trim()
 }
 
+// Qwen3-TTS reads everything but stumbles over a file's name: session.ts is said "session 点 T S".
+export function qwenText(text: string): string {
+  const dot = /\p{Script=Han}/u.test(text) ? ' 点 ' : ' dot '
+  return text.replace(/([A-Za-z][\w-]+)\.([a-z]{1,4})(?![\w.])/g, (_all, name: string, kind: string) => `${name}${dot}${spokenWords(kind).join(' ')}`)
+}
+
 function spokenWords(word: string): string[] {
   return word
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')

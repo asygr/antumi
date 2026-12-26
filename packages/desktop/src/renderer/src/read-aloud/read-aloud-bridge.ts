@@ -1,4 +1,4 @@
-import { ReadAloudInstallState, ReadAloudResult, type ReadAloudPreset, type ReadAloudRequest } from '../../../shared/read-aloud'
+import { ReadAloudInstallState, ReadAloudResult, type ReadAloudLocalModel, type ReadAloudPreset, type ReadAloudRequest } from '../../../shared/read-aloud'
 import { VoiceSecretState, type VoiceDownloadSource } from '../../../shared/voice'
 
 export function canReadAloud(): boolean {
@@ -8,20 +8,20 @@ export function canReadAloud(): boolean {
 const installState = (raw: unknown): ReadAloudInstallState | null => ReadAloudInstallState.safeParse(raw).data ?? null
 const secretState = (raw: unknown): VoiceSecretState | null => VoiceSecretState.safeParse(raw).data ?? null
 
-export async function getReadAloudInstallState(): Promise<ReadAloudInstallState | null> {
-  return installState(await window.antumi?.readAloudInstallState?.().catch(() => null))
+export async function getReadAloudInstallState(model: ReadAloudLocalModel): Promise<ReadAloudInstallState | null> {
+  return installState(await window.antumi?.readAloudInstallState?.(model).catch(() => null))
 }
 
-export async function installReadAloud(source: VoiceDownloadSource): Promise<ReadAloudInstallState | null> {
-  return installState(await window.antumi?.readAloudInstallStart?.({ source }).catch(() => null))
+export async function installReadAloud(model: ReadAloudLocalModel, source: VoiceDownloadSource): Promise<ReadAloudInstallState | null> {
+  return installState(await window.antumi?.readAloudInstallStart?.({ model, source }).catch(() => null))
 }
 
-export async function cancelReadAloudInstall(): Promise<void> {
-  await window.antumi?.readAloudInstallCancel?.().catch(() => {})
+export async function cancelReadAloudInstall(model: ReadAloudLocalModel): Promise<void> {
+  await window.antumi?.readAloudInstallCancel?.(model).catch(() => {})
 }
 
-export async function uninstallReadAloud(): Promise<ReadAloudInstallState | null> {
-  return installState(await window.antumi?.readAloudUninstall?.().catch(() => null))
+export async function uninstallReadAloud(model: ReadAloudLocalModel): Promise<ReadAloudInstallState | null> {
+  return installState(await window.antumi?.readAloudUninstall?.(model).catch(() => null))
 }
 
 export function onReadAloudInstallState(listener: (state: ReadAloudInstallState) => void): () => void {

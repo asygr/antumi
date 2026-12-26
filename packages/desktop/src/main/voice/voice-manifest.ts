@@ -211,3 +211,34 @@ export const KOKORO_ARCHIVE: VerifiedArchive = {
   sha256: '259c9c8bc906d6078e4e0570421885dabb68b539c2f970fcbb890a58eeaf3e9c',
   githubUrl: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2'
 }
+
+// Qwen3-TTS 0.6B (Apache 2.0) on speech.cpp (MIT). A graphics card makes it: on a processor alone it
+// says a sentence slower than it is heard, so the builds are the ones with Metal and Vulkan.
+const SPEECH_CPP_VERSION = '0.20.1'
+const speechCpp = (build: string, bytes: number, sha256: string): VerifiedArchive => ({
+  id: `speech-cpp-${build}`,
+  filename: `speech-${SPEECH_CPP_VERSION}-${build}.zip`,
+  bytes,
+  sha256,
+  githubUrl: `https://github.com/nyosegawa/speech.cpp/releases/download/v${SPEECH_CPP_VERSION}/speech-${SPEECH_CPP_VERSION}-${build}.zip`
+})
+
+export const QWEN_RUNTIMES: Record<VoiceRuntimePlatformKey, VerifiedArchive | null> = {
+  'win32-x64': speechCpp('windows-x64-vulkan', 21_354_414, 'a90f76ba7594bdb220557a745602df0082bc1742bcba5fee61fd108233b4ffc9'),
+  'darwin-arm64': speechCpp('macos-arm64-metal', 7_117_107, 'bb232656cb29c705590288d855c7182725324fa5dbc2852a921f301adfa4e690'),
+  'darwin-x64': null,
+  'linux-x64': speechCpp('linux-x64-vulkan', 33_843_355, 'b1a2efefd7887ccd2f1891a4e0e92a69b626ed6094a7d7bae32d3d86cf59002a')
+}
+
+export const QWEN_MODEL = {
+  filename: 'Qwen3-TTS-12Hz-0.6B-CustomVoice-Q6_K.gguf',
+  bytes: 994_183_424,
+  sha256: '417a2e42aaa992cc1d3eb8aad48fe5bafa78af0c3eaeccc0d8c068a20d4045c5'
+}
+
+export function qwenModelUrls(source: VoiceDownloadSource): { label: string; url: string }[] {
+  const file = `sakasegawa/Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF/resolve/main/${QWEN_MODEL.filename}`
+  const mirror = { label: 'HF-Mirror', url: `https://hf-mirror.com/${file}` }
+  const official = { label: 'Hugging Face', url: `https://huggingface.co/${file}` }
+  return source === 'mirror' ? [mirror, official] : [official, mirror]
+}

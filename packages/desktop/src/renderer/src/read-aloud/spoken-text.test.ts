@@ -40,6 +40,13 @@ describe('speechPieces', () => {
     expect(Math.max(...pieces.map((piece) => piece.length))).toBeGreaterThan(100)
   })
 
+  it('starts with the first clause for a voice that keeps up', () => {
+    const text = '登录超时的问题修好了，原因是两个请求同时刷新登录状态，后到的把先到的覆盖了。三个测试全部通过。'
+    expect(speechPieces(text, true)[0]).toBe('登录超时的问题修好了，')
+    expect(speechPieces(text, true).join('')).toBe(text)
+    expect(speechPieces('好的，改完了。', true)).toEqual(['好的，改完了。'])
+  })
+
   it('stops a heading or an item that has no stop of its own', () => {
     expect(speechPieces('结果\n第一条')).toEqual(['结果。第一条。'])
     expect(speechPieces('Done\nAll tests pass')).toEqual(['Done. All tests pass.'])

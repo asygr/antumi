@@ -54,7 +54,7 @@ import { WALLPAPER_DIALOG_EXTENSIONS, WALLPAPER_SCHEME, MAX_WALLPAPER_BYTES } fr
 import { VoiceApiKeySaveRequest, VoiceApiPreset, VoiceDownloadRequest, VoiceQuotaQueryRequest, VoiceTestApiRequest, VoiceTranscribeRequest } from '../shared/voice'
 import { VoiceService, isMainVoicePermissionAllowed } from './voice/voice-service'
 import { ReadAloudService } from './voice/read-aloud-service'
-import { ReadAloudInstallRequest, ReadAloudKeySaveRequest, ReadAloudPreset, ReadAloudRequest } from '../shared/read-aloud'
+import { ReadAloudInstallRequest, ReadAloudKeySaveRequest, ReadAloudLocalModel, ReadAloudPreset, ReadAloudRequest } from '../shared/read-aloud'
 
 // The built-in browser: its tabs live here, in main, so a window closing or its renderer going
 // never touches a page an agent is on. The slot puts the one on show into the window that asked.
@@ -698,15 +698,22 @@ ipcMain.handle('antumi:voice-open-external', async (event, url: unknown) => {
 })
 
 // Reading replies aloud: main makes the sound, a piece at a time, and the window plays it.
-ipcMain.handle('antumi:read-aloud-install-state', (event) => validVoiceSender(event) ? readAloudService.runtime.getState() : null)
+ipcMain.handle('antumi:read-aloud-install-state', (event, model: unknown) => {
+  const parsed = ReadAloudLocalModel.safeParse(model)
+  return validVoiceSender(event) && parsed.success ? readAloudService.getInstallState(parsed.data) : null
+})
 ipcMain.handle('antumi:read-aloud-install-start', (event, payload: unknown) => {
   const parsed = ReadAloudInstallRequest.safeParse(payload)
-  return validVoiceSender(event) && parsed.success ? readAloudService.install(parsed.data.source) : null
+  return validVoiceSender(event) && parsed.success ? readAloudService.install(parsed.data.model, parsed.data.source) : null
 })
-ipcMain.handle('antumi:read-aloud-install-cancel', (event) => {
-  if (validVoiceSender(event)) readAloudService.runtime.cancel()
+ipcMain.handle('antumi:read-aloud-install-cancel', async (event, model: unknown) => {
+  const parsed = ReadAloudLocalModel.safeParse(model)
+  if (validVoiceSender(event) && parsed.success) await readAloudService.cancelInstall(parsed.data)
 })
-ipcMain.handle('antumi:read-aloud-uninstall', (event) => validVoiceSender(event) ? readAloudService.uninstall() : null)
+ipcMain.handle('antumi:read-aloud-uninstall', (event, model: unknown) => {
+  const parsed = ReadAloudLocalModel.safeParse(model)
+  return validVoiceSender(event) && parsed.success ? readAloudService.uninstall(parsed.data) : null
+})
 ipcMain.handle('antumi:read-aloud-secret-state', (event, preset: unknown) => {
   const parsed = ReadAloudPreset.safeParse(preset)
   return validVoiceSender(event) && parsed.success ? readAloudService.getSecretState(parsed.data) : null

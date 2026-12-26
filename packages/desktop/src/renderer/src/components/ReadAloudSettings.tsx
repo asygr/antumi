@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { READ_ALOUD_LOCAL_VOICES, READ_ALOUD_PRESET_INFO, READ_ALOUD_PRESETS, ReadAloudLocalVoice, ReadAloudPreset, type ReadAloudEngine } from '../../../shared/read-aloud'
+import { KokoroVoice, QwenVoice, READ_ALOUD_PRESET_INFO, READ_ALOUD_PRESETS, ReadAloudLocalModel, ReadAloudPreset, type ReadAloudEngine } from '../../../shared/read-aloud'
 import { askConfirm } from '../confirm-dialog'
 import { t } from '../i18n'
 import { setPreference, usePreferences } from '../preferences'
 import { cancelReadAloudInstall, installReadAloud, saveReadAloudKey, uninstallReadAloud } from '../read-aloud/read-aloud-bridge'
 import { readAloud, stopReading, useReading } from '../read-aloud/read-aloud-player'
 import type { ReadAloudPreferences } from '../read-aloud/read-aloud-preferences'
-import { askReadAloudSecret, followReadAloudInstall, isReady, setReadAloudSecret, useReadAloudReadiness } from '../read-aloud/read-aloud-readiness'
+import { askReadAloudSecret, followReadAloudInstall, isReady, localModelOf, setReadAloudSecret, useReadAloudReadiness } from '../read-aloud/read-aloud-readiness'
 import { openVoiceExternalLink } from '../voice/voice-bridge'
 import { publishVoiceSecretState } from '../voice/voice-readiness'
 import { formatBytes } from '../wire-entries'
@@ -26,7 +26,7 @@ export function ReadAloudSettings() {
   const previewing = useReading(({ reading }) => reading?.key === PREVIEW)
   useEffect(followReadAloudInstall, [])
   // A preview says what the page is set to now, so a change to that ends it, as leaving does.
-  useEffect(() => () => { if (useReading.getState().reading?.key === PREVIEW) stopReading() }, [prefs.engine, prefs.localVoice, prefs.preset, prefs.voice, prefs.model, prefs.baseUrl])
+  useEffect(() => () => { if (useReading.getState().reading?.key === PREVIEW) stopReading() }, [prefs.engine, prefs.localModel, prefs.qwenVoice, prefs.kokoroVoice, prefs.preset, prefs.voice, prefs.model, prefs.baseUrl])
   return (
     <div className="voice-settings-stack">
       <SettingsGroup title={t('ReadAloud.sectionReading')} icon={<SpeakerIcon />}>
@@ -71,23 +71,58 @@ export function ReadAloudSettings() {
   )
 }
 
+const qwenVoiceLabel = (voice: QwenVoice): string => {
+  switch (voice) {
+    case 'vivian': return t('ReadAloud.voiceVivian')
+    case 'serena': return t('ReadAloud.voiceSerena')
+    case 'dylan': return t('ReadAloud.voiceDylan')
+    case 'uncle_fu': return t('ReadAloud.voiceUncleFu')
+    case 'eric': return t('ReadAloud.voiceEric')
+    case 'ryan': return t('ReadAloud.voiceRyan')
+    case 'aiden': return t('ReadAloud.voiceAiden')
+  }
+}
+
+const kokoroVoiceLabel = (voice: KokoroVoice): string => {
+  const number = voice.slice(-1)
+  return voice.startsWith('female') ? t('ReadAloud.femaleVoice', { number }) : t('ReadAloud.maleVoice', { number })
+}
+
 function LocalRows({ prefs }: { prefs: ReadAloudPreferences }) {
-  const install = useReadAloudReadiness((state) => state.install)
+  const model = useReadAloudReadiness((state) => localModelOf(prefs, state))
+  const install = useReadAloudReadiness((state) => state.installs[model])
+  // Where only one runs there is nothing to pick.
+  const pickable = useReadAloudReadiness((state) => state.installs.qwen?.supported ?? false)
   const status = !install ? null
     : !install.supported ? t('ReadAloud.statusUnsupported')
     : install.ready ? t('ReadAloud.statusReady', { size: formatBytes(install.diskBytes) })
     : t('ReadAloud.statusMissing', { size: formatBytes(install.bytesTotal) })
   const progress = install?.downloading && install.bytesTotal > 0 ? Math.min(100, Math.round((install.bytesDownloaded / install.bytesTotal) * 100)) : 0
   const uninstall = async () => {
-    if (await askConfirm({ message: t('ReadAloud.uninstallConfirm'), confirm: t('Voice.uninstallLocal'), danger: true })) await uninstallReadAloud()
+    if (await askConfirm({ message: t('ReadAloud.uninstallConfirm'), confirm: t('Voice.uninstallLocal'), danger: true })) await uninstallReadAloud(model)
   }
   return (
     <>
+      {pickable && (
+        <SettingsRow
+          label={t('ReadAloud.modelLabel')}
+          control={() => (
+            <ChatPicker
+              label={t('ReadAloud.modelLabel')} placeholder={t('ReadAloud.modelLabel')} value={model} size="large"
+              options={[{ value: 'qwen', label: t('ReadAloud.modelQwen') }, { value: 'kokoro', label: t('ReadAloud.modelKokoro') }]}
+              onChange={(value) => {
+                const picked = ReadAloudLocalModel.safeParse(value)
+                if (picked.success) patch({ localModel: picked.data })
+              }}
+            />
+          )}
+        />
+      )}
       <SettingsRow
-        label={t('ReadAloud.localLabel')}
+        label={model === 'qwen' ? 'Qwen3-TTS' : 'Kokoro'}
         description={
           <>
-            {t('ReadAloud.localDescription')}
+            {model === 'qwen' ? t('ReadAloud.qwenDescription') : t('ReadAloud.kokoroDescription')}
             {install?.downloading && (
               <span className="voice-progress read-aloud-progress">
                 <span className="voice-progress-meta">
@@ -97,15 +132,15 @@ function LocalRows({ prefs }: { prefs: ReadAloudPreferences }) {
                 <span className="voice-progress-track"><span className="voice-progress-fill" style={{ width: `${progress}%` }} /></span>
               </span>
             )}
-            {install?.error && <span className="voice-settings-inline-error" role="alert">{install.error}</span>}
+            {(install?.noGraphicsCard || install?.error) && <span className="voice-settings-inline-error" role="alert">{install.noGraphicsCard ? t('ReadAloud.noGraphicsCard') : install.error}</span>}
           </>
         }
         control={() => (
           <div className="voice-settings-actions">
             {status && !install?.downloading && <span className="voice-settings-status-pill" data-tone={install?.ready ? 'ready' : !install?.supported ? 'warning' : undefined}>{status}</span>}
             {install?.downloading
-              ? <button type="button" className="button" onClick={() => void cancelReadAloudInstall()}>{t('Voice.cancelDownload')}</button>
-              : install?.supported && !install.ready && <button type="button" className="button primary" onClick={() => void installReadAloud(prefs.downloadSource)}>{t('ReadAloud.download')}</button>}
+              ? <button type="button" className="button" onClick={() => void cancelReadAloudInstall(model)}>{t('Voice.cancelDownload')}</button>
+              : install?.supported && !install.ready && <button type="button" className="button primary" onClick={() => void installReadAloud(model, prefs.downloadSource)}>{t('ReadAloud.download')}</button>}
             {install && !install.downloading && install.diskBytes > 0 && <button type="button" className="button ghost" onClick={() => void uninstall()}>{t('Voice.uninstallLocal')}</button>}
           </div>
         )}
@@ -117,7 +152,7 @@ function LocalRows({ prefs }: { prefs: ReadAloudPreferences }) {
           control={() => (
             <ChatPicker
               label={t('Voice.downloadSourceLabel')} placeholder={t('Voice.sourceMirror')} value={prefs.downloadSource} size="large"
-              options={[{ value: 'mirror', label: t('Voice.sourceMirror') }, { value: 'github', label: t('Voice.sourceGithub') }]}
+              options={[{ value: 'mirror', label: t('Voice.sourceMirror') }, { value: 'github', label: t('ReadAloud.sourceOfficial') }]}
               onChange={(source) => patch({ downloadSource: source === 'github' ? 'github' : 'mirror' })}
             />
           )}
@@ -125,19 +160,23 @@ function LocalRows({ prefs }: { prefs: ReadAloudPreferences }) {
       )}
       <SettingsRow
         label={t('ReadAloud.voiceLabel')}
-        control={() => (
-          <ChatPicker
-            label={t('ReadAloud.voiceLabel')} placeholder={t('ReadAloud.voiceLabel')} value={prefs.localVoice} size="large"
-            options={Object.keys(READ_ALOUD_LOCAL_VOICES).map((value) => {
-              const number = value.slice(-1)
-              return { value, label: value.startsWith('female') ? t('ReadAloud.femaleVoice', { number }) : t('ReadAloud.maleVoice', { number }) }
-            })}
-            onChange={(value) => {
-              const speaker = ReadAloudLocalVoice.safeParse(value)
-              if (speaker.success) patch({ localVoice: speaker.data })
-            }}
-          />
-        )}
+        control={() => model === 'qwen'
+          ? <ChatPicker
+              key="qwen" label={t('ReadAloud.voiceLabel')} placeholder={t('ReadAloud.voiceLabel')} value={prefs.qwenVoice} size="large"
+              options={QwenVoice.options.map((value) => ({ value, label: qwenVoiceLabel(value) }))}
+              onChange={(value) => {
+                const voice = QwenVoice.safeParse(value)
+                if (voice.success) patch({ qwenVoice: voice.data })
+              }}
+            />
+          : <ChatPicker
+              key="kokoro" label={t('ReadAloud.voiceLabel')} placeholder={t('ReadAloud.voiceLabel')} value={prefs.kokoroVoice} size="large"
+              options={KokoroVoice.options.map((value) => ({ value, label: kokoroVoiceLabel(value) }))}
+              onChange={(value) => {
+                const voice = KokoroVoice.safeParse(value)
+                if (voice.success) patch({ kokoroVoice: voice.data })
+              }}
+            />}
       />
     </>
   )

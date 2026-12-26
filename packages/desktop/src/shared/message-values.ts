@@ -7440,8 +7440,20 @@ export interface MessageValues {
   "ReadAloud.maleVoice": { number: unknown }
   "ReadAloud.femaleNamed": { name: unknown }
   "ReadAloud.maleNamed": { name: unknown }
-  "ReadAloud.localLabel": NoValues
-  "ReadAloud.localDescription": NoValues
+  "ReadAloud.modelLabel": NoValues
+  "ReadAloud.modelQwen": NoValues
+  "ReadAloud.modelKokoro": NoValues
+  "ReadAloud.qwenDescription": NoValues
+  "ReadAloud.kokoroDescription": NoValues
+  "ReadAloud.noGraphicsCard": NoValues
+  "ReadAloud.sourceOfficial": NoValues
+  "ReadAloud.voiceVivian": NoValues
+  "ReadAloud.voiceSerena": NoValues
+  "ReadAloud.voiceDylan": NoValues
+  "ReadAloud.voiceUncleFu": NoValues
+  "ReadAloud.voiceEric": NoValues
+  "ReadAloud.voiceRyan": NoValues
+  "ReadAloud.voiceAiden": NoValues
   "ReadAloud.statusReady": { size: unknown }
   "ReadAloud.statusMissing": { size: unknown }
   "ReadAloud.statusUnsupported": NoValues

@@ -4,13 +4,14 @@ import { mkdir, readFile, unlink } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { ReadAloudResult } from '../../shared/read-aloud'
-import { kokoroText } from './kokoro-text'
+import { kokoroText } from './model-text'
 import { sherpaRuntimeEnv } from './sherpa-runner'
-import type { InstalledSpeech, SpeechModel } from './speech-runtime'
+import type { KokoroModel } from './kokoro'
+import type { ResolvedLocalRuntime } from './sherpa-runtime'
 
 const TIMEOUT_MS = 120_000
 
-export function speechArgs(model: SpeechModel, speaker: number, output: string, text: string, threads: number): string[] {
+export function kokoroArgs(model: KokoroModel, speaker: number, output: string, text: string, threads: number): string[] {
   return [
     `--kokoro-model=${model.model}`,
     `--kokoro-voices=${model.voices}`,
@@ -26,14 +27,14 @@ export function speechArgs(model: SpeechModel, speaker: number, output: string, 
 }
 
 // One process a piece, gone once it is said: no memory is held between readings.
-export async function speakLocally({ runtime, model }: InstalledSpeech, speaker: number, text: string, platform: string, signal: AbortSignal): Promise<ReadAloudResult> {
+export async function speakWithKokoro({ runtime, model }: { runtime: ResolvedLocalRuntime; model: KokoroModel }, speaker: number, text: string, platform: string, signal: AbortSignal): Promise<ReadAloudResult> {
   const spoken = kokoroText(text)
   if (!/[\p{L}\p{N}]/u.test(spoken)) return { ok: false, code: 'invalid-response', message: 'Nothing to say' }
   const dir = path.join(os.tmpdir(), 'antumi-voice')
   await mkdir(dir, { recursive: true, mode: 0o700 })
   const output = path.join(dir, `${randomUUID()}.wav`)
   try {
-    const { code, stderr } = await run(runtime.executable, speechArgs(model, speaker, output, spoken, os.cpus().length / 2), sherpaRuntimeEnv(runtime, platform), signal)
+    const { code, stderr } = await run(runtime.executable, kokoroArgs(model, speaker, output, spoken, os.cpus().length / 2), sherpaRuntimeEnv(runtime, platform), signal)
     if (code !== 0) return { ok: false, code: 'process-failed', message: stderr.trim().split(/\r?\n/).slice(-3).join(' ').slice(0, 240) || `sherpa-onnx exited with code ${String(code)}` }
     return { ok: true, audio: new Uint8Array(await readFile(output)), type: 'audio/wav' }
   } catch (error) {
