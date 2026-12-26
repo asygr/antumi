@@ -1,6 +1,6 @@
 import type { AgentProfile, WorkFailureNotice, WorkFailureReason } from '@antumi/protocol'
 import { randomUUID } from 'node:crypto'
-import { squadReaderMode, agentBypassMode, agentDescriptor, agentMode, narrowerThanCaller, SQUAD_TOOL_NAMES, takesWork, agentSupportsSquadPlanning, checkSquadStart, ChatPermissionMode, SquadFields, squadMemberMode, squadMemberOwnMode, squadTeamMode, squadTakesMode, squadTeamModes, restorePermissionMode, squadWorkOpen, squadWorkActive, type AgentKind, type ChatItem, type Conversation, type Squad, type SquadPlanRef, type SquadRun, type SquadWork, type Task, type TaskLaunchOptions } from '@antumi/protocol'
+import { squadReaderMode, agentBypassMode, agentDescriptor, agentMode, narrowerThanCaller, SQUAD_TOOL_NAMES, takesWork, agentSupportsSquadPlanning, checkSquadStart, ChatPermissionMode, SquadFields, squadMemberMode, squadMemberOwnMode, squadTeamMode, squadTakesMode, squadTeamModes, restorePermissionMode, squadWorkOpen, squadWorkActive, type AgentKind, type ChatItem, type Conversation, type Squad, type SquadMember, type SquadPlanRef, type SquadRun, type SquadWork, type Task, type TaskLaunchOptions } from '@antumi/protocol'
 import { BACKGROUND_WAIT_MS, BackgroundWaits } from './background-work'
 import type { ConversationService } from './conversation-service'
 import { midTurn } from './delegation-delivery-service'
@@ -597,6 +597,36 @@ export class SquadService {
     })
   }
 
+  // The leader adds a member for this run, copied from an existing member. The saved team and
+  // later runs stay as they were.
+  async addMember(conversationId: string, fromMemberId: string, name: string, role?: string): Promise<SquadMember> {
+    const current = this.forLeader(conversationId)
+    return this.serially(current.id, async () => {
+      const run = this.store.run(current.id)
+      if (run.summary) throw new Rejection('squad-finishing')
+      const source = run.squad.members.find((each) => each.id === fromMemberId)
+      if (!source || source.id === run.squad.leaderId) throw new Rejection('squad-member-invalid')
+      if (run.squad.members.some((each) => each.name.toLowerCase() === name.toLowerCase())) throw new Rejection('squad-member-duplicate', '成员名称不能重复')
+      const member: SquadMember = { ...source, id: randomUUID(), name, ...(role === undefined ? {} : { role }) }
+      this.memberAllowed(member)
+      if (member.capability === 'develop') {
+        const mode = await this.developMode(member, run.permissionMode, run.allowBypass)
+        await this.chats.validateStartOptions(member.agent, { model: member.model, effort: member.effort, permissionMode: mode }, providerOf(member))
+        this.announce(this.store.patchRun(run.id, {
+          squad: { ...run.squad, members: [...run.squad.members, member] },
+          memberModes: { ...run.memberModes, [member.id]: mode }
+        }))
+      } else {
+        await this.chats.validateStartOptions(member.agent, {
+          model: member.model, effort: member.effort,
+          permissionMode: squadReaderMode(member.agent, run.permissionMode, run.allowBypass)
+        }, providerOf(member))
+        this.announce(this.store.patchRun(run.id, { squad: { ...run.squad, members: [...run.squad.members, member] } }))
+      }
+      return member
+    })
+  }
+
   // Work from now on runs in the new mode, and work under way switches to it, as the leader does:
   // read-only work and the leader are held to their part by their instructions, not by a mode. A
   // developer with a mode of its own keeps the one it has in this run, a switch by hand included;
@@ -718,15 +748,18 @@ export class SquadService {
   // where auto is what it would take, as auto alone hangs on the model.
   private async developModes(squad: Squad, team: ChatPermissionMode | undefined, allowBypass: boolean): Promise<Record<string, ChatPermissionMode>> {
     const modes: Record<string, ChatPermissionMode> = {}
-    const allowed = (agent: AgentKind, offered: readonly ChatPermissionMode[]) => offered.filter((mode) => allowBypass || mode !== agentBypassMode(agent))
     for (const member of squad.members) {
       if (member.id === squad.leaderId || member.capability !== 'develop') continue
-      const offered = allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member)))
-      const mode = squadMemberMode(member, offered.includes('auto') ? offered : [...offered, 'auto'], team)
-      modes[member.id] = mode !== 'auto' || offered.includes('auto') ? mode
-        : squadMemberMode(member, allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member), member.model)), team)
+      modes[member.id] = await this.developMode(member, team, allowBypass)
     }
     return modes
+  }
+  private async developMode(member: Member, team: ChatPermissionMode | undefined, allowBypass: boolean): Promise<ChatPermissionMode> {
+    const allowed = (agent: AgentKind, offered: readonly ChatPermissionMode[]) => offered.filter((mode) => allowBypass || mode !== agentBypassMode(agent))
+    const offered = allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member)))
+    const mode = squadMemberMode(member, offered.includes('auto') ? offered : [...offered, 'auto'], team)
+    return mode !== 'auto' || offered.includes('auto') ? mode
+      : squadMemberMode(member, allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member), member.model)), team)
   }
 
   // Resume from the run's snapshot, even if the task was started with a different model.

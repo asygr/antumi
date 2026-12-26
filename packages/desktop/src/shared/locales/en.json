@@ -2152,6 +2152,7 @@
     "workList": "Check work on hand",
     "squadRoster": "View team roster",
     "squadDispatch": "Assign team work",
+    "squadAddMember": "Add team member",
     "squadSteer": "Pass on to team member",
     "squadFinish": "Submit team result",
     "resultCount": "{count} {count, plural, one {result} other {results}}",

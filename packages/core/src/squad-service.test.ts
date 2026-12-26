@@ -1484,6 +1484,25 @@ describe('squad execution', () => {
     expect(brief).toContain('正同时在这个工作区改文件的成员：Build（src/api）')
   })
 
+  it('lets the leader add members to this run for parallel work, without changing the saved team', async () => {
+    await start()
+    const added = await squads.addMember(leaderId(), id(2), 'Build 2', 'second implement')
+    expect(added).toMatchObject({ name: 'Build 2', agent: 'claude', capability: 'develop', role: 'second implement' })
+    expect(added.id).not.toBe(id(2))
+    expect(current().squad.members.map((member) => member.name)).toContain('Build 2')
+    expect(store.get(squad.id).members.map((member) => member.name)).not.toContain('Build 2')
+    const api = await squads.dispatch(leaderId(), id(2), 'Build the API', 'develop', undefined, ['src/api'])
+    const web = await squads.dispatch(leaderId(), added.id, 'Build the page', 'develop', undefined, ['src/web'])
+    await releaseLeader()
+    await waitFor(() => current().works.filter((work) => work.state === 'running').length === 2)
+    expect(current().works.find((work) => work.id === api.id)?.state).toBe('running')
+    expect(current().works.find((work) => work.id === web.id)?.state).toBe('running')
+    expect(current().memberModes?.[added.id]).toBe('ask')
+    await expect(squads.addMember(leaderId(), id(2), 'Build 2')).rejects.toMatchObject({ reason: 'squad-member-duplicate' })
+    await expect(squads.addMember(leaderId(), id(1), 'Lead 2')).rejects.toMatchObject({ reason: 'squad-member-invalid' })
+    await expect(squads.addMember(current().works[0]!.conversationId!, id(2), 'Build 3')).rejects.toMatchObject({ reason: 'squad-not-leader' })
+  })
+
   it('queues a developer whose directories overlap one at work, or that claims none', async () => {
     await start()
     const api = await squads.dispatch(leaderId(), id(2), 'Build the API', 'develop', undefined, ['src/api'])

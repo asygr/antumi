@@ -2152,6 +2152,7 @@
     "workList": "Verificar trabalhos disponíveis",
     "squadRoster": "Ver membros da equipe",
     "squadDispatch": "Atribuir trabalho em equipe",
+    "squadAddMember": "Adicionar membro à equipe",
     "squadSteer": "Passar para o membro da equipe",
     "squadFinish": "Enviar resultado da equipe",
     "resultCount": "{count} {count, plural, one {resultado} other {resultados}}",

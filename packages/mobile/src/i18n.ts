@@ -616,7 +616,7 @@ const zh = {
     skillList: '查看技能', skillSearch: '搜索技能', skillInstall: '安装技能', skillSetActivation: '设置技能启用范围', commandList: '查看聊天命令', commandCreate: '创建聊天命令',
     commandUpdate: '修改聊天命令', agentList: '查看可委派智能体', agentDispatch: '委派智能体', agentStatus: '查看委派进度', agentCancel: '取消委派', agentResume: '继续委派', agentSteer: '转达给委派成员', agentReply: '回答委派成员', agentAskCaller: '向主会话提问',
     askUser: '给用户留问题', wakeMe: '约一次叫醒', wakeCancel: '取消叫醒', propose: '提议创建',
-    squadRoster: '查看团队成员', squadDispatch: '分派团队工作', squadSteer: '转达给团队成员', squadFinish: '提交团队成果', pullRequestStatus: '查看 PR 状态', pullRequestCreate: '创建 PR', pullRequestWatch: '盯 PR'
+    squadRoster: '查看团队成员', squadDispatch: '分派团队工作', squadAddMember: '新增团队成员', squadSteer: '转达给团队成员', squadFinish: '提交团队成果', pullRequestStatus: '查看 PR 状态', pullRequestCreate: '创建 PR', pullRequestWatch: '盯 PR'
   },
   runReadFiles: '读取 {count} 个文件',
   listSeparator: '，',
@@ -1482,7 +1482,7 @@ const en: Strings = {
     skillList: 'List skills', skillSearch: 'Search skills', skillInstall: 'Install skills', skillSetActivation: 'Set skill activation', commandList: 'List chat commands', commandCreate: 'Create chat command',
     commandUpdate: 'Update chat command', agentList: 'List callable agents', agentDispatch: 'Delegate to agent', agentStatus: 'Check delegations', agentCancel: 'Cancel delegation', agentResume: 'Resume delegation', agentSteer: 'Pass on to delegated member', agentReply: 'Answer delegated member', agentAskCaller: 'Ask the caller',
     askUser: 'Ask the user', wakeMe: 'Book a wake-up', wakeCancel: 'Cancel a wake-up', propose: 'Propose something to create',
-    squadRoster: 'View team roster', squadDispatch: 'Assign team work', squadSteer: 'Pass on to team member', squadFinish: 'Submit team result', pullRequestStatus: 'Check PR status', pullRequestCreate: 'Create PR', pullRequestWatch: 'Watch PR'
+    squadRoster: 'View team roster', squadDispatch: 'Assign team work', squadAddMember: 'Add team member', squadSteer: 'Pass on to team member', squadFinish: 'Submit team result', pullRequestStatus: 'Check PR status', pullRequestCreate: 'Create PR', pullRequestWatch: 'Watch PR'
   },
   runReadFiles: 'Read {count} files',
   listSeparator: ', ',
