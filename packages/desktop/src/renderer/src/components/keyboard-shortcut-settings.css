@@ -15,7 +15,7 @@
 .keyboard-shortcut-disable:disabled { visibility: hidden; }
 .keyboard-shortcut-settings .settings-row-text { flex: 1 1 200px; }
 .keyboard-shortcut-controls { flex-wrap: wrap; }
-.keyboard-shortcut-binding { min-width: 110px; padding: 0 14px; font-size: 13px; }
+.keyboard-shortcut-binding { min-width: 110px; padding: 0 14px; font-size: 14px; }
 .keyboard-shortcut-binding[aria-pressed='true'] { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--focus); color: var(--accent); }
 .keyboard-shortcut-binding[data-unbound] { color: var(--text-muted); }
 /* Use interface font, normal letter contrast and readable size so ⌘, ⌥, ⇧ and punctuation are crisp instead of mono's tiny glyphs. */
@@ -41,7 +41,7 @@
   background: var(--surface);
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.04em;

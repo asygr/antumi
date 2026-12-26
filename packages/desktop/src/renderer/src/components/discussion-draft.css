@@ -57,7 +57,7 @@
 .discussion-draft-format-icon { display: inline-grid; place-items: center; color: var(--text-muted); }
 .discussion-draft-format-icon svg { width: 16px; height: 16px; }
 .discussion-draft-format-card[aria-checked='true'] .discussion-draft-format-icon { color: var(--accent); }
-.discussion-draft-format-name { font-size: 13px; font-weight: 600; }
+.discussion-draft-format-name { font-size: 14px; font-weight: 600; }
 
 /* A face on a light disc, opaque so faces can overlap. */
 .discussion-draft-face {
@@ -98,7 +98,7 @@
 .discussion-draft-card-main:disabled { cursor: default; opacity: 0.6; }
 .discussion-draft-card[data-unavailable] .discussion-draft-card-main { border-color: var(--danger); }
 .discussion-draft-card-text { display: flex; flex-direction: column; min-width: 0; }
-.discussion-draft-card-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.discussion-draft-card-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; }
 .discussion-draft-card-label,
 .discussion-draft-card-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .discussion-draft-card-sub { color: var(--text-muted); font-size: 12px; }
@@ -133,7 +133,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
