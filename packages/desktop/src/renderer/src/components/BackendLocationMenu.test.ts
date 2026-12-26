@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
+import type { ConnectedHost, HostKey } from '../../../shared/backend-location'
 import { hostStatus } from '../backend-location-labels'
 import { shownHosts, useShownHosts } from '../host-filter'
 import { coreOf, removeHost } from '../hosts'
@@ -50,7 +51,7 @@ describe('the project and chat filter in the menu', () => {
     renderToStaticMarkup(createElement(BackendLocationMenuItems, {
       hosts,
       filter: shownHosts([HERE, BOX], hidden),
-      onManage: () => {}
+      onOpen: () => {}
     }))
   const checked = (html: string) => [...html.matchAll(/role="menuitemcheckbox"[^>]*aria-checked="true"/g)]
   const unchecked = (html: string) => [...html.matchAll(/role="menuitemcheckbox"[^>]*aria-checked="false"/g)]
@@ -70,7 +71,7 @@ describe('the project and chat filter in the menu', () => {
 
   it('checks every computer by default, keeping each one’s state', () => {
     const html = rows()
-    expect(html).toContain('筛选项目和对话')
+    expect(html).toContain('筛选项目和会话')
     expect(html).toContain('全部电脑')
     expect(checked(html)).toHaveLength(3)
     expect(unchecked(html)).toHaveLength(0)
@@ -83,23 +84,50 @@ describe('the project and chat filter in the menu', () => {
     expect(checked(html)).toHaveLength(1)
     expect(unchecked(html)).toHaveLength(2)
     // The one still shown cannot be left out; the hidden one can be checked again.
-    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="true" aria-disabled="true"[^>]*>(?:(?!<\/button>).)*box/s)
-    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="false"[^>]*>(?:(?!<\/button>).)*本机/s)
+    expect(html).toMatch(/aria-checked="true"[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*box/s)
+    expect(html).not.toMatch(/aria-checked="false"[^>]*disabled=""/)
   })
 
-  it('still says why a computer cannot be filtered, and disables its row', () => {
+  // The rows as drawn, and what clicking one opens in the settings.
+  const drawn = (hosts: ConnectedHost[], listed: HostKey[]) => {
+    const opened: (HostKey | null)[] = []
+    const place = container()
+    const root = createRoot(place.element)
+    act(() => root.render(createElement(BackendLocationMenuItems, { hosts, filter: shownHosts(listed, []), onOpen: (host) => opened.push(host) })))
+    const row = (text: string) => {
+      const found = elements(place.node, (element) => element.getAttribute('role')?.startsWith('menuitem') === true && element.textContent.includes(text))[0]
+      if (!found) throw new Error(`no row ${text}`)
+      return found
+    }
+    return { opened, row, unmount: () => act(() => root.unmount()) }
+  }
+
+  it('opens the settings of one that has nothing to list', () => {
+    const failed = told('ssh:broken', 'failed')
     const alias = told('ssh:other', 'up', { sameAs: BOX })
-    const html = rows([], [told(HERE), told(BOX), NAS, alias])
-    // The off computer is unchecked and its row disabled, as is the alias of a computer already listed.
-    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="false"[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*服务器 nas/s)
-    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="true"[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*同一台电脑/s)
-    expect(html).toContain('未连接')
+    const { opened, row, unmount } = drawn([told(HERE), told(BOX), NAS, failed, alias], [HERE, BOX])
+    for (const text of ['nas', 'broken', '同一台电脑']) {
+      expect(row(text).getAttribute('role')).toBe('menuitem')
+      act(() => handler(row(text), 'onClick')({}))
+    }
+    expect(opened).toEqual([NAS.key, failed.key, alias.key])
+    expect(usePreferences.getState().conversationHiddenHosts).toEqual([])
+    unmount()
+  })
+
+  it('has nothing to filter while one computer is listed, and opens the settings of each', () => {
+    const { opened, row, unmount } = drawn([told(HERE), NAS], [HERE])
+    expect(() => row('全部电脑')).toThrow()
+    act(() => handler(row('本机'), 'onClick')({}))
+    act(() => handler(row('管理运行位置'), 'onClick')({}))
+    expect(opened).toEqual([HERE, null])
+    unmount()
   })
 
   it('toggles a computer as it is clicked', () => {
     function Harness() {
       const filter = useShownHosts('conversationHiddenHosts')
-      return createElement(BackendLocationMenuItems, { hosts: [told(HERE), told(BOX)], filter, onManage: () => {} })
+      return createElement(BackendLocationMenuItems, { hosts: [told(HERE), told(BOX)], filter, onOpen: () => {} })
     }
     const place = container()
     const root = createRoot(place.element)
