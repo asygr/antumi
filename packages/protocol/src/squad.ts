@@ -33,7 +33,14 @@ export type SquadMember = z.infer<typeof SquadMember>
 // process limits instead. A client from before (limit 8) refuses a larger team it reads from core.
 export const MIN_SQUAD_MEMBERS = 2
 
+export const SquadBadge = z.object({
+  icon: z.enum(['Rocket', 'ShieldCheck', 'Orbit', 'Zap', 'Mountain', 'Telescope', 'Gem', 'Blocks', 'Compass', 'Bot', 'Feather', 'FlaskConical', 'CodeXml', 'Cpu', 'Layers', 'Coffee', 'Sparkles', 'Globe', 'Fish', 'Waves', 'Anchor', 'Crown', 'Flame', 'Leaf']),
+  color: z.enum(['blue', 'purple', 'teal', 'orange', 'red', 'pink', 'green', 'yellow'])
+})
+export type SquadBadge = z.infer<typeof SquadBadge>
+
 export const SquadFields = z.object({
+  badge: SquadBadge.optional(),
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).default(''),
   instructions: z.string().trim().max(10000).default(''),

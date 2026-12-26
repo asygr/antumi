@@ -359,6 +359,8 @@ Type `@` in the input box, pick an agent and say clearly what to do. Once sent i
 
 ### Teams: lead, developers, reviewers
 
+Under **Agents → Teams**, search by team name, description or member. The total includes the lead. **New task** preselects the team and waits for you to confirm. Click the team badge to choose its icon and color, or use the shuffle button on its lower right to change both at random. To set up a team, enter its name and description at the top and select members in the chart to configure them. Choose **Create team** to save it. Further edits on the same page save automatically and apply to new tasks.
+
 **Agents → Teams → New team** pre-fills members as lead, developer and reviewer, each with its own agent and model. A team has at least 2 members and no upper limit, one of them the lead; running members are bounded by the agent concurrency limit and the rest queue. The lead is read-only and reads the code, makes the plan, assigns the work and summarizes; developers implement; reviewers check read-only.
 
 Team development can divide the work by folder, or let members change the same files at once in separate workspaces, each committing for the lead to merge. When a member fails or is stopped, the team panel shows the file changes it left behind; when a member needs your answer before it can hand back a result, the team panel and the pending dialog tell you.

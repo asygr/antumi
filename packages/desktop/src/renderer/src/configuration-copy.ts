@@ -1,3 +1,4 @@
+import { teamBadge } from './squad-badge'
 import { AgentProfileFields, DiscussionPresetFields, RoutineFields, SquadMember, type AgentProfile, type DiscussionPreset, type Routine, type Squad, type SquadFields } from '@antumi/protocol'
 import { t } from './i18n'
 
@@ -29,6 +30,7 @@ export function squadCopySeed(squad: Squad, squads: readonly Squad[], createId: 
   const leaderIndex = squad.members.findIndex((member) => member.id === squad.leaderId)
   return {
     name: copyName(squad.name, squads, 200),
+    badge: teamBadge(squad),
     description: squad.description,
     instructions: squad.instructions,
     members,

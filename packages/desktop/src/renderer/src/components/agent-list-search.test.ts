@@ -124,12 +124,23 @@ describe('agent list search boxes', () => {
   it('names the search above teams and keeps the new-team card', () => {
     let html = renderToStaticMarkup(createElement(SquadsView))
     expect(html).toContain('aria-label="搜索团队"')
-    expect(html).toContain('placeholder="按名称或描述搜索"')
+    expect(html).toContain('placeholder="搜索团队、用途或成员"')
     expect(html).toContain('新建团队')
 
     testCore.setState({ squads: { [squad.id]: squad } })
     html = renderToStaticMarkup(createElement(SquadsView))
     expect(html).toContain('Review team')
+    expect(html).toContain('共 2 人')
+    expect(html).toContain('队长 1 · 可改文件 1 · 只读成员 0')
+    expect(html).toContain('团队详情')
+    expect(html).toContain('新建任务')
+    expect(html).not.toContain('squad-card-new')
+    const large = { ...squad, members: [...squad.members, ...[23, 24, 25, 26].map((n) => ({ ...squad.members[1]!, id: id(n), name: 'Dev ' + n }))] }
+    testCore.setState({ squads: { [large.id]: large } })
+    const many = renderToStaticMarkup(createElement(SquadsView))
+    expect(many).toContain('共 6 人')
+    expect(many).toContain('squad-org-more">+2')
+    expect(many).toContain('Dev 25、Dev 26')
   })
 
   it('shows group chat configs tab with empty state, search, and ordered preset cards when supported', () => {

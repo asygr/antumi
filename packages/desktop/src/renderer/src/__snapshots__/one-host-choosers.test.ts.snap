@@ -193,7 +193,7 @@ exports[`a window on one host > draws the agents page squads as before 1`] = `
 <button type="button" role="radio" aria-checked="true" tabindex="0">Teams</button>
 </div>
 </div>
-<p class="muted">A read-only team lead breaks down tasks, assigns work, and summarizes results. Choose “Assign to team” when starting a task, or select the team as its assignee.</p>
+<p class="muted">See who does what or create a task for a team.</p>
 </div>
 <button type="button" class="button primary">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">New team</button>
@@ -208,11 +208,11 @@ exports[`a window on one host > draws the agents page squads as before 1`] = `
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 0</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>
-</div>
 <label class="list-search">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<input class="input" type="search" placeholder="Search by name or description" aria-label="Search teams" spellCheck="false" autoComplete="off" value=""/>
+<input class="input" type="search" placeholder="Search teams, descriptions or members" aria-label="Search teams" spellCheck="false" autoComplete="off" value=""/>
 </label>
+</div>
 <ul class="squad-cards squad-org-list">
 <li>
 <button type="button" class="squad-card squad-card-new">

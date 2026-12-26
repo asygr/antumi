@@ -101,7 +101,8 @@ function keepMemberModes(current: Squad, given: Record<string, unknown>): Record
   }
   return { ...given, members: given.members.map(withMode) }
 }
-const SquadCreateInput = z.object({ ...SquadFields.shape, members: z.array(SquadMemberInput).min(MIN_SQUAD_MEMBERS) }).strict()
+// Badge choices belong to the desktop picker, not the tool catalog sent to every agent.
+const SquadCreateInput = z.object({ ...SquadFields.shape, members: z.array(SquadMemberInput).min(MIN_SQUAD_MEMBERS) }).omit({ badge: true }).strict()
 const SquadUpdateInput = SquadCreateInput.partial().extend(EditId.shape).strict()
 // Desktop/core-internal conversation target fields (rich references, limit resume, plan approval) stay off MCP.
 const [ScheduleTaskTarget, ScheduleConversationTarget] = RequestedTarget.options
