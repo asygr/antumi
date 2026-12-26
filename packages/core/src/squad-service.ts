@@ -597,32 +597,26 @@ export class SquadService {
     })
   }
 
-  // The leader adds a member for this run, copied from an existing member. The saved team and
-  // later runs stay as they were.
+  // The leader adds a member to this run, copied from one that is in it: agent, model and the mode it
+  // works in now, the user's switch by hand included, so a copy never goes wider than its template.
+  // The saved team and later runs stay as they were.
   async addMember(conversationId: string, fromMemberId: string, name: string, role?: string): Promise<SquadMember> {
     const current = this.forLeader(conversationId)
     return this.serially(current.id, async () => {
-      const run = this.store.run(current.id)
+      const run = this.forLeader(conversationId)
       if (run.summary) throw new Rejection('squad-finishing')
       const source = run.squad.members.find((each) => each.id === fromMemberId)
       if (!source || source.id === run.squad.leaderId) throw new Rejection('squad-member-invalid')
       if (run.squad.members.some((each) => each.name.toLowerCase() === name.toLowerCase())) throw new Rejection('squad-member-duplicate', '成员名称不能重复')
+      this.memberAllowed(source)
       const member: SquadMember = { ...source, id: randomUUID(), name, ...(role === undefined ? {} : { role }) }
-      this.memberAllowed(member)
-      if (member.capability === 'develop') {
-        const mode = await this.developMode(member, run.permissionMode, run.allowBypass)
-        await this.chats.validateStartOptions(member.agent, { model: member.model, effort: member.effort, permissionMode: mode }, providerOf(member))
-        this.announce(this.store.patchRun(run.id, {
-          squad: { ...run.squad, members: [...run.squad.members, member] },
-          memberModes: { ...run.memberModes, [member.id]: mode }
-        }))
-      } else {
-        await this.chats.validateStartOptions(member.agent, {
-          model: member.model, effort: member.effort,
-          permissionMode: squadReaderMode(member.agent, run.permissionMode, run.allowBypass)
-        }, providerOf(member))
-        this.announce(this.store.patchRun(run.id, { squad: { ...run.squad, members: [...run.squad.members, member] } }))
-      }
+      const mode = run.memberModes?.[source.id]
+      const manual = manualMembers(run)
+      this.announce(this.store.patchRun(run.id, {
+        squad: { ...run.squad, members: [...run.squad.members, member] },
+        ...(mode ? { memberModes: { ...run.memberModes, [member.id]: mode } } : {}),
+        ...(manual.includes(source.id) ? { manualMemberIds: [...manual, member.id] } : {})
+      }))
       return member
     })
   }
@@ -748,18 +742,15 @@ export class SquadService {
   // where auto is what it would take, as auto alone hangs on the model.
   private async developModes(squad: Squad, team: ChatPermissionMode | undefined, allowBypass: boolean): Promise<Record<string, ChatPermissionMode>> {
     const modes: Record<string, ChatPermissionMode> = {}
+    const allowed = (agent: AgentKind, offered: readonly ChatPermissionMode[]) => offered.filter((mode) => allowBypass || mode !== agentBypassMode(agent))
     for (const member of squad.members) {
       if (member.id === squad.leaderId || member.capability !== 'develop') continue
-      modes[member.id] = await this.developMode(member, team, allowBypass)
+      const offered = allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member)))
+      const mode = squadMemberMode(member, offered.includes('auto') ? offered : [...offered, 'auto'], team)
+      modes[member.id] = mode !== 'auto' || offered.includes('auto') ? mode
+        : squadMemberMode(member, allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member), member.model)), team)
     }
     return modes
-  }
-  private async developMode(member: Member, team: ChatPermissionMode | undefined, allowBypass: boolean): Promise<ChatPermissionMode> {
-    const allowed = (agent: AgentKind, offered: readonly ChatPermissionMode[]) => offered.filter((mode) => allowBypass || mode !== agentBypassMode(agent))
-    const offered = allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member)))
-    const mode = squadMemberMode(member, offered.includes('auto') ? offered : [...offered, 'auto'], team)
-    return mode !== 'auto' || offered.includes('auto') ? mode
-      : squadMemberMode(member, allowed(member.agent, await this.chats.startModesFor(member.agent, providerOf(member), member.model)), team)
   }
 
   // Resume from the run's snapshot, even if the task was started with a different model.

@@ -14,7 +14,7 @@ const descriptions = {
   dispatch: '给当前团队成员派活，立即返回工作 ID。派活后结束回合，成员完成后系统自动唤醒队长。派新工作时不要传 retryOf；retryOf 只用于替换一次失败或取消的工作。',
   steer: '按派活返回的工作 ID（workId）向成员当前回合补充文字。工作已结束或不支持插话时返回错误，不会排队或另开回合。',
   finish: '队长提交整体成果及验证摘要。所有工作须处理完毕，当前回合成功结束后任务进入待验收。',
-  addMember: '以现有成员为模板，为本次运行新增一名成员（团队配置不变），返回新成员 ID；再用 dispatch 给它派活。'
+  addMember: '以现有的非队长成员为模板，为本次运行新增一名成员（团队配置不变），返回新成员 ID；再用 dispatch 给它派活。'
 }
 export type SquadTools = ReturnType<typeof squadToolsOverCore>
 export function squadToolsOverCore(withCore: <T>(action: (rpc: RpcConnection) => Promise<T>) => Promise<T>, conversationId: string, run: SquadRun, features: readonly string[]) {

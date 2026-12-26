@@ -988,6 +988,19 @@ describe('squad execution', () => {
       expect((await squads.setPermissionMode(current().id, 'ask')).memberModes).toEqual({ [id(2)]: 'acceptEdits', [id(3)]: 'ask' })
     })
 
+    it('gives a member the leader adds the mode its template works in now, the user\'s switch by hand included', async () => {
+      await squads.update(squad.id, developers({ permissionMode: 'acceptEdits' }))
+      const run = await start()
+      const work = await dispatch(id(2))
+      await releaseLeader()
+      await squads.setMemberMode(current().works.find((each) => each.id === work.id)!.conversationId!, 'ask')
+      const added = await squads.addMember(leaderId(), id(2), 'Build 2')
+      expect(current().memberModes?.[added.id]).toBe('ask')
+      // Kept from a later grant as the template's is.
+      const granted = await squads.grantBypass(run.id)
+      expect(granted.memberModes).toMatchObject({ [id(2)]: 'ask', [added.id]: 'ask' })
+    })
+
     it('saves only a mode the developer\'s agent offers', async () => {
       await expect(squads.update(squad.id, developers({}, { agent: 'cursor', permissionMode: 'acceptEdits' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported', message: expect.stringContaining('成员「') })
       await expect(squads.update(squad.id, developers({ permissionMode: 'plan' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported', message: expect.stringContaining('成员「') })

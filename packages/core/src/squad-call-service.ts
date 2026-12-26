@@ -50,12 +50,14 @@ export class SquadCallService {
   ownerWaits(callerId: string): boolean {
     return this.store.list(callerId).some((call) => this.waitingIn(call).length > 0)
   }
+  private latestRun(call: SquadCall): SquadRun | null {
+    try { return this.squads.runs(call.taskId)[0] ?? null } catch { return null }
+  }
   // The team's conversations that wait on the user now, by the member each is: its leader's, then
   // its members' in the order their work began. None once the call is over.
   private waitingIn(call: SquadCall): NonNullable<SquadCall['waiting']> {
     if (!squadCallOpen(call)) return []
-    let run: SquadRun | undefined
-    try { run = this.squads.runs(call.taskId)[0] } catch { return [] }
+    const run = this.latestRun(call)
     if (!run || run.state === 'review' || run.state === 'cancelled') return []
     const seats = [
       ...(run.leaderConversationId ? [{ conversationId: run.leaderConversationId, memberId: call.squad.leaderId }] : []),
@@ -64,12 +66,14 @@ export class SquadCallService {
     const asking = (id: string) => { try { return this.chats.get(id).chat?.turn === 'awaiting' } catch { return false } }
     return seats.filter((seat, index) => seats.findIndex((each) => each.conversationId === seat.conversationId) === index && asking(seat.conversationId))
   }
-  // A call as clients read it, with who of its team waits on the user.
+  // A call as clients read it, with who of its team waits on the user. Members its leader added to
+  // the run come after the team's own: clients look up in call.squad who is asking.
   private described(call: SquadCall): SquadCall {
     const waiting = this.waitingIn(call)
     if (squadCallOpen(call)) this.told.set(call.id, JSON.stringify(waiting))
     else this.told.delete(call.id)
-    return { ...call, waiting }
+    const added = waiting.length ? this.latestRun(call)?.squad.members.filter((member) => !call.squad.members.some((each) => each.id === member.id)) : null
+    return { ...call, waiting, ...(added?.length ? { squad: { ...call.squad, members: [...call.squad.members, ...added] } } : {}) }
   }
   starts(taskId: string): ReadonlyMap<string, string> {
     return new Map(this.store.forTask(taskId)?.sources.flatMap((source) => source.base ? [[source.path, source.base] as const] : []) ?? [])

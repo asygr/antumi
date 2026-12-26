@@ -300,6 +300,21 @@ describe('a chat invoking a team', () => {
     await waitFor(() => !calls.ownerWaits(parentId))
     await waitFor(() => JSON.stringify(told.at(-1)?.waiting) === '[]')
   })
+  it('names a member the leader added when it waits on the user', async () => {
+    const call = await dispatch()
+    await waitFor(() => store.get(call.id).state === 'running')
+    const leader = chats.get(squads.runs(call.taskId)[0]!.leaderConversationId!)
+    const added = await squads.addMember(leader.id, squad.members[1]!.id, 'Developer 2')
+    await squads.dispatch(leader.id, added.id, 'Implement the feature', 'develop')
+    daemon.emit(leader.sessionId!, { type: 'result', subtype: 'success', is_error: false, result: 'delegated', terminal_reason: 'completed', duration_ms: 5 })
+    await waitFor(() => squads.runs(call.taskId)[0]?.works[0]?.state === 'running')
+    const developer = chats.get(squads.runs(call.taskId)[0]!.works[0]!.conversationId!)
+    daemon.emit(developer.sessionId!, { type: 'control_request', request_id: 'ask-1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'rm -rf build' }, tool_use_id: 'toolu_ask-1' } })
+    await waitFor(() => calls.ownerWaits(parentId))
+    expect(teamCallsWaitingOnUser(calls.list(parentId)).map(({ conversationId, member }) => [conversationId, member.name])).toEqual([[developer.id, 'Developer 2']])
+    // The team as it was called is what a new run starts from.
+    expect(store.get(call.id).squad.members.map((member) => member.name)).not.toContain('Developer 2')
+  })
 
   it('propagates newly authorized bypass mode from the calling conversation to a running team, its leader included', async () => {
     const parent = await chats.create('claude', [repo], true, { permissionMode: 'acceptEdits' })
