@@ -566,6 +566,49 @@ export interface MessageValues {
   "AgentCoordinator.coordinatesHint": NoValues
   "AgentCoordinator.unattendedHint": NoValues
   "AgentCoordinator.confirm": { name: unknown }
+  "SquadBadge.Rocket": NoValues
+  "SquadBadge.ShieldCheck": NoValues
+  "SquadBadge.Orbit": NoValues
+  "SquadBadge.Zap": NoValues
+  "SquadBadge.Mountain": NoValues
+  "SquadBadge.Telescope": NoValues
+  "SquadBadge.Gem": NoValues
+  "SquadBadge.Blocks": NoValues
+  "SquadBadge.Compass": NoValues
+  "SquadBadge.Bot": NoValues
+  "SquadBadge.Feather": NoValues
+  "SquadBadge.FlaskConical": NoValues
+  "SquadBadge.CodeXml": NoValues
+  "SquadBadge.Cpu": NoValues
+  "SquadBadge.Layers": NoValues
+  "SquadBadge.Coffee": NoValues
+  "SquadBadge.Sparkles": NoValues
+  "SquadBadge.Globe": NoValues
+  "SquadBadge.Fish": NoValues
+  "SquadBadge.Waves": NoValues
+  "SquadBadge.Anchor": NoValues
+  "SquadBadge.Crown": NoValues
+  "SquadBadge.Flame": NoValues
+  "SquadBadge.Leaf": NoValues
+  "SquadBadge.blue": NoValues
+  "SquadBadge.purple": NoValues
+  "SquadBadge.teal": NoValues
+  "SquadBadge.orange": NoValues
+  "SquadBadge.red": NoValues
+  "SquadBadge.pink": NoValues
+  "SquadBadge.green": NoValues
+  "SquadBadge.yellow": NoValues
+  "SquadBadge.choose": NoValues
+  "SquadBadge.shuffle": NoValues
+  "SquadBadge.icon": NoValues
+  "SquadBadge.color": NoValues
+  "SquadBadge.reset": NoValues
+  "Squads.details": NoValues
+  "Squads.oneLeader": NoValues
+  "Squads.moreMembers": NoValues
+  "Squads.leadSummary": NoValues
+  "Squads.totalPeople": { count: number }
+  "Squads.searchHint": NoValues
   "Squads.coordinatorMemberProfile": { name: unknown }
   "Squads.unavailableMemberProfile": { name: unknown }
   "Squads.archivedMemberProfile": { name: unknown }
@@ -590,7 +633,6 @@ export interface MessageValues {
   "Squads.noDescription": NoValues
   "Squads.restoreSquad": NoValues
   "Squads.archiveSquad": NoValues
-  "Squads.edit": { value1: unknown }
   "Squads.member": { value1: unknown }
   "Squads.teamMembers": NoValues
   "Squads.whoRunsAtOnce": NoValues
@@ -621,22 +663,18 @@ export interface MessageValues {
   "Squads.forExampleWebsiteTeam": NoValues
   "Squads.shortDescription": { value1: unknown }
   "Squads.whatThisSquadDoesShownInTheSquad": NoValues
-  "Squads.backToSquad": { name: unknown }
   "Squads.needTwoMembers": NoValues
   "Squads.nameRequired": NoValues
   "Squads.memberNameRequired": NoValues
   "Squads.discardUnsaved": { name: unknown; host: unknown }
   "Squads.autosaved": NoValues
   "Squads.notSaved": { message: unknown }
-  "Squads.pickSeatToEdit": NoValues
   "Squads.addMember": NoValues
   "Squads.optional": NoValues
   "Squads.assignmentRulesCollaborationAndAcceptanceCriteriaReadBy": NoValues
   "Squads.createSquad": NoValues
-  "Squads.edit_1926": { value1: unknown }
   "Squads.backToSquadList": NoValues
   "Squads.newDevelopmentSquad": NoValues
-  "Squads.preFilledWithLeaderDeveloperAndReviewerChange": NoValues
   "Squads.aReadOnlyLeaderCoordinatesMembersBreaksDown": NoValues
   "Squads.newSquad_1931": { value1: unknown }
   "TaskExecutorPicker.unavailable": NoValues
