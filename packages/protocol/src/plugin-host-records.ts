@@ -230,7 +230,7 @@ export const PluginUsage = z.object({
     agent: AgentName,
     status: z.enum(['ok', 'signed-out', 'error']),
     plan: z.string().max(100).nullable(),
-    windows: z.array(z.object({ kind: z.string().max(40), model: z.string().max(200).nullable(), usedPercent: z.number(), windowMinutes: z.number(), resetsAt: z.number().nullable() })),
+    windows: z.array(z.object({ kind: z.string().max(40), model: z.string().max(200).nullable(), usedPercent: z.number(), windowMinutes: z.number(), resetsAt: z.number().nullable(), limited: z.boolean().optional() })),
     updatedAt: z.number()
   }))
 })
