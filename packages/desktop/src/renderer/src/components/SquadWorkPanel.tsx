@@ -1,3 +1,5 @@
+import { SquadMark } from './TeamBadge'
+import './team-call.css'
 import { localized, t, tr } from '../i18n'
 import { holdsSquadResult } from '../attention'
 import { askConfirm } from '../confirm-dialog'
@@ -188,9 +190,9 @@ function RunSection({ run, current, now, onConversation }: { run: SquadRun; curr
   const done = run.works.filter((work) => work.state === 'completed').length
   const summary = [working && t('SquadWorkPanel.working_1865', { working: working }), queued && t('SquadWorkPanel.queued_1866', { queued: queued }), done && t('SquadWorkPanel.completed', { done: done })].filter(Boolean).join(' · ')
   return (
-    <section className="squad-run">
+    <section className="squad-run" data-live={live || undefined}>
       <header className="squad-run-heading">
-        <strong>{run.squad.name}</strong>
+        <SquadMark squad={run.squad} /><strong>{run.squad.name}</strong>
         <span className="muted">{current ? RUN_STATE[run.state] : t('SquadWorkPanel.pastRuns')}{summary && ` · ${summary}`}</span>
         {live && run.canGrantBypass && <button type="button" className="button ghost" onClick={() => void grantBypass(run)}>{t('SquadWorkPanel.grant')}</button>}
         {live && switchable && <RunMode run={run} />}

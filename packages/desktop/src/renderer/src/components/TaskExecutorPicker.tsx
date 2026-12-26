@@ -1,3 +1,4 @@
+import { SquadMark } from './TeamBadge'
 import { t } from '../i18n'
 import { checkTaskProfile, type AgentKind, type AgentProfile, type Squad, type Task } from '@antumi/protocol'
 import { updateTask, useCore } from '../core-store'
@@ -7,7 +8,7 @@ import { AgentAvatar } from './AgentAvatar'
 import { taskProfile } from '../task-profile'
 import { useRecommendation } from './AgentQuota'
 import { ChatPicker, type PickerOption, type PickerSize } from './ChatPicker'
-import { AgentIcon, SquadIcon } from './icons'
+import { AgentIcon } from './icons'
 
 const SQUAD = 'squad:'
 const PROFILE = 'profile:'
@@ -59,7 +60,7 @@ export function executorOptions(agents: readonly AgentKind[], squads: Readonly<R
       value: `${SQUAD}${each.id}`,
       label: each.name,
       description: t('TaskExecutorPicker.developmentSquadMembers', { value1: each.members.length - 1, value2: each.archivedAt !== null ? t('TaskExecutorPicker.archived') : '' }),
-      icon: <SquadIcon />
+      icon: <SquadMark squad={each} />
     }))
   ]
 }

@@ -7,8 +7,6 @@
 .squad-team-body { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--radius-lg); }
 .squad-team-body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .squad-team-cap { padding: 16px 18px 12px; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: linear-gradient(110deg, color-mix(in srgb, var(--team) 12%, var(--surface)), color-mix(in srgb, var(--team) 5%, var(--surface))); }
-.squad-team-symbol { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--radius); color: var(--accent-text); background: var(--team); }
-.squad-team-symbol svg { width: 20px; height: 20px; }
 .squad-team-card .squad-card-name { font-size: 17px; }
 .squad-team-total, .squad-lead-tag { flex: none; font-size: 12px; font-weight: 550; color: color-mix(in srgb, var(--team) 65%, var(--text)); }
 .squad-team-cap .squad-card-description { font-size: 13px; margin-top: 10px; min-height: auto; }

@@ -32,7 +32,7 @@ export function workHeadline(text: string): string {
 
 // A turn the conversation says waits on the user outranks the work's own state: the member asked
 // after the work began.
-function fromConversation(conversation: Conversation | undefined): { state: MemberState; detail: string | null } | null {
+export function memberConversationProgress(conversation: Conversation | undefined): { state: MemberState; detail: string | null } | null {
   const turn = conversation?.chat?.turn
   if (turn === 'awaiting' || (turn === 'idle' && conversation?.chat?.request)) return { state: 'awaiting', detail: conversation?.chat?.request?.title || null }
   if (turn === 'running') return { state: 'running', detail: doingText(conversation?.chat?.doing) }
@@ -45,7 +45,7 @@ export function memberProgress(run: SquadRun, conversations: Readonly<Record<str
     const leader = member.id === run.squad.leaderId
     if (leader) {
       const conversationId = run.leaderConversationId
-      const seen = live ? fromConversation(conversationId ? conversations[conversationId] : undefined) : null
+      const seen = live ? memberConversationProgress(conversationId ? conversations[conversationId] : undefined) : null
       const waitingOnMembers = run.works.some(squadWorkOpen)
       return { member, leader, state: seen?.state ?? 'idle', detail: seen?.detail ?? (live && waitingOnMembers ? t('squadProgress.waitingForMemberDelivery') : null), conversationId, since: null }
     }
@@ -55,7 +55,7 @@ export function memberProgress(run: SquadRun, conversations: Readonly<Record<str
     const latest = works.at(-1)
     const conversationId = active?.conversationId ?? latest?.conversationId ?? null
     if (active) {
-      const seen = fromConversation(active.conversationId ? conversations[active.conversationId] : undefined)
+      const seen = memberConversationProgress(active.conversationId ? conversations[active.conversationId] : undefined)
       const state: MemberState = seen?.state ?? (active.state === 'awaiting' ? 'awaiting' : active.state === 'starting' ? 'starting' : 'running')
       return { member, leader, state, detail: seen?.detail ?? workHeadline(active.instruction), conversationId, since: active.updatedAt }
     }

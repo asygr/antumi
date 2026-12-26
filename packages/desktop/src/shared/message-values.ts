@@ -1312,6 +1312,8 @@ export interface MessageValues {
   "ConfigurationCopy.suffix": NoValues
   "ConfigurationCopy.number": { number: unknown }
   "TeamCalls.title": NoValues
+  "TeamCalls.allMembers": NoValues
+  "TeamCalls.backToOrbit": NoValues
   "TeamCalls.openTask": NoValues
   "TeamCalls.queued": NoValues
   "TeamCalls.starting": NoValues
