@@ -1366,6 +1366,8 @@
   },
   "TeamCalls": {
     "title": "团队",
+    "allMembers": "全部成员",
+    "backToOrbit": "返回星轨",
     "openTask": "打开团队任务",
     "queued": "等待启动",
     "starting": "启动中",

@@ -1366,6 +1366,8 @@
   },
   "TeamCalls": {
     "title": "Teams",
+    "allMembers": "All members",
+    "backToOrbit": "Back to orbit",
     "openTask": "Open team task",
     "queued": "Queued",
     "starting": "Starting",

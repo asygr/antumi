@@ -1,10 +1,10 @@
-import { createElement, useId, type CSSProperties } from 'react'
-import { Rocket, ShieldCheck, Orbit, Zap, Mountain, Telescope, Gem, Blocks, Compass, Bot, Feather, FlaskConical, CodeXml, Cpu, Layers, Coffee, Sparkles, Globe, Fish, Waves, Anchor, Crown, Flame, Leaf, Check, Shuffle, type IconNode } from 'lucide'
+import { useId } from 'react'
+import { Check, Shuffle } from 'lucide'
+import { badgeStyle, Glyph, symbols, TeamBadge } from './TeamBadge'
 import type { SquadBadge } from '@antumi/protocol'
 import { badgeColors, badgeIcons, randomBadge } from '../squad-badge'
 import { t } from '../i18n'
 
-const symbols = { Rocket, ShieldCheck, Orbit, Zap, Mountain, Telescope, Gem, Blocks, Compass, Bot, Feather, FlaskConical, CodeXml, Cpu, Layers, Coffee, Sparkles, Globe, Fish, Waves, Anchor, Crown, Flame, Leaf }
 const labels = {
   Rocket: () => t('SquadBadge.Rocket'),
   ShieldCheck: () => t('SquadBadge.ShieldCheck'),
@@ -38,20 +38,6 @@ const labels = {
   pink: () => t('SquadBadge.pink'),
   green: () => t('SquadBadge.green'),
   yellow: () => t('SquadBadge.yellow'),
-}
-
-function Glyph({ node }: { node: IconNode }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {node.map(([tag, attrs], key) => createElement(tag, { ...attrs, key }))}
-  </svg>
-}
-
-export function badgeStyle(color: SquadBadge['color']): CSSProperties & { '--team': string } {
-  return { '--team': `var(--project-${color})` }
-}
-
-export function TeamBadge({ badge }: { badge: SquadBadge }) {
-  return <span className="squad-team-symbol" style={badgeStyle(badge.color)}><Glyph node={symbols[badge.icon]} /></span>
 }
 
 export function SquadBadgePicker({ badge, initial, disabled, onChange }: {
