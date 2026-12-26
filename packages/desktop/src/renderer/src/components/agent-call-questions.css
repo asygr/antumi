@@ -4,7 +4,7 @@
 .agent-call-question-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .agent-call-question { display: flex; flex-direction: column; gap: 4px; margin: 0; }
 .agent-call-question p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
-.agent-call-question-heading { color: var(--warning); font-size: 12px; }
+.agent-call-question-heading { color: var(--warning-text); font-size: 12px; }
 .agent-call-question-text { color: var(--text); }
 .agent-call-question[data-answered] .agent-call-question-text { color: var(--text-muted); }
 .agent-call-question-answer { display: flex; gap: 8px; align-items: baseline; }

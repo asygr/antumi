@@ -62,7 +62,7 @@
 
 .coding-rules-budget-warn {
   margin: 0;
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .coding-rules-budget[data-level='exceeded'] .coding-rules-budget-warn {
@@ -141,7 +141,7 @@
 }
 
 .coding-rules-tag[data-tone='warning'] {
-  color: var(--warning);
+  color: var(--warning-text);
   border-color: color-mix(in srgb, var(--warning) 45%, var(--border-2));
   background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
@@ -378,7 +378,7 @@
 .chat-rules-chip[data-tone='warning'] {
   border-color: color-mix(in srgb, var(--warning) 45%, var(--border-2));
   background: color-mix(in srgb, var(--warning) 10%, transparent);
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .chat-rules-chip[data-tone='disabled'] {
@@ -386,7 +386,7 @@
 }
 
 .chat-rules-chip-stale {
-  color: var(--warning);
+  color: var(--warning-text);
   font-weight: 500;
 }
 
@@ -441,7 +441,7 @@
 }
 
 .chat-stage-rules-warning {
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .chat-stage-rules-body {
@@ -802,7 +802,7 @@
 .coding-rule-import-warnings {
   margin: 2px 0 0;
   padding-left: 18px;
-  color: var(--warning);
+  color: var(--warning-text);
   font-size: 12px;
   line-height: 1.5;
 }

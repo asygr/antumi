@@ -22,7 +22,7 @@
 .agent-work-tag { flex-shrink: 0; padding: 0 6px; background: var(--fill); border-radius: var(--radius-xs); color: var(--text-muted); font-size: 12px; line-height: 20px; }
 .agent-work-state { flex-shrink: 0; color: var(--text-muted); font-size: 12px; }
 /* Waiting on the user, as a conversation with a question is. */
-.agent-work-state[data-waiting] { color: var(--warning); }
+.agent-work-state[data-waiting] { color: var(--warning-text); }
 .agent-work-time { flex-shrink: 0; min-width: 64px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
 .agent-work-more { padding: 8px 4px; }
 .agent-work-more .link-button { margin-left: 0; }

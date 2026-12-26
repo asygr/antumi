@@ -21,7 +21,7 @@ import { Mark, SpokenMark } from './HostMark'
 import { HostFilterPicker } from './HostFilterPicker'
 import { ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
-import { openNewTask } from '../window-store'
+import { openNewTask, openOverview } from '../window-store'
 import { agentLabel, STATUS_LABEL } from '../labels'
 import { setPreference, TASK_SORTS, usePreferences } from '../preferences'
 import { isShortcut, recordingShortcut, useShortcutLabel } from '../keyboard-shortcuts'
@@ -31,7 +31,7 @@ import { saveTaskText } from '../unsaved-edits'
 import { ChatPicker } from './ChatPicker'
 import { menuPoint, type MenuPoint } from './ContextMenu'
 import { AgentAvatar } from './AgentAvatar'
-import { AgentIcon, SquadIcon } from './icons'
+import { AgentIcon, CloseIcon, SquadIcon } from './icons'
 import { executorValue, pickedExecutor, useTaskProfile } from './TaskExecutorPicker'
 import { projectName, projectNames } from './ProjectPicker'
 import { ProjectIcon } from './ProjectIcon'
@@ -271,6 +271,7 @@ export function TaskBoard() {
         >{t('ChatRequestCards.cancelled')}</button>
         <SortButton value={sort} />
         <button type="button" className="button primary task-board-new" data-tour-target="new-task" onClick={() => openNewTask(newHost)}>{tr('TaskBoard.newTask', { value1: <span className="task-board-key">{newTaskKey}</span> })}</button>
+        <button type="button" className="tool-button task-board-close" aria-label={t('BackdropPicker.close')} data-tooltip={t('BackdropPicker.close')} onClick={openOverview}><CloseIcon /></button>
       </header>
       {view === 'board' ? (
         <TaskDependencies columns={columns}>

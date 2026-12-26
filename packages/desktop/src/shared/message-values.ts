@@ -1106,6 +1106,7 @@ export interface MessageValues {
   "AgentProfiles.unpinFromSidebar": NoValues
   "AgentProfiles.agentActions": { name: unknown }
   "AgentProfiles.roles": NoValues
+  "AgentProfiles.mine": NoValues
   "AgentProfiles.search": NoValues
   "AgentProfiles.noSearchMatches": { query: unknown }
   "AgentProfiles.role": NoValues
@@ -5289,6 +5290,7 @@ export interface MessageValues {
   "RoutinesView.scheduledPermissions": { value1: unknown; settings: string; link: MessageTag }
   "RoutinesView.nothingRunsWhileTheComputerSleepsOnlyThe": { link: MessageTag }
   "RoutinesView.newRoutine": NoValues
+  "RoutinesView.recurring": NoValues
   "SchedulesPanel.changeTime": NoValues
   "SchedulesPanel.moveEarlier": NoValues
   "SchedulesPanel.moveLater": NoValues

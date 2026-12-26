@@ -19,10 +19,10 @@
 .agent-memory-group > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .agent-memory-group h4 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
 /* Waiting on the user, as a conversation with a question is: said in words, tinted to be found. */
-.agent-memory-group[data-pending] h4 { color: var(--warning); }
+.agent-memory-group[data-pending] h4 { color: var(--warning-text); }
 .agent-memory-group[data-pending] > header { justify-content: flex-start; gap: 8px; }
 .agent-memory-group-meta { flex-shrink: 0; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.agent-memory-group-meta[data-near] { color: var(--warning); }
+.agent-memory-group-meta[data-near] { color: var(--warning-text); }
 .agent-memory-group > ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .agent-memory { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .agent-memory-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
