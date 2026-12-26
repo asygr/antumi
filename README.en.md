@@ -118,27 +118,9 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 ## Sponsor
 
-Sponsorship funds development, relay services and platform certificates. Thank you to our sponsors.
+Thank you to everyone who funds development, covers certificate costs or provides relay servers.
 
-- **Financial support** — [聚天地之灵气](https://github.com/dashangxue), [侯明汕](https://aircompressor.work), 云, 深山鹧鸪, 铭川Milo, 小纽扣, [Bone](https://github.com/Bone111), ITisl, and 郑*恺
-- **Relay service support** — [urzeye](https://github.com/urzeye)
-
-<table>
-  <tr>
-    <th>WeChat Reward</th>
-    <th>Alipay</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <img src="packages/desktop/src/renderer/src/assets/sponsor-wechat.jpg" alt="Antumi WeChat reward QR code" width="200" />
-    </td>
-    <td align="center">
-      <img src="packages/desktop/src/renderer/src/assets/sponsor-alipay.jpg" alt="Antumi Alipay QR code" width="200" />
-    </td>
-  </tr>
-</table>
-
-Leave your nickname or GitHub username in the note and you will be thanked here.
+[Support Antumi](https://antumi.top/en/sponsor/) · [Meet our sponsors](https://antumi.top/en/sponsor/#supporters)
 
 ## Contributors
 
