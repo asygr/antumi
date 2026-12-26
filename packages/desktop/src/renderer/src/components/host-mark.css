@@ -41,7 +41,7 @@
 .host-mark-short .host-mark-dot { vertical-align: middle; }
 .host-mark-short[data-interrupted] > .host-mark-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--project-color); }
 
-.host-mark-state { flex: none; color: var(--warning); white-space: nowrap; }
+.host-mark-state { flex: none; color: var(--warning-text); white-space: nowrap; }
 
 :is(.attention-notice, .task-row-meta) .host-mark { margin-inline-end: 6px; }
 .task-row-meta[data-source] .host-mark { flex-shrink: 0; margin-inline-end: 0; }

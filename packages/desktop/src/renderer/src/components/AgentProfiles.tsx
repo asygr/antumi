@@ -18,7 +18,7 @@ import { AgentAvatar } from './AgentAvatar'
 import { AgentIcon, ArchiveIcon, BookmarkIcon, ChannelPlatformIcon, CheckIcon, ChevronDownIcon, CommentAddIcon, CopyIcon, DocumentIcon, DownloadIcon, FolderIcon, ImageIcon, ListIcon, MoreIcon, PinIcon, PlusIcon, RevertIcon, SlidersIcon, TrashIcon } from './icons'
 import { useUnsavedSquad } from '../squad-unsaved'
 import { HostAway, useEditorOpen, useHostAway, useLastReached } from './HostAway'
-import { AgentsPageHeader } from './AgentsPageHeader'
+import { AgentsPageHeader, PageTabs } from './AgentsPageHeader'
 import { DiscussionPresetsView } from './DiscussionPresets'
 import { SquadsView } from './Squads'
 import { Segmented } from './SettingsControls'
@@ -78,6 +78,7 @@ export function createAgentProfile(host: HostKey): void {
   useProfileEditor.of(host).setState({ templatesOpen: true, importOpen: false })
 }
 export function AgentsView() {
+  const tabsId = useId()
   // A team opened again with what could not be saved, on a page its computer has not answered.
   const reopened = useUnsavedSquad() !== null
   const { supported, squadsSupported, presetsSupported } = useLastReached({
@@ -100,15 +101,19 @@ export function AgentsView() {
     : supported ? 'profiles'
     : squadsSupported ? 'squads'
     : 'discussions'
+  const tabs = [
+    supported && { value: 'profiles' as const, label: t('AgentProfiles.mine') },
+    squadsSupported && { value: 'squads' as const, label: t('Squads.developmentSquads') },
+    presetsSupported && { value: 'discussions' as const, label: t('AgentProfiles.discussions') }
+  ].filter((each) => each !== false)
+  const page = { title: t('AgentProfiles.title'), tabs: tabs.length > 1 && <>
+    <span id={tabsId} className="visually-hidden">{t('AgentProfiles.title')}</span>
+    <Segmented labelId={tabsId} value={activeTab} options={tabs} onChange={(next) => useWindow.setState({ agentProfilesTab: next })} />
+  </> }
   return <section className="agents-hub">
-    <nav className="agents-tabs" aria-label={t('AgentProfiles.title')}>
-      <div className="agents-tabs-inner">
-        {supported && <button type="button" className="button ghost" aria-pressed={activeTab === 'profiles'} disabled={presetSaving} onClick={() => useWindow.setState({ agentProfilesTab: 'profiles' })}>{t('AgentProfiles.roles')}</button>}
-        {squadsSupported && <button type="button" className="button ghost" aria-pressed={activeTab === 'squads'} disabled={presetSaving} onClick={() => useWindow.setState({ agentProfilesTab: 'squads' })}>{t('Squads.developmentSquads')}</button>}
-        {presetsSupported && <button type="button" className="button ghost" aria-pressed={activeTab === 'discussions'} disabled={presetSaving} onClick={() => useWindow.setState({ agentProfilesTab: 'discussions' })}>{t('AgentProfiles.discussions')}</button>}
-      </div>
-    </nav>
-    {activeTab === 'squads' ? <SquadsView /> : activeTab === 'discussions' ? <DiscussionPresetsView editorBusy={presetSaving} onBusyChange={setPresetSaving} /> : <ProfilesView />}
+    <PageTabs.Provider value={page}>
+      {activeTab === 'squads' ? <SquadsView /> : activeTab === 'discussions' ? <DiscussionPresetsView editorBusy={presetSaving} onBusyChange={setPresetSaving} /> : <ProfilesView />}
+    </PageTabs.Provider>
   </section>
 }
 

@@ -1147,6 +1147,7 @@
     "unpinFromSidebar": "Liberar agente",
     "agentActions": "Ações para agente {name}",
     "roles": "Meus agentes",
+    "mine": "Meus",
     "search": "Pesquisar meus agentes",
     "noSearchMatches": "Nenhum agente corresponde a “{query}”.",
     "role": "Agent",
@@ -5724,7 +5725,8 @@
   "RoutinesView": {
     "scheduledPermissions": "As rotinas são executadas de acordo com uma programação com permissões “{value1}”; aqueles dados a um agente usam seu próprio modo de permissão. {settings, select, explained {<link>Ver configurações</link>} other {<link>Alterar configurações</link>}}",
     "nothingRunsWhileTheComputerSleepsOnlyThe": "Nada funciona enquanto o computador está suspenso; apenas a última execução perdida é recuperada depois de acordar.<link>Mude para sempre acordado</link>",
-    "newRoutine": "Nova rotina"
+    "newRoutine": "Nova rotina",
+    "recurring": "Recorrentes"
   },
   "SchedulesPanel": {
     "changeTime": "Alterar horário",

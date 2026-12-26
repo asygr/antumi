@@ -2,16 +2,17 @@
 
 exports[`a window on one host > draws the agents page discussions as before 1`] = `
 "<section class="agents-hub">
-<nav class="agents-tabs" aria-label="Agents">
-<div class="agents-tabs-inner">
-<button type="button" class="button ghost" aria-pressed="true">My agents</button>
-<button type="button" class="button ghost" aria-pressed="false">Teams</button>
-</div>
-</nav>
 <section class="worktrees-page agents-page agent-profiles-page" aria-label="My agents">
 <header class="worktrees-header agents-page-header">
 <div class="worktrees-heading">
-<h2>My agents</h2>
+<div class="page-title-row">
+<h2>Agents</h2>
+<span id="id0" class="visually-hidden">Agents</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
+<button type="button" role="radio" aria-checked="true" tabindex="0">Mine</button>
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Teams</button>
+</div>
+</div>
 </div>
 <div class="agent-profiles-actions">
 <button type="button" class="button">
@@ -25,8 +26,8 @@ exports[`a window on one host > draws the agents page discussions as before 1`] 
 </header>
 <section class="agent-profiles-section" aria-label="My agents">
 <div class="squads-tabs">
-<span id="id0" class="visually-hidden">Show</span>
-<div class="segmented" role="radiogroup" aria-labelledby="id0">
+<span id="id1" class="visually-hidden">Show</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id1">
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 1</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>
@@ -91,16 +92,17 @@ exports[`a window on one host > draws the agents page discussions as before 1`] 
 
 exports[`a window on one host > draws the agents page profiles as before 1`] = `
 "<section class="agents-hub">
-<nav class="agents-tabs" aria-label="Agents">
-<div class="agents-tabs-inner">
-<button type="button" class="button ghost" aria-pressed="true">My agents</button>
-<button type="button" class="button ghost" aria-pressed="false">Teams</button>
-</div>
-</nav>
 <section class="worktrees-page agents-page agent-profiles-page" aria-label="My agents">
 <header class="worktrees-header agents-page-header">
 <div class="worktrees-heading">
-<h2>My agents</h2>
+<div class="page-title-row">
+<h2>Agents</h2>
+<span id="id0" class="visually-hidden">Agents</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
+<button type="button" role="radio" aria-checked="true" tabindex="0">Mine</button>
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Teams</button>
+</div>
+</div>
 </div>
 <div class="agent-profiles-actions">
 <button type="button" class="button">
@@ -114,8 +116,8 @@ exports[`a window on one host > draws the agents page profiles as before 1`] = `
 </header>
 <section class="agent-profiles-section" aria-label="My agents">
 <div class="squads-tabs">
-<span id="id0" class="visually-hidden">Show</span>
-<div class="segmented" role="radiogroup" aria-labelledby="id0">
+<span id="id1" class="visually-hidden">Show</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id1">
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 1</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>
@@ -180,16 +182,17 @@ exports[`a window on one host > draws the agents page profiles as before 1`] = `
 
 exports[`a window on one host > draws the agents page squads as before 1`] = `
 "<section class="agents-hub">
-<nav class="agents-tabs" aria-label="Agents">
-<div class="agents-tabs-inner">
-<button type="button" class="button ghost" aria-pressed="false">My agents</button>
-<button type="button" class="button ghost" aria-pressed="true">Teams</button>
-</div>
-</nav>
 <section class="worktrees-page agents-page squads-page" aria-label="Teams">
 <header class="worktrees-header agents-page-header">
 <div class="worktrees-heading">
-<h2>Teams</h2>
+<div class="page-title-row">
+<h2>Agents</h2>
+<span id="id0" class="visually-hidden">Agents</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id0">
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Mine</button>
+<button type="button" role="radio" aria-checked="true" tabindex="0">Teams</button>
+</div>
+</div>
 <p class="muted">A read-only team lead breaks down tasks, assigns work, and summarizes results. Choose “Assign to team” when starting a task, or select the team as its assignee.</p>
 </div>
 <button type="button" class="button primary">
@@ -200,8 +203,8 @@ exports[`a window on one host > draws the agents page squads as before 1`] = `
 </header>
 <section class="squads-section" aria-label="Teams">
 <div class="squads-tabs">
-<span id="id0" class="visually-hidden">Show</span>
-<div class="segmented" role="radiogroup" aria-labelledby="id0">
+<span id="id1" class="visually-hidden">Show</span>
+<div class="segmented" role="radiogroup" aria-labelledby="id1">
 <button type="button" role="radio" aria-checked="true" tabindex="0">In use · 0</button>
 <button type="button" role="radio" aria-checked="false" tabindex="-1">Archived · 0</button>
 </div>

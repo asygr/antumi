@@ -1147,6 +1147,7 @@
     "unpinFromSidebar": "取消固定智能体",
     "agentActions": "智能体 {name} 的操作",
     "roles": "我的智能体",
+    "mine": "我的",
     "search": "搜索我的智能体",
     "noSearchMatches": "没有匹配「{query}」的智能体。",
     "role": "智能体",
@@ -5724,7 +5725,8 @@
   "RoutinesView": {
     "scheduledPermissions": "定时任务按计划运行，采用「{value1}」权限；交给智能体的按它自己的权限模式。{settings, select, explained {<link>设置里有说明</link>} other {<link>在设置里改</link>}}",
     "nothingRunsWhileTheComputerSleepsOnlyThe": "电脑睡着时到点不会运行，醒来后只补最近错过的一次。<link>改为始终保持唤醒</link>",
-    "newRoutine": "新建定时"
+    "newRoutine": "新建定时",
+    "recurring": "定时任务"
   },
   "SchedulesPanel": {
     "changeTime": "改时间",

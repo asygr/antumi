@@ -1147,6 +1147,7 @@
     "unpinFromSidebar": "Unpin agent",
     "agentActions": "Actions for agent {name}",
     "roles": "My agents",
+    "mine": "Mine",
     "search": "Search my agents",
     "noSearchMatches": "No agents match “{query}”.",
     "role": "Agent",
@@ -5724,7 +5725,8 @@
   "RoutinesView": {
     "scheduledPermissions": "Routines run on a schedule with “{value1}” permissions; those given to an agent use its own permission mode. {settings, select, explained {<link>See Settings</link>} other {<link>Change in settings</link>}}",
     "nothingRunsWhileTheComputerSleepsOnlyThe": "Nothing runs while the computer sleeps; only the latest missed run is made up after waking.<link>Switch to always awake</link>",
-    "newRoutine": "New routine"
+    "newRoutine": "New routine",
+    "recurring": "Recurring"
   },
   "SchedulesPanel": {
     "changeTime": "Change time",

@@ -32,7 +32,7 @@
 
 .pet-status-badge[data-tone='warning'] {
   border-color: color-mix(in oklab, var(--warning) 45%, var(--border-2));
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .pet-status-badge[data-tone='danger'] {
@@ -169,7 +169,7 @@
 }
 
 .pet-hud-pill[data-tone='warning'] {
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .pet-hud-pill[data-tone='danger'] {
@@ -227,7 +227,7 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in oklab, var(--warning) 8%, transparent);
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .pet-hud-pending-banner svg {
@@ -251,7 +251,7 @@
   border: 1px solid color-mix(in oklab, var(--warning) 45%, transparent);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  color: var(--warning);
+  color: var(--warning-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -495,7 +495,7 @@
 
 .pet-hud-row-state[data-state='awaiting_approval'],
 .pet-hud-row-state[data-state='awaiting_input'] {
-  color: var(--warning);
+  color: var(--warning-text);
   font-weight: 500;
 }
 
@@ -588,7 +588,7 @@
 .pet-permission-kind {
   display: grid;
   place-items: center;
-  color: var(--warning);
+  color: var(--warning-text);
   flex-shrink: 0;
 }
 
@@ -840,7 +840,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--warning) 16%, transparent);
-  color: var(--warning);
+  color: var(--warning-text);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

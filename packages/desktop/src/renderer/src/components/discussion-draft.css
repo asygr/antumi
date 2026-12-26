@@ -10,7 +10,7 @@
   height: 24px;
   padding: 0 12px;
   border: 1px solid var(--border-2);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
@@ -25,7 +25,7 @@
 .discussion-draft-chip[aria-pressed='true'] { border-color: transparent; background: var(--fill-2); color: var(--text); font-weight: 600; }
 .discussion-draft-chip[data-dashed] { border-style: dashed; }
 .discussion-draft-chip:disabled { cursor: default; opacity: 0.6; }
-.discussion-draft-presets > .chat-picker { height: 24px; padding: 0 8px 0 12px; border: 1px solid var(--border-2); border-radius: 999px; background: var(--surface); }
+.discussion-draft-presets > .chat-picker { height: 24px; padding: 0 8px 0 12px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); }
 
 .discussion-draft-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .discussion-draft-section-label { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--text-muted); font-size: 12px; font-weight: 600; }
@@ -161,7 +161,7 @@
 .discussion-draft-flow-faces:not([data-in-turn]) .discussion-draft-face + .discussion-draft-face { margin-left: -6px; }
 .discussion-draft-flow-next { margin: 0 4px; color: var(--text-3); }
 
-.chat-draft-projects .chat-picker { height: 28px; padding: 0 8px 0 12px; border: 1px solid var(--border-2); border-radius: 999px; background: var(--surface); }
+.chat-draft-projects .chat-picker { height: 28px; padding: 0 8px 0 12px; border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--surface); }
 .chat-draft-projects > button.chat-picker { padding: 0 12px; }
 .chat-draft-projects .chat-picker[aria-pressed='true'] { border-color: transparent; background: var(--fill-2); color: var(--text); }
 
