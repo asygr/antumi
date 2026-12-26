@@ -18,7 +18,9 @@
 - 其他情况（新功能、改进、修复）→ 升第三位：`0.19.1` → `0.19.2`。
 - 预发布在后面加后缀：`0.19.2-beta.1`、`0.19.2-beta.2`。带 `-` 的版本在 GitHub 上标为 Pre-release，不会成为 Latest。
 
-`PROTOCOL_VERSION`（`packages/protocol/src/rpc.ts`）和 `DAEMON_PROTOCOL_VERSION` 是通信协议的版本号，单独计数，**发版时不要动**。只有改了协议的那次提交才升它们。
+`PROTOCOL_VERSION`（`packages/protocol/src/rpc.ts`）和 `DAEMON_PROTOCOL_VERSION` 是通信协议的版本号，单独计数，**发版时不要动**。只有改了协议的那次提交才升它们。`PROTOCOL_VERSION` 比上个正式版高时，「未发布」里必须有 `### 破坏性改动`。
+
+`PLUGIN_INTERFACE_VERSION`（`packages/protocol/src/plugin-engines.ts`）是插件的 `engines.antumi` 对照的版本，同样单独计数，**发版时不要动**，由给插件加东西的那次提交来升。
 
 当前版本：
 
@@ -89,12 +91,6 @@ node -e 'const fs=require("fs");for(const d of [".","packages/core","packages/da
 node -e 'for (const d of [".","packages/core","packages/daemon","packages/desktop","packages/protocol"]) console.log(d, require("./"+d+"/package.json").version)'
 ```
 
-两份 README 顶部的版本徽章是静态的（shields.io 读 GitHub 的动态徽章时常返回 520，图会裂），也要改成新版本（预发布版本号里的连字符要写成两个，如 `0.21.4--beta.1`，shields.io 把单个连字符当分隔符）：
-
-```bash
-sed -i '' 's#badge/version-.*-blue#badge/version-X.Y.Z-blue#' README.md README.en.md
-```
-
 ### 发版前：刷新插件市场快照
 
 离线时市场显示 `packages/core/src/plugins-market-snapshot.json`，所以发版前把它和 `flyhero/antumi-plugins` 里的 `market/plugins.json` 对一遍：索引里已经列出的插件，快照里的条目换成索引里的那一条（钉住的版本、ZIP 哈希和访问清单），保留快照原有的 `previousRepositories`；索引里还没有的，保持快照里未钉版本的旧条目。改完跑 `pnpm test`，快照格式有测试检查，之后快照随其他文件一起提交。快照过时不会出错，只是离线时列出的版本旧一些。
@@ -117,7 +113,7 @@ sed -i '' 's#badge/version-.*-blue#badge/version-X.Y.Z-blue#' README.md README.e
 
 上次发版后市场新上架的第三方插件（看 `flyhero/antumi-plugins` 里 `market/plugins.json` 的提交记录），在版本段落最后加一节 `### 新插件`，每个一行：名称、一句话说明、作者的 GitHub 账号，如 `- Gitea：同步 Gitea 的 Issue。（作者 @cfeeling）`。没有就不写这一节。
 
-桌面端会把更新日志随安装包保存，按实际运行版本取对应段落：更新后首次启动展示前五条摘要，可展开完整说明，也可从「设置 → 更新 → 本次更新」重新打开。首次安装和降级不自动展示；已有安装首次使用这项功能时展示一次。没有对应版本说明的临时测试包不自动展示，「未发布」不会作为已发布说明。
+桌面端会把更新日志随安装包保存，按实际运行版本取对应段落：更新后首次启动展示前五条摘要，有破坏性改动时单独列在最前面，可展开完整说明，也可从「设置 → 更新 → 本次更新」重新打开。首次安装和降级不自动展示；已有安装首次使用这项功能时展示一次。没有对应版本说明的临时测试包不自动展示，「未发布」不会作为已发布说明。
 
 ### 4. 校验并提交
 
