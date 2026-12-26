@@ -62,7 +62,8 @@ import type { WorktreeService } from './worktree-service'
 // What the plugin system reads of core when it starts. Main's own stores, passed narrow.
 export type PluginStartDeps = {
   home: string
-  version: string
+  // PLUGIN_INTERFACE_VERSION, which engines.antumi is matched against; never the app's version.
+  interfaceVersion: string
   credentials: Pick<CredentialStore, 'get' | 'set' | 'delete'>
   sources: SourceService
   sourceConfig: SourceConfigStore
@@ -153,7 +154,7 @@ export async function startPlugins(deps: PluginStartDeps): Promise<PluginSystem>
   host.register(pluginStorageMethods(data, limits))
   // What a view, a badge or a view call is about, as a plugin may read it.
   const targets = { task: (id: string) => tasks.find(id), conversation: (id: string) => conversations.get(id) }
-  const plugins = new PluginService(path.join(home, 'plugins'), deps.version, sources, deps.sourceConfig, [],
+  const plugins = new PluginService(path.join(home, 'plugins'), deps.interfaceVersion, sources, deps.sourceConfig, [],
     (list) => {
       deps.listChanged(list)
       events?.rebuild()

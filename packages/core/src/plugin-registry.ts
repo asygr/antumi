@@ -107,7 +107,7 @@ export class PluginRegistry {
   private pending: Promise<unknown> = Promise.resolve()
   private isClosing = false
 
-  constructor(readonly root: string, private readonly antumiVersion: string, private readonly options: PluginRegistryOptions) {}
+  constructor(readonly root: string, private readonly interfaceVersion: string, private readonly options: PluginRegistryOptions) {}
 
   get plugins(): readonly Installed[] { return this.registry.plugins }
   get unread(): readonly unknown[] { return this.unreadRecords }
@@ -229,7 +229,7 @@ export class PluginRegistry {
       try {
         const directory = this.directoryOf(record)
         if (!this.isOn(record)) {
-          const read = await readPluginPackage(directory, this.antumiVersion)
+          const read = await readPluginPackage(directory, this.interfaceVersion)
           if (!record.dev) checkManifest(record.manifest, read.manifest)
           this.keepIcon(record.manifest.id, read.icon)
           continue
@@ -336,7 +336,7 @@ export class PluginRegistry {
   // deferred: build the providers without starting the plugin (see deferredProviders).
   async prepare(directory: string, deferred = false, expected?: PluginManifest): Promise<Loaded> {
     this.requireOn()
-    const { manifest, icon } = await readPluginPackage(directory, this.antumiVersion)
+    const { manifest, icon } = await readPluginPackage(directory, this.interfaceVersion)
     // A handshake can already run code and pass environment credentials.
     if (expected) checkManifest(expected, manifest)
     this.checkPlatform(manifest)

@@ -50,13 +50,13 @@
 
 安装文件放在 `ANTUMI_HOME/plugins/<id>/<version>/`（默认 `~/.antumi/plugins/`）。`active.json` 原子记录启用状态、当前版本、安装来源和来源 ID 归属。版本目录不覆盖；重新开发需要增加版本号。手动更新使用原安装来源，GitHub 更新按可选标签前缀检查最新正式 Release；不兼容版本拒绝安装。界面可以切换到保留的旧版；切换到要求更多访问的旧版或新版同样会先确认。
 
-安装和更新先检查包、Antumi 版本、协议握手和已有设置。切换前暂停该来源，取消登录与请求、等待正在提交的数据完成，再校验设置和原子替换指针；失败继续使用旧版。首版不支持数据迁移，更新必须兼容已有配置及凭据格式，不允许增删来源 ID。
+安装和更新先检查包、插件接口版本、协议握手和已有设置。切换前暂停该来源，取消登录与请求、等待正在提交的数据完成，再校验设置和原子替换指针；失败继续使用旧版。首版不支持数据迁移，更新必须兼容已有配置及凭据格式，不允许增删来源 ID。
 
 core 启动时不再为每个插件起一个进程：不读环境变量、且已在这个协议版本下握手过的插件，启动时只读它的记录，需要同步或调用时才启动；只带数据的包从不启动进程。开发中的插件除外：它们的文件随时可能改过，启动时各握手一次。
 
 登录和筛选条件仍在「集成」的对应来源页面设置。停用会移除来源入口、停止同步，并撤下它带来的技能、斜杠命令、MCP 服务和宠物；卸载删除插件程序和这些内容，但保留来源设置、凭据和导入任务。来源 ID 的归属也保留，防止其他插件接管凭据。再装同一个 ID 的插件时，只有来处和卸载的那个相同（规则同上面的更新）才接着用原来的登录，否则需要重新登录，来源设置和导入任务不变。
 
-启用着、但启动时没能加载的插件（文件被改过、目录不见了、不再满足 Antumi 版本），和重新加载失败的开发中插件一样，撤下它带来的内容（技能、斜杠命令、MCP 服务、宠物、主题和配色），直到它再次加载成功；你对这些内容的选择保留。
+启用着、但启动时没能加载的插件（文件被改过、目录不见了、不再满足插件接口版本），和重新加载失败的开发中插件一样，撤下它带来的内容（技能、斜杠命令、MCP 服务、宠物、主题和配色），直到它再次加载成功；你对这些内容的选择保留。
 
 插件一行「⋯」菜单里的「运行记录」列出 core 启动以来它运行了几次、失败几次、共用多少时间，以及最近的每次运行：是什么调用、何时开始、用时、排队多久、结果，出错的可以展开看错误和它写到 stderr 的内容。超时算失败，取消不算。每个插件最多留最近 50 次、共 256 KB，每次最多 50 行输出、每行 500 个字符；只在内存里，不写磁盘，重启 core 或卸载插件就没了，停用时还在。打开对话框或点刷新时才读取，手机上看不到。
 
@@ -135,7 +135,7 @@ core 在远程机器上时，`files` 和 `processes` 指的是那台机器，界
 | `composer:draft` | 读取和改写你还没发出的消息 | 没有宿主方法，[读写草稿的命令](#改写还没发出的消息)要它 |
 | `pullRequests:read` | 读取你的代码平台账号能看到的任何 PR | `pullRequests.get`、`pullRequests.checks`、`pullRequests.reviews`、`pullRequests.comments` |
 
-`pullRequests:read` 从 Antumi 0.23.5-beta.1 起才有，`composer:draft` 从 0.23.4-beta.4 起才有，再前面的三个比 0.23.4-beta.2 新。更早的 Antumi 不认识它们，会拒绝整个 manifest，所以用到的插件要把 `engines.antumi` 写成认识它们的版本。
+`pullRequests:read` 从插件接口 0.24.0 起才有，`composer:draft` 从 0.23.4-beta.4 起才有，再前面的三个比 0.23.4-beta.2 新。更早的 Antumi 不认识它们，会拒绝整个 manifest，所以用到的插件要把 `engines.antumi` 写成认识它们的版本。
 
 不要求范围的：键值存储 `storage.*`，视图和徽标的 `ui.refresh`、`ui.setBadge`、`ui.clearBadge`（给任务或会话放徽标要能读它，见[徽标](#徽标)），以及插件自己的 `plugin.installed`、`plugin.updated`、`plugin.uninstalling`。发送前补充上下文（[`promptContext`](#发送前补充上下文)）和[记忆库](#记忆库)（`memory`）要同时有 `conversations:content` 和 `conversations:send` 两个范围，[`beforeTool`](#在智能体动手前拦下) 要同时有 `conversations:content` 和 `tools:refuse`。方法和事件的细节见[宿主方法](#宿主方法)和[事件](#事件)。
 
@@ -252,7 +252,7 @@ npm run check
 
 `normalizeSettings` 负责校验和规范化地址，包括平台是否支持自定义域名、端口或部署子目录。`bindsCredential: true` 会在地址变更时退出登录；Token 等密钥通过登录问答获取，不做成设置字段。需要环境变量时，同时写进 manifest 的 `env` 白名单和 `envCredential` 实现。
 
-`engines.antumi` 按实际验证的宿主版本填写，不要直接沿用模板范围。协议都是 v1，也可能只有较新的宿主支持图片等可选能力。
+`engines.antumi` 写的是**插件接口版本**的范围，不是 Antumi 自己的版本号：0.23.4 及以前两者相同，从 Antumi 0.24.0 起，接口版本单独编号（`packages/protocol/src/plugin-engines.ts` 的 `PLUGIN_INTERFACE_VERSION`，现在是 0.24.0），Antumi 换编号方式不影响已有插件。插件能用的东西有新增时升第二位，有不兼容的改动时升到 1.0.0，所以上限写 `<1.0.0`。已有的范围照常有效，不用改。下限按实际验证过的接口版本填写，不要直接沿用模板范围。协议都是 v1，也可能只有较新的宿主支持图片等可选能力。
 
 ### 3. 实现来源接口
 
@@ -326,7 +326,7 @@ ZIP 根目录直接放 `manifest.json` 与入口，SDK 和运行时依赖已打�
 pnpm exec tsx scripts/verify-source-plugin.ts ../antumi-plugin-acme/dist/antumi-plugin-acme-0.1.0.zip
 ```
 
-它检查解压、宿主版本兼容及真实插件进程加载，不登录平台、不读用户数据。应用内联调使用独立测试目录：`ANTUMI_HOME=~/.antumi-demo pnpm dev`。
+它检查解压、插件接口版本兼容及真实插件进程加载，不登录平台、不读用户数据。应用内联调使用独立测试目录：`ANTUMI_HOME=~/.antumi-demo pnpm dev`。
 
 边改边试用[开发模式](#开发模式)，重新构建后自动加载，不用改版本号；从本地目录安装则会复制产物，每次都要增加版本号再装。发布前先用市场的扫描脚本自查，见[提交前验证](PLUGIN-DEVELOPMENT.md#5-提交前验证)。
 
@@ -833,7 +833,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 
 ### 只读的会话
 
-需要 SDK 0.23.0 和 Antumi 0.23.5-beta.1。插件不能给新开的会话指定模式，但可以收紧它：`conversations.create` 带上 `readOnly: true`，这个会话就只读。适合审查、分析这类不该动文件的事。
+需要 SDK 0.23.0 和插件接口 0.24.0。插件不能给新开的会话指定模式，但可以收紧它：`conversations.create` 带上 `readOnly: true`，这个会话就只读。适合审查、分析这类不该动文件的事。
 
 ```ts
 const created = await host.call('conversations.create', { projects: [repo], agent: 'claude', title: '审查改动', readOnly: true })
@@ -850,7 +850,7 @@ if (created.ok && created.conversation.readOnly !== true) {
 
 ### 读取 PR
 
-需要 SDK 0.23.0、Antumi 0.23.5-beta.1 和范围 `pullRequests:read`。`workspace.pullRequest` 只给任务的 PR 的状态；这一组方法按页面地址读任何一个用户的账号能看到的 PR，不必和任务有关。请求由 Antumi 用用户已有的登录发出，插件拿不到令牌。
+需要 SDK 0.23.0、插件接口 0.24.0 和范围 `pullRequests:read`。`workspace.pullRequest` 只给任务的 PR 的状态；这一组方法按页面地址读任何一个用户的账号能看到的 PR，不必和任务有关。请求由 Antumi 用用户已有的登录发出，插件拿不到令牌。
 
 ```ts
 const { conversation } = await host.call('conversations.get', { id })
@@ -1506,11 +1506,11 @@ SDK 0.11.0 在此之上加了视图、引用来源、补充上下文和页面订
 
 读写草稿的命令（`draft`），以及 `model.ask` 的 `modelProvider` 和 `maxTokens`，要 SDK 0.22.0。旧 Antumi 不认识范围 `composer:draft`，会拒绝安装用它的插件，所以 `engines.antumi` 要从 `>=0.23.4-beta.4` 写起。见[改写还没发出的消息](#改写还没发出的消息)。
 
-只读的会话（`conversations.create` 的 `readOnly` 和 `PluginConversation.readOnly`）要 SDK 0.23.0。旧 Antumi 会忽略 `readOnly`，把会话按用户的默认模式打开，所以 `engines.antumi` 要从 `>=0.23.5-beta.1` 写起，或者检查返回的 `conversation.readOnly`。见[只读的会话](#只读的会话)。
+只读的会话（`conversations.create` 的 `readOnly` 和 `PluginConversation.readOnly`）要 SDK 0.23.0。旧 Antumi 会忽略 `readOnly`，把会话按用户的默认模式打开，所以 `engines.antumi` 要从 `>=0.24.0` 写起，或者检查返回的 `conversation.readOnly`。见[只读的会话](#只读的会话)。
 
-读取 PR（`pullRequests.*`）同样要 SDK 0.23.0。旧 Antumi 不认识范围 `pullRequests:read`，会拒绝安装用它的插件，所以 `engines.antumi` 要从 `>=0.23.5-beta.1` 写起。见[读取 PR](#读取-pr)。
+读取 PR（`pullRequests.*`）同样要 SDK 0.23.0。旧 Antumi 不认识范围 `pullRequests:read`，会拒绝安装用它的插件，所以 `engines.antumi` 要从 `>=0.24.0` 写起。见[读取 PR](#读取-pr)。
 
-面板的 `when` 同样要 SDK 0.23.0。旧 Antumi 会丢掉它，升级后安装记录就和 manifest 对不上，所以用了它，`engines.antumi` 要从 `>=0.23.5-beta.1` 写起。见[让面板自己出现](#让面板自己出现)。
+面板的 `when` 同样要 SDK 0.23.0。旧 Antumi 会丢掉它，升级后安装记录就和 manifest 对不上，所以用了它，`engines.antumi` 要从 `>=0.24.0` 写起。见[让面板自己出现](#让面板自己出现)。
 
 支持的系统（`platforms`）要 SDK 0.23.0：更早的 SDK 打包时会去掉这一项。旧 Antumi 忽略它，见[只支持部分系统](#只支持部分系统)。
 
@@ -1619,7 +1619,7 @@ runPlugin({
 
 ### 让面板自己出现
 
-面板默认由用户从状态栏打开。需要 SDK 0.23.0 和 Antumi 0.23.5-beta.1：在声明里写 `when`，用户打开符合条件的任务或会话时，Antumi 就把面板显示出来。例如只在从 GitHub 或 CNB 的 PR 打开的任务和会话旁显示：
+面板默认由用户从状态栏打开。需要 SDK 0.23.0 和插件接口 0.24.0：在声明里写 `when`，用户打开符合条件的任务或会话时，Antumi 就把面板显示出来。例如只在从 GitHub 或 CNB 的 PR 打开的任务和会话旁显示：
 
 ```json
 { "id": "review", "slot": "panel", "title": "评审", "render": "declarative",
@@ -1639,7 +1639,7 @@ runPlugin({
 - 用户在某个任务或会话旁关掉它，在这个窗口关闭之前，不会再在那里自己出现；仍然可以从状态栏打开。
 - 换到不符合条件的任务、会话或别的页面时，自己出现的面板会收起；把另一个会话并排放到旁边时也会收起。用户亲手打开的面板不受影响。
 
-用了 `when` 的插件，`engines.antumi` 必须从 `>=0.23.5-beta.1` 或更高写起，否则装不上：更早的 Antumi 不认识它。
+用了 `when` 的插件，`engines.antumi` 必须从 `>=0.24.0` 或更高写起，否则装不上：更早的 Antumi 不认识它。
 
 ### 节点
 
@@ -2119,7 +2119,7 @@ CSS 经过和导入主题同样的安全处理：字体、字号、宽度、变�
 | `description` | 否 | 说明，最多 500 字符 |
 | `translations` | 否 | 按语言给的 `name`、`description`，如 `{ "en": { … }, "pt-BR": { … } }`，见[翻译](#翻译) |
 | `icon` | 否 | 插件市场、市场详情、「设置 → 插件」里名字前的图标，带任务来源的插件在来源出现的地方（来源设置、收件箱、会话）也用它。三种写法：<br>**线条**，规则和[页面的 `icon`](#插件页面) 相同：一条 SVG 路径，用界面的文字颜色画，最多 2048 字符，只接受路径指令和数字，不接受 SVG 标记或图片地址；在 `0 0 20 20` 坐标中描边，1.6px、圆角端点。<br>**实心**：加 `"fill": true`，在 `0 0 24 24` 坐标中填充，和常见品牌图标库（如 Simple Icons）的画法一致，平台的单色 logo 可以直接放进来。<br>**原版 logo**（SDK 0.14.0 起）：`{ "file": "icon.svg" }`，指向包里的一个 `.svg` 或 `.png`（扩展名小写），路径规则同其他包内文件，最多 16 KiB，只能用在插件顶层的 `icon`，页面不行；`file` 单独写，不能和 `path`、`fill` 同用。它按文件原本的颜色显示、不随界面重新着色，所以请直接用平台官方的原版 logo，不要自己改色。安装、检查和加载时 Antumi 读这个文件：PNG 要以 PNG 签名开头；SVG 要是 UTF-8 文本（可带 BOM，不含 NUL），在可选的 `<?xml …?>` 声明、注释和空白之后第一个元素是 `<svg`，并且整个文件里（包括 `<title>`、`<desc>`，不分大小写）不能有：`<script`（带前缀的如 `<svg:script` 也算）、`foreignObject`、`<image`、任何 `on…=` 事件属性、不是指向文件内 `#id` 的 `href` / `xlink:href` 或 `url(…)`、DOCTYPE 或 `<!ENTITY`、CSS 的 `@import`、反斜杠。不合规则时整个包无效、装不上，错误里写明原因；插件市场的扫描用同一套规则。旧版 Antumi 不认识这种写法，会因此拒绝整个 manifest，所以用它的插件要把 `engines.antumi` 设为支持它的版本。logo 的商标归各自的所有者。<br>不写时显示通用的插件图标；上架后市场索引会抄下它（原版 logo 抄成文件内容的 data URL），旧版 Antumi 在市场里读不懂的图标只是不显示 |
-| `engines.antumi` | 是 | 已验证的 Antumi 版本范围（semver 范围，含预发布）；不满足时拒绝安装 |
+| `engines.antumi` | 是 | 已验证的插件接口版本范围（semver 范围，含预发布），不是 Antumi 自己的版本号，见[设置自己的标识与配置字段](#2-设置自己的标识与配置字段)；不满足时拒绝安装 |
 | `platforms` | 否 | 支持的系统，`windows`、`macos`、`linux` 里的一个或几个，不能重复；不写就是都支持。见[只支持部分系统](#只支持部分系统) |
 | `contributes` | 是 | 见下表，至少要有一项贡献 |
 | `entry` | 有来源、页面、设置、事件、定时、命令、视图、`@` 引用来源、补充上下文、记忆库、`beforeTool`、套餐额度或工具时必填 | `{ "runtime": "node", "main": "包内 JS 文件" }`，入口必须是 `.js`、`.mjs` 或 `.cjs`；只带数据或文件查看器的包省略它 |

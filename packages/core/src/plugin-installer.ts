@@ -31,7 +31,7 @@ export type InstallerRegistry = Pick<PluginRegistry, 'plugins' | 'unread' | 'req
 // sweepAfterMs: how long after load the leftovers of a crash or a busy file are swept.
 export type PluginInstallerOptions = {
   root: string
-  antumiVersion: string
+  interfaceVersion: string
   listing: { list(): PluginInfo[]; info(id: string): PluginInfo; changed(plugins: PluginInfo[]): void }
   requireDevMode: () => void
   lifecycle?: Pick<PluginLifecycle, 'uninstalling'>
@@ -46,7 +46,7 @@ export type PluginInstallerOptions = {
 // commit and remove, in the registry's queue, and owns the staging directories under root.
 export class PluginInstaller {
   private readonly root: string
-  private readonly antumiVersion: string
+  private readonly interfaceVersion: string
   private readonly index: PluginMarketIndex
   private readonly listing: PluginInstallerOptions['listing']
   private readonly requireDevMode: () => void
@@ -61,7 +61,7 @@ export class PluginInstaller {
 
   constructor(private readonly registry: InstallerRegistry, options: PluginInstallerOptions) {
     this.root = options.root
-    this.antumiVersion = options.antumiVersion
+    this.interfaceVersion = options.interfaceVersion
     this.listing = options.listing
     this.requireDevMode = options.requireDevMode
     this.lifecycle = options.lifecycle
@@ -229,7 +229,7 @@ export class PluginInstaller {
     const staging = await this.stagingDirectory('.inspect-')
     try {
       const { sha256 } = await stagePlugin(source, staging)
-      const read = await readPluginPackage(staging, this.antumiVersion)
+      const read = await readPluginPackage(staging, this.interfaceVersion)
       this.registry.checkPlatform(read.manifest)
       return { ...inspection(read, this.registry.find(read.manifest.id)), ...(sha256 ? { sha256 } : {}) }
     } catch (error) { throw new Rejection('plugin-failed', message(error)) }
@@ -241,7 +241,7 @@ export class PluginInstaller {
     try {
       const record = this.registry.record(id)
       if (record.dev || !record.versions.includes(version)) throw new Error('没有保留这个版本')
-      const read = await readPluginPackage(path.join(this.root, id, version), this.antumiVersion)
+      const read = await readPluginPackage(path.join(this.root, id, version), this.interfaceVersion)
       return inspection(read, this.registry.find(read.manifest.id))
     } catch (error) { throw new Rejection('plugin-failed', message(error)) }
   }
@@ -297,7 +297,7 @@ export class PluginInstaller {
         const staging = await this.stagingDirectory('.check-')
         try {
           await stagePlugin(this.updateSource(record), staging)
-          const manifest = await readManifest(staging, this.antumiVersion)
+          const manifest = await readManifest(staging, this.interfaceVersion)
           if (manifest.id !== record.manifest.id) throw new Error('更新包的插件 ID 不匹配')
           // A version kept on disk is one the user switched back from: the version menu has it.
           const available = rcompare(manifest.version, record.manifest.version) < 0 && !record.versions.includes(manifest.version) && pluginRunsOn(manifest.platforms, this.registry.platform)
@@ -355,7 +355,7 @@ export class PluginInstaller {
       if (record.dev) throw new Error('开发中的插件没有可切换的版本')
       if (!record.versions.includes(version)) throw new Error('没有保留这个版本')
       // Before preparing, which would start the version being switched to.
-      const kept = await readManifest(path.join(this.root, id, version), this.antumiVersion)
+      const kept = await readManifest(path.join(this.root, id, version), this.interfaceVersion)
       this.checkApproved(kept, null, approval)
       this.checkWidening(record, kept, { acceptAccess, approval, kept: true })
       if (version === record.manifest.version && !sameManifest(record.manifest, kept)) throw new Error(MANIFEST_CHANGED)
@@ -404,7 +404,7 @@ export class PluginInstaller {
         await stagePinnedPlugin(pinned, staging)
         sha256 = pinned.sha256
       } else sha256 = (await stagePlugin(source, staging)).sha256
-      const manifest = await readManifest(staging, this.antumiVersion)
+      const manifest = await readManifest(staging, this.interfaceVersion)
       this.registry.checkPlatform(manifest)
       this.refuseDevClash(manifest.id)
       if (pinned) this.checkPinned(manifest, pinned)

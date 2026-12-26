@@ -1,10 +1,16 @@
 import { z } from 'zod'
 import { PLUGIN_CHECKINS_SINCE } from './plugin-checkins'
 
+// What engines.antumi is matched against: the version of what plugins can use, not the app's own, so
+// that however the app is numbered the plugins already out keep loading. Up to 0.23.4 the two were one.
+// Anything added for plugins raises the second number; a change that breaks them makes it 1.0.0,
+// which their ranges (<1.0.0) keep out. No pre-releases: a beta that adds something raises it too.
+export const PLUGIN_INTERFACE_VERSION = '0.24.0'
+
 // What a plugin may declare only when engines.antumi keeps out every Antumi from before it. An older
 // one drops the declaration and installs the rest: the plugin works without it unnoticed, and after an
 // update its install record no longer matches its manifest. A declaration of that kind added from now
-// on gets a line here. since: the first Antumi that reads it. declared: over the raw contributes, so
+// on gets a line here. since: the first interface version that has it. declared: over the raw contributes, so
 // that core can say it in words before the manifest is parsed. The highest since comes first, so that
 // meeting the floor one names meets them all.
 export type PluginEngineFloor = { id: 'panelWhen' | 'memory' | 'bindsCredential' | 'requiredUnless' | 'checkins'; since: string; name: string; declared: (contributes: unknown) => boolean }
