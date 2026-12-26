@@ -3,11 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import type { UsageWindow } from '@antumi/protocol'
 import { findOnPath } from '../../environment-check'
-import { UsageFetchError, type UsageAccountContext, type UsageReading } from '../../usage-source'
+import { UsageFetchError, type UsageAccountContext, type UsageReading, type UsageSource } from '../../usage-source'
 import { opencodeCompatible, opencodeOutput, opencodeVersion } from './opencode-cli'
 
-// Not signed in to OpenCode Console: do not probe again for an hour unless the user asks.
-export const SIGNED_OUT_COOLDOWN_MS = 60 * 60_000
+// No Go quota to read (signed out of OpenCode Console, no subscription, or a version without the
+// endpoint): do not start OpenCode again for an hour unless the user asks.
+export const NO_QUOTA_COOLDOWN_MS = 60 * 60_000
 const USAGE_TIMEOUT_MS = 30_000
 const OPENCODE_GO_MODEL = 'opencode-go/'
 
@@ -88,16 +89,20 @@ function errorDetails(error: unknown): string {
 const UNSUPPORTED_ERROR = /\bhttp\s+(?:404|405|501)\b|\b(?:404\s+not\s+found|405\s+method\s+not\s+allowed|501\s+not\s+implemented)\b|unknown (?:sub)?command|unknown (?:option|flag|argument)|unrecognized (?:sub)?command|unrecognized (?:option|flag|argument)|invalid command/i
 const AUTH_ERROR = /\b401\b|unauthorized|unauthenticated/i
 
-export type OpenCodeUsageSource = ((home?: string, account?: UsageAccountContext) => Promise<UsageReading>) & {
-  resetCooldown(): void
-}
+export function createOpenCodeUsage(now: () => number = Date.now): UsageSource {
+  let resting: { reading: UsageReading; until: number } | null = null
+  // Whether the last answer had Go windows: most people run OpenCode on another provider, and a
+  // failure to read a plan they do not have is not theirs to see.
+  let subscribed = false
 
-export function createOpenCodeUsage(now: () => number = Date.now): OpenCodeUsageSource {
-  let cooldownUntil = 0
+  const settle = (reading: UsageReading): UsageReading => {
+    subscribed = reading.signedIn && reading.windows.length > 0
+    resting = subscribed ? null : { reading, until: now() + NO_QUOTA_COOLDOWN_MS }
+    return reading
+  }
 
-  const read = async (_home?: string, account?: UsageAccountContext): Promise<UsageReading> => {
-    const manual = account?.manual === true
-    if (!manual && now() < cooldownUntil) return { signedIn: false }
+  return async (_home?: string, account?: UsageAccountContext): Promise<UsageReading> => {
+    if (account?.manual !== true && resting && now() < resting.until) return resting.reading
     const command = await findOnPath('opencode', process.env.PATH ?? '', process.platform)
     if (!command) return { signedIn: false }
     const version = await opencodeVersion(command)
@@ -115,11 +120,10 @@ export function createOpenCodeUsage(now: () => number = Date.now): OpenCodeUsage
         if (AUTH_ERROR.test(details)) {
           throw new UsageFetchError('auth-expired', `OpenCode usage request was refused: ${details}`)
         }
-        if (UNSUPPORTED_ERROR.test(details)) {
-          cooldownUntil = 0
-          return emptyReading()
-        }
-        throw new UsageFetchError('request-failed', details || 'OpenCode usage request failed')
+        if (UNSUPPORTED_ERROR.test(details)) return settle(emptyReading())
+        if (subscribed) throw new UsageFetchError('request-failed', details || 'OpenCode usage request failed')
+        console.warn('[antumi-core] opencode usage could not be read:', details)
+        return emptyReading()
       }
       let parsed: unknown = null
       if (printed.trim()) {
@@ -129,19 +133,11 @@ export function createOpenCodeUsage(now: () => number = Date.now): OpenCodeUsage
           parsed = null
         }
       }
-      const reading = parseOpenCodeUsage(parsed)
-      cooldownUntil = reading.signedIn ? 0 : now() + SIGNED_OUT_COOLDOWN_MS
-      return reading
+      return settle(parseOpenCodeUsage(parsed))
     } finally {
       await rm(emptyDir, { recursive: true, force: true }).catch(() => {})
     }
   }
-
-  return Object.assign(read, { resetCooldown: () => { cooldownUntil = 0 } })
 }
 
 export const readOpenCodeUsage = createOpenCodeUsage()
-
-export function resetOpenCodeUsageCooldown(): void {
-  readOpenCodeUsage.resetCooldown()
-}

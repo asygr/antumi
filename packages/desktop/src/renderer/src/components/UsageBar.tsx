@@ -8,6 +8,7 @@ import {
   accountUsage,
   agentAdvice,
   agentDescriptor,
+  onlyCap,
   quotaVerdict,
   scheduledQuotaReset,
   tightestWindow,
@@ -566,10 +567,10 @@ function UsageCard({ usage, accounts, accountLabel, now, advice, alternative, sh
   )
 }
 
-// Model-specific caps only take footer space once they are the ones about to bite. When no window
-// is shared by every model, the model caps are all there is, so show them.
+// Model-specific caps only take footer space once they are the ones about to bite, unless they all
+// cap the same models (OpenCode Go): then they are the reading. Gemini's one per model stay out.
 function inlineWindows(windows: readonly UsageWindow[]): UsageWindow[] {
-  if (!windows.some((window) => window.model === null)) return [...windows]
+  if (onlyCap(windows) !== null) return [...windows]
   return windows.filter((window) => window.model === null || usageLevel(window.usedPercent) !== 'normal')
 }
 

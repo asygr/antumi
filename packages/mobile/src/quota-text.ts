@@ -1,4 +1,4 @@
-import { newApiQuotaText, quotaVerdict, tightestWindow, usageAccount, usageLevel, usageModelLabel, windowExhausted, type AgentKind, type AgentUsage, type ModelProvider, type ProviderPlanUsage, type QuotaReading, type QuotaVerdict, type UsageWindow } from '@antumi/protocol'
+import { newApiQuotaText, onlyCap, quotaVerdict, usageAccount, usageModelLabel, windowExhausted, type AgentKind, type AgentUsage, type ModelProvider, type ProviderPlanUsage, type QuotaReading, type QuotaVerdict, type UsageWindow } from '@antumi/protocol'
 import { clock } from './chat-text'
 import { locale, t } from './i18n'
 import { agentName } from './labels'
@@ -27,17 +27,12 @@ export function usedText(window: UsageWindow): string {
 }
 
 // The agents worth a word, each with the window that binds it first; one signed out or not read
-// yet says nothing rather than guessing. A model-specific cap still counts for the agent's own
-// reading when no model is named to judge by (the phone lists the agent, not a model).
+// yet says nothing rather than guessing. Where every window caps the same models (OpenCode Go), they
+// are the reading.
 export function shownQuotas(usage: readonly AgentUsage[] | null, now = Date.now()): { usage: AgentUsage; verdict: QuotaVerdict & { window: UsageWindow } }[] {
   return (usage ?? []).flatMap((each) => {
-    const verdict = quotaVerdict(each, now)
-    if (verdict.window) return [{ usage: each, verdict: { ...verdict, window: verdict.window } }]
-    if (each.status === 'signed-out') return []
-    const window = tightestWindow(each.windows.filter((candidate) => candidate.resetsAt === null || candidate.resetsAt > now))
-    if (!window) return []
-    const state = windowExhausted(window) ? 'exhausted' : usageLevel(window.usedPercent) === 'critical' ? 'tight' : 'ok'
-    return [{ usage: each, verdict: { state, window, stale: verdict.stale } }]
+    const verdict = quotaVerdict(each, now, onlyCap(each.windows))
+    return verdict.window ? [{ usage: each, verdict: { ...verdict, window: verdict.window } }] : []
   })
 }
 

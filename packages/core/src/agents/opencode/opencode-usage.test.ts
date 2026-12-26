@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { quotaVerdict, type AgentUsage, type UsageWindow } from '@antumi/protocol'
-import { createOpenCodeUsage, parseOpenCodeUsage, SIGNED_OUT_COOLDOWN_MS } from './opencode-usage'
+import { createOpenCodeUsage, NO_QUOTA_COOLDOWN_MS, parseOpenCodeUsage } from './opencode-usage'
 
 const Invocation = z.object({
   args: z.array(z.string()),
@@ -169,12 +169,12 @@ describe('quotaVerdict for OpenCode Go windows', () => {
   it('applies only to opencode-go models and keeps limited false tight', () => {
     const tight = read(false)
     expect(quotaVerdict(tight, 1, 'opencode-go/glm-5.3').state).toBe('tight')
-    expect(quotaVerdict(tight, 1, 'anthropic/claude-sonnet-4').state).toBe('ok')
-    expect(quotaVerdict(tight, 1).state).toBe('ok')
+    expect(quotaVerdict(tight, 1, 'anthropic/claude-sonnet-4').state).toBe('unknown')
+    expect(quotaVerdict(tight, 1).state).toBe('unknown')
     const exhausted = read()
     expect(quotaVerdict(exhausted, 1, 'opencode-go/glm-5.3').state).toBe('exhausted')
-    expect(quotaVerdict(exhausted, 1, 'openai/gpt-5').state).toBe('ok')
-    expect(quotaVerdict(exhausted, 1).state).toBe('ok')
+    expect(quotaVerdict(exhausted, 1, 'openai/gpt-5').state).toBe('unknown')
+    expect(quotaVerdict(exhausted, 1).state).toBe('unknown')
   })
 })
 
@@ -237,7 +237,7 @@ process.exit(0)
     clock += 30 * 60_000
     expect(await read(undefined, account)).toEqual({ signedIn: false })
     expect(invocations()).toHaveLength(4)
-    expect(SIGNED_OUT_COOLDOWN_MS).toBe(60 * 60_000)
+    expect(NO_QUOTA_COOLDOWN_MS).toBe(60 * 60_000)
 
     delete process.env.ANTUMI_FAKE_SIGNED_OUT
     clock += 30 * 60_000
@@ -260,9 +260,9 @@ process.exit(0)
     process.env.ANTUMI_FAKE_SIGNED_OUT = '1'
     expect(await read(undefined, account)).toEqual({ signedIn: false })
     expect(invocations()).toHaveLength(2)
-    expect(SIGNED_OUT_COOLDOWN_MS).toBeGreaterThanOrEqual(60 * 60_000)
+    expect(NO_QUOTA_COOLDOWN_MS).toBeGreaterThanOrEqual(60 * 60_000)
 
-    clock += SIGNED_OUT_COOLDOWN_MS - 1
+    clock += NO_QUOTA_COOLDOWN_MS - 1
     expect(await read(undefined, account)).toEqual({ signedIn: false })
     expect(invocations()).toHaveLength(2)
 
@@ -289,12 +289,42 @@ process.exit(0)
   })
 
   it.each([
-    ['500', "console.error('HTTP 500 Internal Server Error'); process.exit(1)", 'request-failed'],
-    ['401', "console.error('HTTP 401 Unauthorized'); process.exit(1)", 'auth-expired'],
-    ['401 with token not found', "console.error('HTTP 401: token not found'); process.exit(1)", 'auth-expired'],
-    ['non-HTTP not found', "console.error('resource not found'); process.exit(1)", 'request-failed']
-  ])('reports a %s failure', async (_label, api, code) => {
+    ['no Go subscription', "console.log(JSON.stringify({ data: { workspace: { id: 'org_1' }, budgets: [] } })); process.exit(0)"],
+    ['a version without the endpoint', "console.error('HTTP 404 Not Found'); process.exit(1)"]
+  ])('rests for an hour on %s too, unless the user asks', async (_label, api) => {
+    let clock = 1_000_000_000
     install(api)
-    await expect(createOpenCodeUsage()()).rejects.toMatchObject({ code })
+    const read = createOpenCodeUsage(() => clock)
+    const none = { signedIn: true, windows: [], plan: null }
+    expect(await read(undefined, account)).toEqual(none)
+    clock += NO_QUOTA_COOLDOWN_MS - 1
+    expect(await read(undefined, account)).toEqual(none)
+    expect(invocations()).toHaveLength(2)
+    expect(await read(undefined, { ...account, manual: true })).toEqual(none)
+    expect(invocations()).toHaveLength(4)
+    clock += NO_QUOTA_COOLDOWN_MS
+    expect(await read(undefined, account)).toEqual(none)
+    expect(invocations()).toHaveLength(6)
+  })
+
+  it.each([
+    ['500', "console.error('HTTP 500 Internal Server Error'); process.exit(1)"],
+    ['non-HTTP not found', "console.error('resource not found'); process.exit(1)"]
+  ])('reports a %s failure only to someone whose Go quota was read, and asks again at once', async (_label, api) => {
+    const read = createOpenCodeUsage(() => 1_000_000_000)
+    install(api)
+    expect(await read()).toEqual({ signedIn: true, windows: [], plan: null })
+    install("console.log(JSON.stringify({ data: { go: { rolling: { percent: 5 } } } })); process.exit(0)")
+    expect(await read()).toMatchObject({ plan: 'Go' })
+    install(api)
+    await expect(read()).rejects.toMatchObject({ code: 'request-failed' })
+  })
+
+  it.each([
+    ['401', "console.error('HTTP 401 Unauthorized'); process.exit(1)"],
+    ['401 with token not found', "console.error('HTTP 401: token not found'); process.exit(1)"]
+  ])('reports a %s as an expired sign-in', async (_label, api) => {
+    install(api)
+    await expect(createOpenCodeUsage()()).rejects.toMatchObject({ code: 'auth-expired' })
   })
 })

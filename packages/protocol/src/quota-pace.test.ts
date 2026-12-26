@@ -117,6 +117,8 @@ describe('recommendAgent', () => {
     expect(recommendAgent([usage('claude', [weekly(85, 0.7)]), usage('codex', [weekly(30, 0.5)])], ['claude', 'codex'], NOW)).toEqual({ agent: 'codex', reason: 'room' })
     expect(recommendAgent([usage('claude', [weekly(20, 0.5)]), usage('codex', [weekly(30, 0.5)])], ['claude', 'codex'], NOW)).toBeNull()
     expect(recommendAgent([expiring], ['codex'], NOW)).toBeNull()
+    // A plan's cap on one provider's models says nothing of what else the agent runs on.
+    expect(recommendAgent([usage('claude', [weekly(85, 0.7)]), usage('opencode', [weekly(100, 0.5, 'opencode-go/')])], ['claude', 'opencode'], NOW)).toEqual({ agent: 'claude', reason: 'room' })
     expect(recommendAgent([usage('claude', [weekly(100, 0.5)]), usage('codex', [weekly(100, 0.5)])], ['claude', 'codex'], NOW)).toBeNull()
   })
 })

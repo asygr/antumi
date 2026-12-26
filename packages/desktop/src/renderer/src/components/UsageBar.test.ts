@@ -218,17 +218,16 @@ describe('status bar model-specific windows', () => {
     expect(html).not.toContain('本月')
   })
 
-  it('shows Gemini model-specific daily windows at normal levels when they are all there is', () => {
+  it('keeps the windows Gemini has one of per model off the bar until one is running low', () => {
     useHostPreferences.of(TEST_HOST).setState({ hiddenUsageAgents: ['claude', 'codex'] })
     testCore.setState({ usage: { gemini: { ...reading('gemini'), windows: [
       { kind: 'daily', model: 'gemini-2.5-pro', usedPercent: 25, windowMinutes: 1440, resetsAt: null },
       { kind: 'daily', model: 'gemini-3.8-flash', usedPercent: 8.8, windowMinutes: 1440, resetsAt: null }
     ] } } })
     const html = render()
-    expect(html).toContain('gemini-2.5-pro 今天')
-    expect(html).toContain('25%')
-    expect(html).toContain('gemini-3.8-flash 今天')
-    expect(html).toContain('9%')
+    expect(html).toContain('Gemini')
+    expect(html).not.toContain('gemini-2.5-pro 今天')
+    expect(html).not.toContain('gemini-3.8-flash 今天')
   })
 
   it('shows Antigravity general windows beside a normal model-specific session window without the model cap', () => {

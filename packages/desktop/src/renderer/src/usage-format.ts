@@ -1,6 +1,6 @@
 import { getLanguage, localized, t } from './i18n'
 import { useEffect, useState } from 'react'
-import { USUAL_WINDOW_MINUTES, tightestWindow, usageModelLabel, type AgentUsage, type GlobalResets, type ResetCreditOutcome, type UsageSubscription, type UsageWallet, type UsageWindow } from '@antumi/protocol'
+import { USUAL_WINDOW_MINUTES, onlyCap, tightestWindow, usageModelLabel, type AgentUsage, type GlobalResets, type ResetCreditOutcome, type UsageSubscription, type UsageWallet, type UsageWindow } from '@antumi/protocol'
 import type { Preferences } from './preferences'
 import { labelValue } from './text-punctuation'
 
@@ -49,8 +49,7 @@ function oddLength({ kind, kindFromLength, windowMinutes }: UsageWindow): string
 // When every window in a list carries the same model cap (e.g. OpenCode Go's three windows),
 // showing the model on each row only repeats it; the list can show the bare periods instead.
 export function sharedWindowModel(windows: readonly UsageWindow[]): boolean {
-  const model = windows[0]?.model
-  return windows.length > 1 && !!model && model.trim() !== '' && windows.every((window) => window.model === model)
+  return windows.length > 1 && onlyCap(windows) !== null
 }
 
 export function windowLabel(window: UsageWindow, omitModel = false): string {

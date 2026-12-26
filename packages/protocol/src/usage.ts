@@ -203,6 +203,12 @@ export function tightestWindow(windows: readonly UsageWindow[]): UsageWindow | n
   )
 }
 
+// The one model every window of a reading caps, null where any is shared or they cap different ones.
+export function onlyCap(windows: readonly UsageWindow[]): string | null {
+  const model = windows[0]?.model
+  return model && windows.every((window) => window.model === model) ? model : null
+}
+
 // ok: room to run · tight: close to a cap · exhausted: a cap is reached, the agent would stall
 // unknown: nothing to judge by (signed out, no reading yet)
 export type QuotaState = 'ok' | 'tight' | 'exhausted' | 'unknown'
@@ -234,7 +240,9 @@ export function quotaVerdict(usage: QuotaReading | null | undefined, now: number
   const stale = usage.status === 'error' || now - usage.updatedAt > (usage.staleAfterMs ?? QUOTA_STALE_MS)
   const window = tightestWindow(windows)
   if (!window) {
-    return { state: usage.windows.length > 0 ? 'ok' : 'unknown', window: null, stale }
+    // A cap on one provider's models ('opencode-go/') tells nothing of the agent's other providers.
+    const told = usage.windows.some((each) => !each.model?.endsWith('/') || capCounts(each.model, model))
+    return { state: told ? 'ok' : 'unknown', window: null, stale }
   }
   if (windowExhausted(window)) {
     return { state: 'exhausted', window, stale }

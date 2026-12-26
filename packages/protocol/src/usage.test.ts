@@ -75,9 +75,13 @@ describe('quotaVerdict', () => {
   it('keeps a Go quota window to opencode-go models only', () => {
     const reading = usage([window(100, { model: 'opencode-go/', kind: 'session', windowMinutes: 300 })])
     expect(quotaVerdict(reading, NOW, 'opencode-go/glm-5.3').state).toBe('exhausted')
-    expect(quotaVerdict(reading, NOW, 'anthropic/claude-sonnet-4').state).toBe('ok')
-    expect(quotaVerdict(reading, NOW, 'opencode/big-pickle').state).toBe('ok')
-    expect(quotaVerdict(reading, NOW).state).toBe('ok')
+    expect(quotaVerdict(reading, NOW, 'anthropic/claude-sonnet-4').state).toBe('unknown')
+    expect(quotaVerdict(reading, NOW, 'opencode/big-pickle').state).toBe('unknown')
+    expect(quotaVerdict(reading, NOW).state).toBe('unknown')
+    // Past its reset, it has started over for the models it does cap.
+    expect(quotaVerdict(usage([window(100, { model: 'opencode-go/', resetsAt: NOW - 1 })]), NOW, 'opencode-go/glm-5.3').state).toBe('ok')
+    // Caps on single models leave the agent's others open.
+    expect(quotaVerdict(usage([window(100, { model: 'Opus' })]), NOW).state).toBe('ok')
   })
 
   it('skips a window that has reset since it was read', () => {
