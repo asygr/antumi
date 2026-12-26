@@ -7628,6 +7628,7 @@
   },
   "BackendLocation": {
     "title": "Localização do tempo de execução",
+    "filterProjectsAndChats": "Filtrar projetos e conversas",
     "description": "Conecte este computador, distros WSL e servidores ao mesmo tempo, cada um com seus projetos e conversas.",
     "descriptionServers": "O Antumi pode ficar conectado a vários computadores ao mesmo tempo: este computador e servidores. Cada um tem seus próprios projetos, tarefas e conversas.",
     "descriptionWsl": "O Antumi pode ficar conectado a vários computadores ao mesmo tempo: este computador e distros WSL. Cada um tem seus próprios projetos, tarefas e conversas.",

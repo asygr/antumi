@@ -7628,6 +7628,7 @@
   },
   "BackendLocation": {
     "title": "Runtime location",
+    "filterProjectsAndChats": "Filter projects and chats",
     "description": "Connect to this computer, WSL distros and servers at once, each with its own projects and conversations.",
     "descriptionServers": "Antumi can be connected to several computers at once: this computer and servers. Each has its own projects, tasks and conversations.",
     "descriptionWsl": "Antumi can be connected to several computers at once: this computer and WSL distros. Each has its own projects, tasks and conversations.",
