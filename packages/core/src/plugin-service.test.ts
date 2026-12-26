@@ -10,7 +10,6 @@ import { LoginFlows } from './source-login-flow'
 import { SourceConfigStore } from './source-config'
 import { SourceService } from './source-service'
 import { PluginService, type PluginServiceOptions } from './plugin-service'
-import app from '../../../package.json' with { type: 'json' }
 import { packFixture, pluginFixture, pluginZip } from './plugin-fixtures'
 import { PluginProcess } from './plugin-process'
 import { extractPlugin } from './plugin-package'
@@ -21,7 +20,7 @@ import { PluginChatCommands } from './plugin-chat-commands'
 import { PluginMcpServers } from './plugin-mcp-servers'
 import { TaskStore } from './task-store'
 import { createHash } from 'node:crypto'
-import { PetManifest, PLUGIN_MARKET_INDEX_URL, PLUGIN_MARKET_STATS_URL, PluginAccess } from '@antumi/protocol'
+import { PetManifest, PLUGIN_INTERFACE_VERSION, PLUGIN_MARKET_INDEX_URL, PLUGIN_MARKET_STATS_URL, PluginAccess } from '@antumi/protocol'
 import clayManifest from '../../desktop/src/renderer/src/assets/pets/clay-manifest.json'
 import { PetLibrary } from './pet-library'
 import { PluginPets } from './plugin-pets'
@@ -172,7 +171,7 @@ describe('plugin installation and activation', () => {
     const fetch = vi.fn(() => { throw new Error('No startup downloads') })
     vi.stubGlobal('fetch', fetch)
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     expect((await plugins.recommended()).map((entry) => ({ repository: entry.repository, tagPrefix: entry.tagPrefix }))).toEqual(
       ['github', 'jira', 'linear', 'zentao', 'meegle', 'tapd', 'gitlab', 'cnb'].map((slug) => ({ repository: 'flyhero/antumi-plugins', tagPrefix: `${slug}-v` }))
@@ -206,7 +205,7 @@ describe('plugin installation and activation', () => {
     const beforeCredentials = await readFile(path.join(root, 'credentials.json'), 'utf8')
     const fetch = await release('antumi.github', 'github', '1.0.1')
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     expect(plugins.list()[0]).toMatchObject({ id: 'antumi.github', enabled: true, problem: null, origin: { kind: 'bundled' } })
     expect(fetch).not.toHaveBeenCalled()
@@ -295,7 +294,7 @@ describe('plugin installation and activation', () => {
     await writeFile(path.join(root, 'plugins/active.json'), pointer)
     const fetch = await release('antumi.jira', 'jira')
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     expect(plugins.list()).toEqual([])
     expect(fetch).not.toHaveBeenCalled()
@@ -304,12 +303,12 @@ describe('plugin installation and activation', () => {
     expect(sources.list().find((entry) => entry.provider === 'jira')?.instances).toHaveLength(2)
     await plugins.setEnabled('antumi.jira', false)
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     expect(plugins.list()[0]?.enabled).toBe(false)
     await plugins.uninstall('antumi.jira')
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     expect(plugins.list()).toEqual([])
     expect(fetch).toHaveBeenCalledTimes(2)
@@ -330,14 +329,14 @@ describe('plugin installation and activation', () => {
     const beforeCredentials = await readFile(path.join(root, 'credentials.json'), 'utf8')
     await release(id, source)
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     const next = await plugins.update(id)
     expect(next).toMatchObject({ enabled: false, version: '1.0.0', versions: ['1.0.0'], origin: { kind: 'github', repository: 'flyhero/antumi-plugins', tagPrefix: `${source}-v` } })
     expect(await readFile(path.join(root, 'sources.json'), 'utf8')).toBe(beforeConfig)
     expect(await readFile(path.join(root, 'credentials.json'), 'utf8')).toBe(beforeCredentials)
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     expect(plugins.list()[0]?.origin).toEqual(next.origin)
   })
@@ -349,7 +348,7 @@ describe('plugin installation and activation', () => {
     const pointer = JSON.stringify(saved)
     await writeFile(path.join(root, 'plugins/active.json'), pointer)
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     vi.stubGlobal('fetch', async () => new Response('', { status: 404 }))
     await expect(plugins.update(id)).rejects.toThrow('还没有可安装')
@@ -363,7 +362,7 @@ describe('plugin installation and activation', () => {
     const origin = { kind: 'github', repository: 'someone/antumi-plugin-github', tagPrefix: 'custom-v' }
     await writeFile(path.join(root, 'plugins/active.json'), JSON.stringify({ version: 1, plugins: [{ manifest, enabled: false, versions: ['1.0.0'], origin }], owners: { github: id } }))
     await plugins.close()
-    plugins = createService(app.version)
+    plugins = createService(PLUGIN_INTERFACE_VERSION)
     await plugins.load()
     const fetch = vi.fn(async () => new Response('', { status: 404 }))
     vi.stubGlobal('fetch', fetch)
