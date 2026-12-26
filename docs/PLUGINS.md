@@ -796,7 +796,7 @@ if (host.has('conversations.archive')) await host.call('conversations.archive', 
 - `PluginPullRequestCheck`：`id`、`name`、`state`（`queued`、`running`、`success`、`failure`、`skipped`、`neutral`）、`conclusion`（平台自己的说法）、`url`、`completedAt`。
 - `PluginPullRequestReview`：`id`、`author`、`state`（`approved`、`changes_requested`、`commented`）、`text`、`truncated`、`submittedAt`。
 - `PluginPullRequestComment`：`id`、`author`、`text`、`truncated`、`url`、`createdAt`。
-- 其余（`PluginProjectChanges`、`PluginSourceItem`、`PluginSourceInbox`、`PluginSourceDetail`、`PluginAgents`、`PluginUsage`）按协议里的定义，所有字段都有，没有值是 `null`，处理时不用判断 `undefined`。
+- 其余（`PluginProjectChanges`、`PluginSourceItem`、`PluginSourceInbox`、`PluginSourceDetail`、`PluginAgents`、`PluginUsage`）按协议里的定义，所有字段都有，没有值是 `null`，处理时不用判断 `undefined`；例外是 `PluginUsage` 里窗口的 `limited`，只在用到 100% 后服务仍放行请求时出现，值为 `false`。
 - `plugin` 字段：任务、会话和用户消息上，写明是哪个插件建的或发的；用户自己的没有这个字段。
 
 **写操作怎么管。** 插件的写操作走用户自己点按钮时的同一条路，不另开后门：

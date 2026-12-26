@@ -22,7 +22,7 @@ import { workToolsOverCore } from './mcp-work-tools'
 // Every tool an agent is handed is paid for in its context each turn, and some hosts share one
 // budget across all servers, dropping the largest tools once over. These hold the line: the whole
 // list with every group served, and each tool on its own.
-const MAX_TOOL_LIST_BYTES = 68_500
+const MAX_TOOL_LIST_BYTES = 69_500
 const MAX_TOOL_BYTES = 2500
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`

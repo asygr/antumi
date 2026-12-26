@@ -892,6 +892,7 @@ export function createRpcHandlers(
     'squads.activeRuns': () => squadService().activeRuns(),
     'squads.finishedWorks': ({ id }) => squadService().finishedWorks(id),
     'squads.runs': ({ id }) => squadService().runs(id),
+    'squads.addMember': ({ id, fromMemberId, name, role }) => squadService().addMember(id, fromMemberId, name, role),
     'squads.start': ({ id, squadId, plan, planFirst, permissionMode, allowBypass }) => squadService().start(id, allowBypass, { permissionMode, recall: true }, squadId, plan, planFirst),
     'squads.control': ({ id, action }) => squadService().control(id, action),
     'squads.grantBypass': ({ id }) => squadService().grantBypass(id),

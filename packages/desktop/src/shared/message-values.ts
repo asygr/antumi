@@ -2080,6 +2080,7 @@ export interface MessageValues {
   "antumiTools.workList": NoValues
   "antumiTools.squadRoster": NoValues
   "antumiTools.squadDispatch": NoValues
+  "antumiTools.squadAddMember": NoValues
   "antumiTools.squadSteer": NoValues
   "antumiTools.squadFinish": NoValues
   "antumiTools.resultCount": { count: number | string }
@@ -2276,6 +2277,7 @@ export interface MessageValues {
   "SettingsPage.quotaAuthExpired": NoValues
   "SettingsPage.quotaRefreshFailed": NoValues
   "SettingsPage.quotaKeyRejected": NoValues
+  "SettingsPage.quotaNoSubscription": NoValues
   "SettingsPage.quotaDisplay": NoValues
   "SettingsPage.quotaAgents": NoValues
   "SettingsPage.raccoonLoginPoints": NoValues
@@ -3971,6 +3973,10 @@ export interface MessageValues {
   "ChatProjects.primaryProject": { primary: unknown }
   "ChatProjects.conversationProjects_445": NoValues
   "ChatProjects.primaryProjectFixedAfterConversationStarts": NoValues
+  "ChatProjects.primaryProjectHeading": NoValues
+  "ChatProjects.replace": NoValues
+  "ChatProjects.replacePrimaryConfirm": { project: unknown }
+  "ChatProjects.replaceWhenDelegationEnds": NoValues
   "ChatProjects.additionalProjects": NoValues
   "ChatProjects.chooseFolder": NoValues
   "ChatProjects.noRecentProjects": NoValues
@@ -5832,6 +5838,7 @@ export interface MessageValues {
   "UsageBar.signInCredentialsExpiredRunToRefresh": { value1: unknown }
   "UsageBar.providerKeyRejected": NoValues
   "UsageBar.accountUnconfirmed": NoValues
+  "UsageBar.providerNoSubscription": NoValues
   "UsageBar.failedToLoadRetriesAutomatically": NoValues
   "UsageBar.noExpirationDate": NoValues
   "UsageBar.expired": NoValues
@@ -7018,6 +7025,7 @@ export interface MessageValues {
   "HostNotice.noBrowserDetails": { detail: unknown }
   "HostNotice.stillOutOfReach": NoValues
   "BackendLocation.title": NoValues
+  "BackendLocation.filterProjectsAndChats": NoValues
   "BackendLocation.description": NoValues
   "BackendLocation.descriptionServers": NoValues
   "BackendLocation.descriptionWsl": NoValues

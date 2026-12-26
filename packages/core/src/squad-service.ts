@@ -1,6 +1,6 @@
 import type { AgentProfile, WorkFailureNotice, WorkFailureReason } from '@antumi/protocol'
 import { randomUUID } from 'node:crypto'
-import { squadReaderMode, agentBypassMode, agentDescriptor, agentMode, narrowerThanCaller, SQUAD_TOOL_NAMES, takesWork, agentSupportsSquadPlanning, checkSquadStart, ChatPermissionMode, SquadFields, squadMemberMode, squadMemberOwnMode, squadTeamMode, squadTakesMode, squadTeamModes, restorePermissionMode, squadWorkOpen, squadWorkActive, type AgentKind, type ChatItem, type Conversation, type Squad, type SquadPlanRef, type SquadRun, type SquadWork, type Task, type TaskLaunchOptions } from '@antumi/protocol'
+import { squadReaderMode, agentBypassMode, agentDescriptor, agentMode, narrowerThanCaller, SQUAD_TOOL_NAMES, takesWork, agentSupportsSquadPlanning, checkSquadStart, ChatPermissionMode, SquadFields, squadMemberMode, squadMemberOwnMode, squadTeamMode, squadTakesMode, squadTeamModes, restorePermissionMode, squadWorkOpen, squadWorkActive, type AgentKind, type ChatItem, type Conversation, type Squad, type SquadMember, type SquadPlanRef, type SquadRun, type SquadWork, type Task, type TaskLaunchOptions } from '@antumi/protocol'
 import { BACKGROUND_WAIT_MS, BackgroundWaits } from './background-work'
 import type { ConversationService } from './conversation-service'
 import { midTurn } from './delegation-delivery-service'
@@ -594,6 +594,30 @@ export class SquadService {
       }
       const members = run.squad.members.map((each) => each.id === memberId ? { ...each, model, effort } : each)
       return this.announce(this.store.patchRun(id, { squad: { ...run.squad, members } }))
+    })
+  }
+
+  // The leader adds a member to this run, copied from one that is in it: agent, model and the mode it
+  // works in now, the user's switch by hand included, so a copy never goes wider than its template.
+  // The saved team and later runs stay as they were.
+  async addMember(conversationId: string, fromMemberId: string, name: string, role?: string): Promise<SquadMember> {
+    const current = this.forLeader(conversationId)
+    return this.serially(current.id, async () => {
+      const run = this.forLeader(conversationId)
+      if (run.summary) throw new Rejection('squad-finishing')
+      const source = run.squad.members.find((each) => each.id === fromMemberId)
+      if (!source || source.id === run.squad.leaderId) throw new Rejection('squad-member-invalid')
+      if (run.squad.members.some((each) => each.name.toLowerCase() === name.toLowerCase())) throw new Rejection('squad-member-duplicate', '成员名称不能重复')
+      this.memberAllowed(source)
+      const member: SquadMember = { ...source, id: randomUUID(), name, ...(role === undefined ? {} : { role }) }
+      const mode = run.memberModes?.[source.id]
+      const manual = manualMembers(run)
+      this.announce(this.store.patchRun(run.id, {
+        squad: { ...run.squad, members: [...run.squad.members, member] },
+        ...(mode ? { memberModes: { ...run.memberModes, [member.id]: mode } } : {}),
+        ...(manual.includes(source.id) ? { manualMemberIds: [...manual, member.id] } : {})
+      }))
+      return member
     })
   }
 

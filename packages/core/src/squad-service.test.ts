@@ -988,6 +988,19 @@ describe('squad execution', () => {
       expect((await squads.setPermissionMode(current().id, 'ask')).memberModes).toEqual({ [id(2)]: 'acceptEdits', [id(3)]: 'ask' })
     })
 
+    it('gives a member the leader adds the mode its template works in now, the user\'s switch by hand included', async () => {
+      await squads.update(squad.id, developers({ permissionMode: 'acceptEdits' }))
+      const run = await start()
+      const work = await dispatch(id(2))
+      await releaseLeader()
+      await squads.setMemberMode(current().works.find((each) => each.id === work.id)!.conversationId!, 'ask')
+      const added = await squads.addMember(leaderId(), id(2), 'Build 2')
+      expect(current().memberModes?.[added.id]).toBe('ask')
+      // Kept from a later grant as the template's is.
+      const granted = await squads.grantBypass(run.id)
+      expect(granted.memberModes).toMatchObject({ [id(2)]: 'ask', [added.id]: 'ask' })
+    })
+
     it('saves only a mode the developer\'s agent offers', async () => {
       await expect(squads.update(squad.id, developers({}, { agent: 'cursor', permissionMode: 'acceptEdits' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported', message: expect.stringContaining('成员「') })
       await expect(squads.update(squad.id, developers({ permissionMode: 'plan' }))).rejects.toMatchObject({ reason: 'squad-member-mode-unsupported', message: expect.stringContaining('成员「') })
@@ -1482,6 +1495,25 @@ describe('squad execution', () => {
     const brief = JSON.stringify(userFrames(workSession(current().works.find((work) => work.id === web.id)!)))
     expect(brief).toContain('你只能修改这些目录里的文件：src/web')
     expect(brief).toContain('正同时在这个工作区改文件的成员：Build（src/api）')
+  })
+
+  it('lets the leader add members to this run for parallel work, without changing the saved team', async () => {
+    await start()
+    const added = await squads.addMember(leaderId(), id(2), 'Build 2', 'second implement')
+    expect(added).toMatchObject({ name: 'Build 2', agent: 'claude', capability: 'develop', role: 'second implement' })
+    expect(added.id).not.toBe(id(2))
+    expect(current().squad.members.map((member) => member.name)).toContain('Build 2')
+    expect(store.get(squad.id).members.map((member) => member.name)).not.toContain('Build 2')
+    const api = await squads.dispatch(leaderId(), id(2), 'Build the API', 'develop', undefined, ['src/api'])
+    const web = await squads.dispatch(leaderId(), added.id, 'Build the page', 'develop', undefined, ['src/web'])
+    await releaseLeader()
+    await waitFor(() => current().works.filter((work) => work.state === 'running').length === 2)
+    expect(current().works.find((work) => work.id === api.id)?.state).toBe('running')
+    expect(current().works.find((work) => work.id === web.id)?.state).toBe('running')
+    expect(current().memberModes?.[added.id]).toBe('ask')
+    await expect(squads.addMember(leaderId(), id(2), 'Build 2')).rejects.toMatchObject({ reason: 'squad-member-duplicate' })
+    await expect(squads.addMember(leaderId(), id(1), 'Lead 2')).rejects.toMatchObject({ reason: 'squad-member-invalid' })
+    await expect(squads.addMember(current().works[0]!.conversationId!, id(2), 'Build 3')).rejects.toMatchObject({ reason: 'squad-not-leader' })
   })
 
   it('queues a developer whose directories overlap one at work, or that claims none', async () => {
