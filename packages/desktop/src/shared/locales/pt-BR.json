@@ -3694,7 +3694,8 @@
     "modelUnavailable": "Serviço de modelo indisponível",
     "credentialsInvalid": "API credenciais precisam ser atualizadas",
     "teamDeliveredForReview": "Os resultados da equipe estão prontos para revisão",
-    "agentFinishedThisTurn": "Agent terminou este turno"
+    "agentFinishedThisTurn": "Agent terminou este turno",
+    "agentStoppedResponding": "O Agent não responde há um tempo"
   },
   "browserActivity": {
     "openingPage": "Abrindo página…",
@@ -9066,6 +9067,7 @@
     "kind.finished": "Um turno termina",
     "kind.workFailed": "O trabalho falha",
     "kind.crashed": "Um Agent sai inesperadamente",
+    "kind.stuck": "Uma conversa para de responder",
     "content": "Conteúdo da mensagem",
     "content.minimal": "Somente evento",
     "content.title": "Incluir título",

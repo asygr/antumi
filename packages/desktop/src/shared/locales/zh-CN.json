@@ -3694,7 +3694,8 @@
     "modelUnavailable": "模型服务不可用",
     "credentialsInvalid": "API 凭据需要更新",
     "teamDeliveredForReview": "已提交成果，待验收",
-    "agentFinishedThisTurn": "Agent 这一轮做完了"
+    "agentFinishedThisTurn": "Agent 这一轮做完了",
+    "agentStoppedResponding": "Agent 长时间没有响应，可能卡住了"
   },
   "browserActivity": {
     "openingPage": "正在打开页面…",
@@ -9066,6 +9067,7 @@
     "kind.finished": "本轮结束",
     "kind.workFailed": "工作失败",
     "kind.crashed": "Agent 意外退出",
+    "kind.stuck": "会话长时间没有响应",
     "content": "通知内容",
     "content.minimal": "只说有事",
     "content.title": "带标题",

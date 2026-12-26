@@ -1266,7 +1266,7 @@ function alertLocally(
   if (pushOwnsAlert(link, computer.key)) return
   const target = { computer: computer.key, pairedAt: computer.pairedAt, conversation: conversation.id }
   const taskId = conversation.taskId
-  if (ordinaryTask === undefined && taskId && !tasks.get(taskId) && !conversationWaiting(conversation) && !conversationAsking(conversation)) {
+  if (ordinaryTask === undefined && taskId && !tasks.get(taskId) && !conversationWaiting(conversation) && !conversationAsking(conversation) && alert !== 'stuck') {
     if (completion && !tasks.isDeleted(taskId)) {
       const notice = { target, alert, title: conversation.title }
       const pending = taskNotices.get(taskId)

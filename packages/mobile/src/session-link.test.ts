@@ -27,6 +27,7 @@ const notices = vi.hoisted(() => ({
 const pushNative = vi.hoisted(() => ({
   distributor: vi.fn((): string | null => null),
   failurePayloadVersion: vi.fn((): number | undefined => undefined),
+  supportsStuck: vi.fn((): boolean | undefined => undefined),
   quotaEnabled: vi.fn(() => false),
   showQuota: vi.fn(),
   supportsTaskReview: vi.fn((): boolean | undefined => undefined),
@@ -137,6 +138,7 @@ beforeEach(async () => {
   pushNative.distributor.mockReset()
   pushNative.registration.mockReset()
   pushNative.failurePayloadVersion.mockReset()
+  pushNative.supportsStuck.mockReset()
   pushNative.supportsTaskReview.mockReset()
   pushNative.quotaEnabled.mockReset()
   app.listeners.clear()
@@ -2193,6 +2195,19 @@ describe('phone link ownership', () => {
     expect(sent).toHaveBeenCalledExactlyOnceWith('mobile.setPush', {
       subscription: expected === undefined ? endpoint : { ...endpoint, failurePayloadVersion: expected, taskReviewPairedAt: computer.pairedAt }
     })
+  })
+
+  it('says that this build knows stuck alerts', async () => {
+    const endpoint = { endpoint: 'https://push.invalid/a', p256dh: 'a'.repeat(87), auth: 'b'.repeat(22) }
+    pushNative.distributor.mockReturnValue('test-distributor')
+    pushNative.registration.mockReturnValue(endpoint)
+    pushNative.supportsStuck.mockReturnValueOnce(true)
+    const { connection } = link()
+    connection.welcome.features.push('mobile-push')
+    const call = vi.spyOn(connection, 'call').mockResolvedValue({ ok: true })
+    const { syncPush } = await import('./push')
+    await syncPush(connection, computer, true, () => true)
+    expect(call).toHaveBeenCalledExactlyOnceWith('mobile.setPush', { subscription: { ...endpoint, stuckAlerts: true } })
   })
 
   it.each(['turned off', 'unregistered', 'failed', 'replacement', 'out of order', 're-paired'])('discards an obsolete push reply after %s', async (change) => {
