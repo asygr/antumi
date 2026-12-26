@@ -520,9 +520,12 @@ export class MobileService {
     // Each crash transition is a separate process exit, even after a failed turn or recent exit.
     if (alert !== 'crashed') {
       const turn = alert === 'finished' || alert === 'finishedAsking' ? conversation.lastTurn : null
+      const stuck = alert === 'stuck' ? conversation.chat?.stuckSince : null
       const key = turn
         ? `${conversation.id}:turn:${turn.stageId}:${turn.id}`
-        : `${conversation.id}:${alert}:${conversation.chat?.request?.requestId ?? ''}`
+        : stuck != null
+          ? `${conversation.id}:stuck:${stuck}`
+          : `${conversation.id}:${alert}:${conversation.chat?.request?.requestId ?? ''}`
       const last = this.pushed.get(key)
       if (last !== undefined && (turn || this.now() - last < PUSH_GAP_MS)) return
       this.pushed.set(key, this.now())

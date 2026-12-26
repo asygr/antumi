@@ -93,6 +93,9 @@ export const Conversation = z.object({
     turnStartedAt: z.number().nullable().optional(),
     // Last visible progress, only while the running turn has a silence warning.
     silentSince: z.number().optional(),
+    // Last data frame the agent sent in this turn, once the turn has gone without one long enough
+    // to look stuck; absent once data resumes or the turn stops. Older cores leave it out.
+    stuckSince: z.number().optional(),
     // Together with sessionId, identifies the exact turn that can be stopped after an interrupt.
     interruptTurnKey: z.string().optional(),
     // Running only on what the agent left in the background, its turn over: the model and effort

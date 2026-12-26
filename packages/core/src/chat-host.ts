@@ -29,6 +29,11 @@ const STDERR_HEAD_CHARS = 4 * 1024
 const HISTORY_CACHE = 20
 const MESSAGE_INDEX_CACHE = 4096
 const SILENCE_NOTICE_MS = 5 * 60_000
+// A turn of an agent that reports its frames (ChatDriver.turnSignal) is stuck when none of its
+// frames arrive for this long: a live turn streams updates, while a stalled request sends none.
+// A foreground tool may run quietly, so it gets a longer limit (and one waiting for input would
+// otherwise be exempt from the silence warning too). Tests shorten both.
+export const STUCK_TIMING = { noticeMs: 10 * 60_000, toolNoticeMs: 30 * 60_000 }
 // How a message sent into a turn for it alone (steerInto) is waited on. settleMs: how long a turn
 // that took one is held as maybe not the last, once it ends: Claude says nothing of a message it
 // read too late and runs it as a turn of its own right after. answerMs: how long an agent that
@@ -94,6 +99,15 @@ type TurnWatch = {
   timer: ReturnType<typeof setTimeout> | null
 }
 
+type StuckWatch = {
+  ref: string
+  // When the turn last sent a frame (or when watching began, for a turn that sent none yet).
+  lastDataAt: number
+  due: number
+  noticed: boolean
+  timer: ReturnType<typeof setTimeout> | null
+}
+
 type Live = ChatStage & {
   sessionId: string
   driver: ChatDriver
@@ -131,6 +145,8 @@ type Live = ChatStage & {
   watch: TurnWatch | null
   silentSince: number | null
   silence: { ref: string; timer: ReturnType<typeof setTimeout>; noticed: boolean; since: number } | null
+  stuckSince: number | null
+  stuck: StuckWatch | null
   pendingReceipts: Set<string>
   // Messages sent into a turn for it alone that the agent has neither taken nor refused yet, by
   // ref, with when each went.
@@ -299,6 +315,8 @@ export class ChatHost {
       watch: null,
       silentSince: null,
       silence: null,
+      stuckSince: null,
+      stuck: null,
       pendingReceipts,
       steers,
       steered: false,
@@ -331,6 +349,7 @@ export class ChatHost {
     const live = this.lives.get(sessionId)
     if (live) {
       this.clearSilence(live)
+      this.clearStuck(live)
       this.clearWatchTimer(live)
       if (live.requestExpiry) clearTimeout(live.requestExpiry.timer)
     }
@@ -443,6 +462,11 @@ export class ChatHost {
   // Publish only the existing silence warning, never a timeout inferred from turn length.
   silentSince(conversationId: string): number | null {
     return this.liveOf(conversationId)?.silentSince ?? null
+  }
+
+  // When the running turn last sent a frame, once it has gone without one long enough to look stuck.
+  stuckSince(conversationId: string): number | null {
+    return this.liveOf(conversationId)?.stuckSince ?? null
   }
 
   doing(conversationId: string): ConversationDoing | null {
@@ -1136,6 +1160,13 @@ export class ChatHost {
       live.driver.apply({ dir: 'in', at, frame })
       const nextRef = live.driver.activeTurnRef?.()
       if (live.attached && nextRef && nextRef !== previousRef) this.sink.prompt?.(live, nextRef)
+      // A frame of the turn shows it is alive; config answers and rate-limit ticks do not count.
+      if (live.stuck && nextRef === live.stuck.ref && live.driver.turnSignal?.(frame, 'in') === 'turn') {
+        live.stuck.lastDataAt = at
+        live.stuck.due = 0
+        live.stuck.noticed = false
+        if (live.stuck.timer) { clearTimeout(live.stuck.timer); live.stuck.timer = null }
+      }
       this.watchFrame(live, frame, at)
       if (before !== 'idle' && live.driver.activity() === 'idle') this.watchEnded(live, at)
       const kept = live.driver.logged(frame)
@@ -1373,6 +1404,8 @@ export class ChatHost {
     const progress = changed.deltas.length > 0 || changed.items.some((item) => item.kind === 'assistant' || item.kind === 'reasoning' || item.kind === 'tool' || item.kind === 'approval' || item.kind === 'question' || (item.kind === 'notice' && !item.routineRun && item.id !== `silent:${live.driver.activeTurnRef?.()}`))
     this.watchSilence(live, progress)
     const silentSince = live.silence?.noticed ? live.silence.since : null
+    this.watchStuck(live)
+    const stuckSince = live.stuck?.noticed ? live.stuck.lastDataAt : null
     const diagnostic = live.driver.items.drain()
     const items = [...changed.items, ...diagnostic.items]
     const deltas = changed.deltas
@@ -1395,9 +1428,10 @@ export class ChatHost {
     const doing = activity === 'running' ? JSON.stringify(doingOf(live.driver)) : ''
     const between = betweenTurns(live.driver)
     const steering = this.steerState(live)
-    if (silentSince !== live.silentSince || activity !== live.activity || suggestion !== live.suggestion || requests !== live.requests || doing !== live.doing || between !== live.betweenTurns || steering !== live.steering || turnStartChanged || previousTurn !== live.lastTurn) {
+    if (silentSince !== live.silentSince || stuckSince !== live.stuckSince || activity !== live.activity || suggestion !== live.suggestion || requests !== live.requests || doing !== live.doing || between !== live.betweenTurns || steering !== live.steering || turnStartChanged || previousTurn !== live.lastTurn) {
       live.steering = steering
       live.silentSince = silentSince
+      live.stuckSince = stuckSince
       live.activity = activity
       live.suggestion = suggestion
       live.requests = requests
@@ -1419,6 +1453,7 @@ export class ChatHost {
 
   private end(live: Live, code: number | null): void {
     if (live.silence) clearTimeout(live.silence.timer)
+    this.clearStuck(live)
     this.clearWatchTimer(live)
     const last = live.framer.flush()
     if (last) this.read(live, [last], false)
@@ -1545,6 +1580,72 @@ export class ChatHost {
     }, SILENCE_NOTICE_MS)
     timer.unref()
     live.silence = { ref, timer, noticed: false, since: at }
+  }
+
+  private clearStuck(live: Live): void {
+    if (live.stuck?.timer) clearTimeout(live.stuck.timer)
+    live.stuck = null
+  }
+
+  private stuckEligible(live: Live): boolean {
+    return this.lives.get(live.sessionId) === live &&
+      live.driver.turnSignal !== undefined &&
+      live.driver.activeTurnRef?.() != null &&
+      live.driver.activity() === 'running' &&
+      live.asking.size === 0
+  }
+
+  // How long the current wait gets: a foreground tool may run quietly for longer, and one waiting
+  // for input would otherwise be exempt from the silence warning too.
+  private stuckLimit(live: Live): number {
+    const tool = live.driver.items.list().some((item) => item.kind === 'tool' && item.status === 'running' && !item.background)
+    return tool ? STUCK_TIMING.toolNoticeMs : STUCK_TIMING.noticeMs
+  }
+
+  // A turn that receives no frame of its own for long enough while it runs and waits on nobody may
+  // be stuck. Only agents whose driver tells frames of a turn apart (ChatDriver.turnSignal) are
+  // watched; waiting on the user or a plugin clears the watch, and resuming starts a fresh wait.
+  private watchStuck(live: Live): void {
+    const ref = live.driver.activeTurnRef?.()
+    if (!ref || !this.stuckEligible(live)) {
+      this.clearStuck(live)
+      return
+    }
+    const now = this.now()
+    const limit = this.stuckLimit(live)
+    const current = live.stuck
+    if (!current || current.ref !== ref) {
+      this.clearStuck(live)
+      const watch: StuckWatch = { ref, lastDataAt: now, due: now + limit, noticed: false, timer: null }
+      live.stuck = watch
+      this.scheduleStuck(live, watch)
+      return
+    }
+    if (current.noticed) return
+    const due = current.lastDataAt + limit
+    if (current.timer && current.due === due) return
+    if (current.timer) clearTimeout(current.timer)
+    current.due = due
+    this.scheduleStuck(live, current)
+  }
+
+  private scheduleStuck(live: Live, watch: StuckWatch): void {
+    watch.timer = setTimeout(() => {
+      watch.timer = null
+      if (live.stuck !== watch || watch.noticed) return
+      if (!this.stuckEligible(live) || live.driver.activeTurnRef?.() !== watch.ref) {
+        this.clearStuck(live)
+        return
+      }
+      // A tool that started or ended since the timer was set changes the wait; flush reschedules it.
+      if (watch.lastDataAt + this.stuckLimit(live) !== watch.due) {
+        this.flush(live)
+        return
+      }
+      watch.noticed = true
+      this.flush(live)
+    }, Math.max(0, watch.due - this.now()))
+    watch.timer.unref()
   }
 
   private watchPrompt(live: Live, ref: string, timeout: number, noticeAfter?: number): void {

@@ -6,6 +6,8 @@ import { isProposalRequest } from './user-question'
 // notifications and the phone gateway's pushes both ask this, and word it themselves.
 
 export const conversationWaiting = (conversation: Conversation) => conversation.sessionId !== null && conversation.chat?.turn === 'awaiting'
+// A turn that has gone without a data frame from the agent for so long that it may be stuck.
+export const conversationStuck = (conversation: Conversation) => conversation.chat?.turn === 'running' && conversation.chat.stuckSince != null
 // The turn is over with a question the agent asked in passing still open. One left with ask_user is
 // open whether or not the agent still runs.
 export const conversationAsking = (conversation: Conversation) => (conversation.sessionId !== null && conversation.chat?.turn === 'idle' && conversation.chat.request?.async === true)
@@ -20,7 +22,7 @@ export function heldByRequest(conversation: Conversation): boolean {
 export const conversationWorking = (conversation: Conversation) => Boolean(conversation.delegation?.open) || conversation.chat?.turn === 'running' || conversation.chat?.turn === 'awaiting'
 export const conversationCrashed = (conversation: Conversation) => conversation.sessionId === null && (conversation.lastExit?.code ?? 0) !== 0
 
-export type ConversationAlert = 'crashed' | 'waiting' | 'finished' | 'finishedAsking'
+export type ConversationAlert = 'crashed' | 'waiting' | 'finished' | 'finishedAsking' | 'stuck'
 
 // How many conversations a phone's app icon counts: those waiting on the user, or holding a
 // question the agent asked in passing, as the phone's own list has them first. Helpers, archived
@@ -50,11 +52,14 @@ export function conversationFinished(before: Conversation, conversation: Convers
 export function conversationAlert(before: Conversation | undefined, conversation: Conversation, inSquad: (taskId: string) => boolean): ConversationAlert | null {
   if (isHelper(conversation) || !before || before === conversation || conversation.routineId) return null
   const waitingNow = conversationWaiting(conversation) && !conversationWaiting(before)
-  // A group chat's member finishes a turn every round: only one waiting on the user is told of.
-  if ((conversation.discussionId || conversation.squadRunId || conversation.parentConversationId) && !waitingNow) return null
-  if (conversation.taskId && inSquad(conversation.taskId) && !(conversationWaiting(conversation) || conversationAsking(conversation))) return null
+  const stuckNow = conversationStuck(conversation) && !conversationStuck(before)
+  // A group chat's member finishes a turn every round: only one waiting on the user or suddenly
+  // stuck is told of.
+  if ((conversation.discussionId || conversation.squadRunId || conversation.parentConversationId) && !waitingNow && !stuckNow) return null
+  if (conversation.taskId && inSquad(conversation.taskId) && !(conversationWaiting(conversation) || conversationAsking(conversation) || stuckNow)) return null
   if (conversationCrashed(conversation) && !conversationCrashed(before)) return 'crashed'
   if (waitingNow) return 'waiting'
+  if (stuckNow) return 'stuck'
   if (conversationFinished(before, conversation)) return conversationAsking(conversation) ? 'finishedAsking' : 'finished'
   return null
 }

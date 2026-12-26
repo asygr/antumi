@@ -11,7 +11,8 @@ export const alertText = {
   finished: '本轮结束了',
   finishedAsking: '本轮结束，并留了一个问题',
   crashed: 'Agent 意外退出了',
-  workFailed: '工作失败了'
+  workFailed: '工作失败了',
+  stuck: '长时间没有响应'
 }
 
 export const pushText = (alert: keyof typeof alertText) => (alert === 'crashed' ? '有会话的 ' : '有会话') + alertText[alert]
@@ -40,6 +41,8 @@ export function harmonyBody(conversation: Conversation, alert: ConversationAlert
       const reply = turn ? turnReply?.(conversation.id, turn) : ''
       return (reply && quoted(conversation, reply)) || '本轮结束了'
     }
+    case 'stuck':
+      return '长时间没有响应，可能卡住了'
   }
 }
 

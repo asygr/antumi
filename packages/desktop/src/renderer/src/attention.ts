@@ -243,6 +243,8 @@ export function noticesBetween(prev: Snapshot, next: Snapshot, tellWaiting = tru
         notices.push(run
           ? { title: run.squad.name, body: t('attention.teamMemberNeedsYourApprovalOrAnswer'), target: memberRun ? { kind: 'conversation', id: conversation.id } : target }
           : { title, body: t('attention.agentNeedsYourApprovalOrAnswer'), target })
+      } else if (alert === 'stuck') {
+        notices.push({ title, body: t('attention.agentStoppedResponding'), target })
       } else if (tellFinished) {
         const turn = conversation.lastTurn
         notices.push({

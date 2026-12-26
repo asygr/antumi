@@ -3505,6 +3505,7 @@ export interface MessageValues {
   "attention.credentialsInvalid": NoValues
   "attention.teamDeliveredForReview": NoValues
   "attention.agentFinishedThisTurn": NoValues
+  "attention.agentStoppedResponding": NoValues
   "browserActivity.openingPage": NoValues
   "browserActivity.readingPage": NoValues
   "browserActivity.interactingWithPage": NoValues
@@ -8344,6 +8345,7 @@ export interface MessageValues {
   "Webhook.kind.finished": NoValues
   "Webhook.kind.workFailed": NoValues
   "Webhook.kind.crashed": NoValues
+  "Webhook.kind.stuck": NoValues
   "Webhook.content": NoValues
   "Webhook.content.minimal": NoValues
   "Webhook.content.title": NoValues

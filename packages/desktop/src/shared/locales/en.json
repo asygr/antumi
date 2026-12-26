@@ -3694,7 +3694,8 @@
     "modelUnavailable": "Model service unavailable",
     "credentialsInvalid": "API credentials need updating",
     "teamDeliveredForReview": "Team results are ready for review",
-    "agentFinishedThisTurn": "Agent finished this turn"
+    "agentFinishedThisTurn": "Agent finished this turn",
+    "agentStoppedResponding": "Agent has not responded for a while"
   },
   "browserActivity": {
     "openingPage": "Opening page…",
@@ -9066,6 +9067,7 @@
     "kind.finished": "A turn ends",
     "kind.workFailed": "Work fails",
     "kind.crashed": "An Agent exits unexpectedly",
+    "kind.stuck": "A conversation stops responding",
     "content": "Message content",
     "content.minimal": "Event only",
     "content.title": "Include title",
