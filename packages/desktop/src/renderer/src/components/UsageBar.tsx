@@ -39,7 +39,7 @@ import { useHostPlace } from '../host-place'
 import { useHostPreferences } from '../host-preferences'
 import { usePreferences, type Preferences } from '../preferences'
 import { adviceText, alternativeAgent, lighterWorkStep, paceText, spacedText } from '../quota-advice-text'
-import { clearsText, elapsedPercent, formatClock, formatDuration, globalResetText, percentText, resetText, shownPercent, SPEND_OUTCOME_TEXT, spendNote, subscriptionText, useNow, walletText, windowLabel } from '../usage-format'
+import { clearsText, elapsedPercent, formatClock, formatDuration, globalResetText, percentText, resetText, sharedWindowModel, shownPercent, SPEND_OUTCOME_TEXT, spendNote, subscriptionText, useNow, walletText, windowLabel } from '../usage-format'
 import { ACCOUNT_UNCONFIRMED, shownPluginQuotas, usePluginQuotas, type ShownPluginQuota } from '../plugin-quotas'
 import { AgentIcon, CheckIcon, InfoIcon, WarningIcon } from './icons'
 import { ignoreHeldKey, PluginCheckinRow, useQuotaCheckin } from './PluginCheckinRow'
@@ -241,7 +241,7 @@ export function MeterHint({ display }: { display: Preferences['usageDisplay'] })
 }
 
 // One window in the card: its meter against the clock, when it resets, and what to do about it.
-export function UsageWindowRow({ window, now, display, showPace, forecast, advice, alternative, usage }: {
+export function UsageWindowRow({ window, now, display, showPace, forecast, advice, alternative, usage, omitModel = false }: {
   window: UsageWindow
   now: number
   display: Preferences['usageDisplay']
@@ -250,6 +250,7 @@ export function UsageWindowRow({ window, now, display, showPace, forecast, advic
   advice: readonly QuotaAdvice[]
   alternative: AgentKind | null
   usage?: AgentUsage
+  omitModel?: boolean
 }) {
   const elapsed = elapsedPercent(window, now)
   const mark = elapsed === null ? null : display === 'remaining' ? 100 - elapsed : elapsed
@@ -261,7 +262,7 @@ export function UsageWindowRow({ window, now, display, showPace, forecast, advic
   const runsOut = showPace && window.usedPercent < 100 ? forecastRunsOut(forecast, usage ? resetAt : undefined) : null
   return (
     <div className="usage-card-row" data-level={usageLevel(window.usedPercent)}>
-      <span className="usage-card-label">{windowLabel(window)}</span>
+      <span className="usage-card-label">{windowLabel(window, omitModel)}</span>
       <span
         className="usage-meter"
         aria-hidden="true"
@@ -529,6 +530,7 @@ function UsageCard({ usage, accounts, accountLabel, now, advice, alternative, sh
 }) {
   const display = usePreferences((s) => s.usageDisplay)
   const forecasts = useQuotaForecasts().filter((entry) => entry.agent === usage.agent && entry.account === usageAccount(usage))
+  const omitModel = sharedWindowModel(usage.windows)
   const title = (
     <>
       {agentLabel(usage.agent)}
@@ -552,6 +554,7 @@ function UsageCard({ usage, accounts, accountLabel, now, advice, alternative, sh
           advice={advice.filter((item) => item.window.kind === window.kind && item.window.model === window.model)}
           alternative={alternative}
           usage={usage}
+          omitModel={omitModel}
         />
       ))}
       {usage.resetCredits && (usage.resetCredits.available > 0 || usage.resetCredits.blockedBy || spending) && (
@@ -563,8 +566,10 @@ function UsageCard({ usage, accounts, accountLabel, now, advice, alternative, sh
   )
 }
 
-// Model-specific caps only take footer space once they are the ones about to bite.
+// Model-specific caps only take footer space once they are the ones about to bite. When no window
+// is shared by every model, the model caps are all there is, so show them.
 function inlineWindows(windows: readonly UsageWindow[]): UsageWindow[] {
+  if (!windows.some((window) => window.model === null)) return [...windows]
   return windows.filter((window) => window.model === null || usageLevel(window.usedPercent) !== 'normal')
 }
 
@@ -573,6 +578,7 @@ function inlineWindows(windows: readonly UsageWindow[]): UsageWindow[] {
 function SegmentWindows({ windows }: { windows: readonly UsageWindow[] }) {
   const display = usePreferences((s) => s.usageDisplay)
   const tightest = tightestWindow(windows)
+  const omitModel = sharedWindowModel(windows)
   return (
     <>
       {tightest && (
@@ -583,7 +589,7 @@ function SegmentWindows({ windows }: { windows: readonly UsageWindow[] }) {
       {windows.map((window, index) => (
         <span key={usageWindowKey(window)} className="usage-window" data-level={usageLevel(window.usedPercent)}>
           {index > 0 && <span className="usage-separator">·</span>}
-          {windowLabel(window)} {percentText(window, display)}
+          {windowLabel(window, omitModel)} {percentText(window, display)}
         </span>
       ))}
     </>
@@ -715,7 +721,7 @@ function PlanUsageSegment({ name, mark, usage, now, quota }: { name: string; mar
           {usage.wallet?.toppedUp && <UsageFact label={t('UsageBar.toppedUpBalance')} value={usage.wallet.toppedUp} />}
           {usage.wallet?.granted && <UsageFact label={t('UsageBar.grantedBalance')} value={usage.wallet.granted} />}
           {usage.windows.map((window) => (
-            <UsageWindowRow key={usageWindowKey(window)} window={window} now={now} display={display} showPace={showPace} forecast={undefined} advice={[]} alternative={null} />
+            <UsageWindowRow key={usageWindowKey(window)} window={window} now={now} display={display} showPace={showPace} forecast={undefined} advice={[]} alternative={null} omitModel={sharedWindowModel(usage.windows)} />
           ))}
           {quota && checkin && <PluginCheckinRow quota={quota} checkin={checkin} place="card" actions={pinned} onManage={close} />}
         </UsageCardFrame>,

@@ -1,4 +1,4 @@
-import { newApiQuotaText, quotaVerdict, usageAccount, type AgentKind, type AgentUsage, type ModelProvider, type ProviderPlanUsage, type QuotaReading, type QuotaVerdict, type UsageWindow } from '@antumi/protocol'
+import { newApiQuotaText, quotaVerdict, tightestWindow, usageAccount, usageLevel, usageModelLabel, windowExhausted, type AgentKind, type AgentUsage, type ModelProvider, type ProviderPlanUsage, type QuotaReading, type QuotaVerdict, type UsageWindow } from '@antumi/protocol'
 import { clock } from './chat-text'
 import { locale, t } from './i18n'
 import { agentName } from './labels'
@@ -7,7 +7,8 @@ import { agentName } from './labels'
 
 export function windowName(window: UsageWindow): string {
   const period = t(window.kind === 'session' ? 'quotaSession' : window.kind === 'daily' ? 'quotaDaily' : window.kind === 'monthly' ? 'quotaMonthly' : 'quotaWeekly')
-  return window.model ? `${window.model} ${period}` : period
+  const model = window.model ? usageModelLabel(window.model) : ''
+  return model ? `${model} ${period}` : period
 }
 
 // Within a day as how long is left, further off as when; `compact` keeps to how long, in days.
@@ -22,15 +23,21 @@ export function resetText(window: UsageWindow, now = Date.now(), compact = false
 }
 
 export function usedText(window: UsageWindow): string {
-  return window.usedPercent >= 100 ? t('quotaSpent') : t('quotaUsed', { percent: Math.round(window.usedPercent) })
+  return windowExhausted(window) ? t('quotaSpent') : t('quotaUsed', { percent: Math.round(window.usedPercent) })
 }
 
 // The agents worth a word, each with the window that binds it first; one signed out or not read
-// yet says nothing rather than guessing.
+// yet says nothing rather than guessing. A model-specific cap still counts for the agent's own
+// reading when no model is named to judge by (the phone lists the agent, not a model).
 export function shownQuotas(usage: readonly AgentUsage[] | null, now = Date.now()): { usage: AgentUsage; verdict: QuotaVerdict & { window: UsageWindow } }[] {
   return (usage ?? []).flatMap((each) => {
     const verdict = quotaVerdict(each, now)
-    return verdict.window ? [{ usage: each, verdict: { ...verdict, window: verdict.window } }] : []
+    if (verdict.window) return [{ usage: each, verdict: { ...verdict, window: verdict.window } }]
+    if (each.status === 'signed-out') return []
+    const window = tightestWindow(each.windows.filter((candidate) => candidate.resetsAt === null || candidate.resetsAt > now))
+    if (!window) return []
+    const state = windowExhausted(window) ? 'exhausted' : usageLevel(window.usedPercent) === 'critical' ? 'tight' : 'ok'
+    return [{ usage: each, verdict: { state, window, stale: verdict.stale } }]
   })
 }
 

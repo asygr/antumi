@@ -45,6 +45,11 @@ describe('windowPace', () => {
     expect(windowPace(weekly(100, 0.05), NOW)?.pace).toBe('exhausted')
   })
 
+  it('reports no pace at 100% when the service still allows requests', () => {
+    expect(windowPace({ ...weekly(100, 0.5), limited: false }, NOW)).toBeNull()
+    expect(windowPace({ ...weekly(100, 0.5), limited: true }, NOW)?.pace).toBe('exhausted')
+  })
+
   it('sees a window running out before its reset, and when', () => {
     const pace = windowPace(weekly(60, 0.4), NOW)
     expect(pace?.pace).toBe('over')
