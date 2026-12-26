@@ -946,6 +946,8 @@ body.stacked-panel-resizing * {
 .split-pane { flex: 1 1 0; min-width: 0; display: flex; }
 .split-pane[hidden] { display: none; }
 .conversation-view[data-pane-active='false'] { background: var(--bg); }
+/* Its title bar too, which is on the surface where the window draws the title bar itself. */
+.conversation-view[data-pane-active='false'] .conversation-header { background: var(--bg); }
 .conversation-view[data-pane-active='false'] .conversation-title { color: var(--text-muted); }
 .conversation-view[data-pane-active='false'] .chat-view { background: transparent; }
 /* A column is narrow: its header keeps to one line, the title giving way first and what follows
@@ -8396,6 +8398,8 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-diff .diff-view { max-height: 240px; overflow: auto; }
 
 .chat-request { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-color: var(--border-2); }
+/* Focused by script to take its number keys, never a tab stop: the marked choice says where Enter goes. */
+.chat-request:focus { outline: none; }
 .chat-request-title { font-weight: 600; overflow-wrap: anywhere; }
 .chat-request-detail { margin: 0; }
 .chat-request .chat-diffs { padding: 0; }
@@ -10136,8 +10140,9 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-draft > .chat-draft-start { margin-top: auto; }
 /* Same room for what the page says on both pages, so the composer lands on one line: a single
    conversation's short welcome centres in it, a group chat's form fills it from the top. The dock and
-   its card get one least height for the same reason. */
-.chat-draft > .chat-draft-start { min-height: min(300px, 36vh); justify-content: center; }
+   its card get one least height for the same reason. It never shrinks: with a least height set it
+   would go under its content and spill over the switch above; the list scrolls instead. */
+.chat-draft > .chat-draft-start { flex-shrink: 0; min-height: min(300px, 36vh); justify-content: center; }
 .chat-draft > .chat-draft-start.discussion-draft-start { justify-content: flex-start; }
 .chat-draft-view .chat-dock { min-height: 168px; }
 .chat-draft-view .chat-input-card { min-height: 88px; }
@@ -11794,7 +11799,7 @@ summary.agent-group-head:focus-visible { outline: 2px solid var(--focus); outlin
 .pr-dialog { width: min(640px, calc(100vw - 32px)); }
 .pr-dialog > .modal-body { max-height: calc(100vh - 40px); overflow-y: auto; }
 .pr-section { display: flex; flex-direction: column; gap: 8px; }
-.pr-section + .pr-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pr-section + .pr-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 .pr-section h3 { margin: 0; font-size: 13px; }
 .pr-route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .pr-base { width: 220px; min-width: 0; max-width: 100%; }
