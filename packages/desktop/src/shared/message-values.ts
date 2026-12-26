@@ -6978,6 +6978,7 @@ export interface MessageValues {
   "HostNotice.noBrowserDetails": { detail: unknown }
   "HostNotice.stillOutOfReach": NoValues
   "BackendLocation.title": NoValues
+  "BackendLocation.filterProjectsAndChats": NoValues
   "BackendLocation.description": NoValues
   "BackendLocation.descriptionServers": NoValues
   "BackendLocation.descriptionWsl": NoValues

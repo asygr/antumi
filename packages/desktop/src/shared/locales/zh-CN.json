@@ -7626,6 +7626,7 @@
   },
   "BackendLocation": {
     "title": "运行位置",
+    "filterProjectsAndChats": "筛选项目和对话",
     "description": "可同时连接本机、WSL 发行版和服务器，各有自己的项目和会话。",
     "descriptionServers": "Antumi 可以同时连接几台电脑：本机和服务器。每台有自己的项目、任务和会话。",
     "descriptionWsl": "Antumi 可以同时连接几台电脑：本机和 WSL 发行版。每台有自己的项目、任务和会话。",
