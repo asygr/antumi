@@ -120,12 +120,29 @@ ANTUMI_HOME=~/.antumi-demo pnpm dev
 
 Thank you to everyone who funds development, covers certificate costs or provides relay servers.
 
+<table>
+  <tr>
+    <th>WeChat Reward</th>
+    <th>Alipay</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="packages/desktop/src/renderer/src/assets/sponsor-wechat.jpg" alt="Antumi WeChat reward QR code" width="200" />
+    </td>
+    <td align="center">
+      <img src="packages/desktop/src/renderer/src/assets/sponsor-alipay.jpg" alt="Antumi Alipay QR code" width="200" />
+    </td>
+  </tr>
+</table>
+
+Leave your nickname or GitHub username in the note and you will be thanked on the sponsor wall.
+
 [Support Antumi](https://antumi.top/en/sponsor/) · [Meet our sponsors](https://antumi.top/en/sponsor/#supporters)
 
 ## Contributors
 
 <a href="https://github.com/flyhero/antumi/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=flyhero/antumi" alt="Antumi contributors" />
+  <img src="https://contrib.rocks/image?repo=flyhero/antumi" width="600" alt="Antumi contributors" />
 </a>
 
 ## Star history
