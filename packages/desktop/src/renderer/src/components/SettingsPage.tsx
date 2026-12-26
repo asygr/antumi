@@ -91,6 +91,8 @@ import { useDevicesSupported } from '../devices'
 import { DeviceSettings } from './DeviceSettings'
 import { BrowserNotificationsRow, useWebAccessSupported, WebAccessSettings } from './WebAccessSettings'
 import { canUseVoiceBridge } from '../voice/voice-bridge'
+import { canReadAloud } from '../read-aloud/read-aloud-bridge'
+import { ReadAloudSettings } from './ReadAloudSettings'
 import { StorageSettings, useAttachmentSweepSupported } from './StorageSettings'
 import { BackendLocationSettings } from './BackendLocationSettings'
 import { useBackendLocation, useBackendLocationShown } from '../backend-location-state'
@@ -1224,14 +1226,24 @@ const VOICE_SECTION: Section = localized(() => ({
   id: 'voice',
   place: 'computer',
   group: t('SettingsPage.workspace'),
-  title: t('Voice.title'),
-  description: t('Voice.description'),
+  title: t('ReadAloud.voicePage'),
+  description: t('ReadAloud.voicePageDescription'),
   keywords: [
     t('Voice.title'), 'voice', 'stt', 'speech', 'microphone', 'mic', 'vad', 'sensevoice', 'sherpa', 'whisper',
     'siliconflow', 'groq', '语音', '麦克风', '断句', '标点', '热词', '语音转文字', '离线模型'
   ],
   Icon: MicIcon,
   Body: VoiceSettings,
+  grouped: true
+}))
+
+const READ_ALOUD_PANEL: SettingsPanel = localized(() => ({
+  id: 'read-aloud',
+  place: 'computer',
+  title: t('ReadAloud.title'),
+  description: t('ReadAloud.description'),
+  keywords: [t('ReadAloud.title'), 'read aloud', 'tts', 'speech', 'kokoro', 'cosyvoice', 'qwen-tts', 'siliconflow', '朗读', '语音合成', '读出来', '百炼'],
+  Body: ReadAloudSettings,
   grouped: true
 }))
 
@@ -1556,7 +1568,7 @@ export function SettingsPage() {
             ...runSection,
             ...(backendLocation ? [BACKEND_LOCATION_SECTION] : []),
             { ...CONVERSATION_SECTION, tabs: conversationTabs, action: sessionImport ? SESSION_IMPORT_PANEL : undefined },
-            ...(voice ? [VOICE_SECTION] : [])
+            ...(voice ? [canReadAloud() ? { ...VOICE_SECTION, tabs: [{ ...VOICE_SECTION, title: t('Voice.title'), description: t('Voice.description') }, READ_ALOUD_PANEL] } : VOICE_SECTION] : [])
           ]
         }
         return [section]

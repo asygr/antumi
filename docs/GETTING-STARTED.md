@@ -751,7 +751,8 @@ worktree 里可能是 Agent 工作的唯一副本，所以 Antumi 只在你手�
 | 把常用的指令存成聊天命令 | 设置 → 会话 →「聊天命令」 |
 | 把终端里聊到一半的会话导进来 | 设置 → 会话页右上「导入会话」 |
 | 把 Orca、T3 Code 里的项目和会话带过来 | 设置 → 项目页右上「从其他工具导入」 |
-| 在聊天里用麦克风口述：选本地离线模型或 OpenAI 兼容接口、按住说话还是点按切换、麦克风设备 | [设置 → 语音输入](antumi:settings/voice) |
+| 在聊天里用麦克风口述：选本地离线模型或 OpenAI 兼容接口、按住说话还是点按切换、麦克风设备 | [设置 → 语音 → 语音输入](antumi:settings/voice) |
+| 把回复读出来：选本地离线声音或云端服务、声音和语速，也可以在回复完成后自动读 | [设置 → 语音 → 朗读](antumi:settings/read-aloud) |
 | Windows 上让后端跑在 WSL 里，或放到一台 Linux 服务器或 Mac 上 | [设置 → 运行位置](antumi:settings/backend-location) |
 
 ### 集成与扩展

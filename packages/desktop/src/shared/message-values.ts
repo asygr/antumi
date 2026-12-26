@@ -7406,6 +7406,65 @@ export interface MessageValues {
   "Danmaku.backlogCompleted": { count: unknown }
   "Danmaku.previewSampleTitle": NoValues
   "Danmaku.previewSampleDone": NoValues
+  "ReadAloud.voicePage": NoValues
+  "ReadAloud.voicePageDescription": NoValues
+  "ReadAloud.title": NoValues
+  "ReadAloud.description": NoValues
+  "ReadAloud.read": NoValues
+  "ReadAloud.pause": NoValues
+  "ReadAloud.resume": NoValues
+  "ReadAloud.loading": NoValues
+  "ReadAloud.stop": NoValues
+  "ReadAloud.readSelection": NoValues
+  "ReadAloud.codeOmitted": NoValues
+  "ReadAloud.tableOmitted": NoValues
+  "ReadAloud.formulaOmitted": NoValues
+  "ReadAloud.link": NoValues
+  "ReadAloud.sectionReading": NoValues
+  "ReadAloud.enableLabel": NoValues
+  "ReadAloud.enableDescription": NoValues
+  "ReadAloud.autoLabel": NoValues
+  "ReadAloud.autoDescription": NoValues
+  "ReadAloud.speedLabel": NoValues
+  "ReadAloud.previewLabel": NoValues
+  "ReadAloud.previewDescription": NoValues
+  "ReadAloud.previewPlay": NoValues
+  "ReadAloud.previewStop": NoValues
+  "ReadAloud.previewText": NoValues
+  "ReadAloud.sectionVoice": NoValues
+  "ReadAloud.engineLabel": NoValues
+  "ReadAloud.engineLocal": NoValues
+  "ReadAloud.engineCloud": NoValues
+  "ReadAloud.voiceLabel": NoValues
+  "ReadAloud.femaleVoice": { number: unknown }
+  "ReadAloud.maleVoice": { number: unknown }
+  "ReadAloud.femaleNamed": { name: unknown }
+  "ReadAloud.maleNamed": { name: unknown }
+  "ReadAloud.localLabel": NoValues
+  "ReadAloud.localDescription": NoValues
+  "ReadAloud.statusReady": { size: unknown }
+  "ReadAloud.statusMissing": { size: unknown }
+  "ReadAloud.statusUnsupported": NoValues
+  "ReadAloud.download": NoValues
+  "ReadAloud.downloadFrom": { source: unknown }
+  "ReadAloud.extracting": NoValues
+  "ReadAloud.uninstallConfirm": NoValues
+  "ReadAloud.presetLabel": NoValues
+  "ReadAloud.cloudDescription": NoValues
+  "ReadAloud.presetSiliconflow": NoValues
+  "ReadAloud.presetAliyun": NoValues
+  "ReadAloud.presetOpenai": NoValues
+  "ReadAloud.presetCustom": NoValues
+  "ReadAloud.customUrlDescription": NoValues
+  "ReadAloud.sharedKey": NoValues
+  "ReadAloud.errNotInstalled": NoValues
+  "ReadAloud.errKeyMissing": NoValues
+  "ReadAloud.errAuth": NoValues
+  "ReadAloud.errQuota": NoValues
+  "ReadAloud.errRateLimited": NoValues
+  "ReadAloud.errTimeout": NoValues
+  "ReadAloud.errPlayback": NoValues
+  "ReadAloud.errOther": { detail: unknown }
   "Voice.title": NoValues
   "Voice.description": NoValues
   "Voice.buttonLabel": NoValues

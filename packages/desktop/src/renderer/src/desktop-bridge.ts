@@ -165,6 +165,16 @@ declare global {
       voiceEnsurePermission?(): Promise<unknown>
       voiceTranscribe?(request: unknown): Promise<unknown>
       voiceOpenExternal?(url: string): Promise<unknown>
+      // Reading replies aloud (main/voice/read-aloud-service); absent from a main older than the renderer.
+      readAloudInstallState?(): Promise<unknown>
+      readAloudInstallStart?(request: unknown): Promise<unknown>
+      readAloudInstallCancel?(): Promise<unknown>
+      readAloudUninstall?(): Promise<unknown>
+      readAloudSecretState?(preset: string): Promise<unknown>
+      readAloudSaveKey?(request: unknown): Promise<unknown>
+      readAloudSpeak?(request: unknown): Promise<unknown>
+      readAloudStop?(): Promise<unknown>
+      onReadAloudInstallState?(listener: (state: unknown) => void): () => void
       // Opens the agent's own app where the user does its check-in; absent from a main older than the renderer.
       openCheckinApp?(agent: string): Promise<unknown>
       onVoiceInstallState?(listener: (state: unknown) => void): () => void

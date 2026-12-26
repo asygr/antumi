@@ -54,7 +54,7 @@ export function runtimeBinaryName(platform: string): string {
   return platform === 'win32' ? 'sherpa-onnx-offline.exe' : 'sherpa-onnx-offline'
 }
 
-async function pathStat(target: string) {
+export async function pathStat(target: string) {
   try {
     return await stat(target)
   } catch {
@@ -62,7 +62,7 @@ async function pathStat(target: string) {
   }
 }
 
-async function directorySize(root: string, depth = 0): Promise<number> {
+export async function directorySize(root: string, depth = 0): Promise<number> {
   if (depth > MAX_SCAN_DEPTH) return 0
   const info = await pathStat(root)
   if (!info) return 0
@@ -81,7 +81,7 @@ async function directorySize(root: string, depth = 0): Promise<number> {
   return total
 }
 
-async function findFile(root: string, names: readonly string[], depth = 0): Promise<string | null> {
+export async function findFile(root: string, names: readonly string[], depth = 0): Promise<string | null> {
   if (depth > MAX_SCAN_DEPTH) return null
   const entries = await readdir(root, { withFileTypes: true }).catch(() => [])
   for (const name of names) {
@@ -133,7 +133,7 @@ export async function validateCustomModelDir(dir: string): Promise<VoiceCustomMo
   return { ok: true, dir: found.dir, modelFile: found.modelFile, tokensFile: found.tokensFile }
 }
 
-function runCommand(command: string, args: readonly string[], signal?: AbortSignal): Promise<void> {
+export function runCommand(command: string, args: readonly string[], signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error('canceled'))
@@ -175,7 +175,7 @@ export const defaultExtractTarBz2: ExtractArchiveFn = async (archivePath, destin
   }
 }
 
-async function downloadVerifiedFile(options: {
+export async function downloadVerifiedFile(options: {
   url: string
   destination: string
   expectedSha256: string

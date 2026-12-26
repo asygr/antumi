@@ -175,3 +175,39 @@ export function modelDownloadPlans(source: VoiceDownloadSource): ModelDownloadPl
     ? [modelScope, hfMirror, githubArchive, huggingFace]
     : [githubArchive, huggingFace, modelScope, hfMirror]
 }
+
+// Reading aloud: the same runtime, built with speech synthesis, and Kokoro 82M v1.1-zh (Apache 2.0).
+const SPEECH_RUNTIME_DARWIN: VerifiedArchive = {
+  id: 'sherpa-onnx-tts-darwin-universal2',
+  filename: `sherpa-onnx-v${SHERPA_ONNX_VERSION}-osx-universal2-shared.tar.bz2`,
+  bytes: 46_933_788,
+  sha256: '563e084981190996f3f5620000b1c62447182ff01ff39dea1158df9dc4fd229c',
+  githubUrl: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_ONNX_VERSION}/sherpa-onnx-v${SHERPA_ONNX_VERSION}-osx-universal2-shared.tar.bz2`
+}
+
+export const SPEECH_RUNTIMES: Record<VoiceRuntimePlatformKey, VerifiedArchive> = {
+  'win32-x64': {
+    id: 'sherpa-onnx-tts-win32-x64',
+    filename: `sherpa-onnx-v${SHERPA_ONNX_VERSION}-win-x64-shared-MT-Release.tar.bz2`,
+    bytes: 32_180_449,
+    sha256: '1d2414ac8921f718ba3188782f80475f525a3d82eeb59cef75ceb9360fbf8182',
+    githubUrl: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_ONNX_VERSION}/sherpa-onnx-v${SHERPA_ONNX_VERSION}-win-x64-shared-MT-Release.tar.bz2`
+  },
+  'darwin-arm64': SPEECH_RUNTIME_DARWIN,
+  'darwin-x64': SPEECH_RUNTIME_DARWIN,
+  'linux-x64': {
+    id: 'sherpa-onnx-tts-linux-x64',
+    filename: `sherpa-onnx-v${SHERPA_ONNX_VERSION}-linux-x64-shared.tar.bz2`,
+    bytes: 29_936_514,
+    sha256: '615b1bf0140bf09051c15fde6579e48543696352ebd477217d2e69b49d9aec13',
+    githubUrl: `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_ONNX_VERSION}/sherpa-onnx-v${SHERPA_ONNX_VERSION}-linux-x64-shared.tar.bz2`
+  }
+}
+
+export const KOKORO_ARCHIVE: VerifiedArchive = {
+  id: 'kokoro-int8-multi-lang-v1_1',
+  filename: 'kokoro-int8-multi-lang-v1_1.tar.bz2',
+  bytes: 147_052_523,
+  sha256: '259c9c8bc906d6078e4e0570421885dabb68b539c2f970fcbb890a58eeaf3e9c',
+  githubUrl: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2'
+}

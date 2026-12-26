@@ -1628,6 +1628,14 @@ export function RecentsKeyIcon() {
   )
 }
 
+export function SpeakerIcon() {
+  return (
+    <svg {...stroked}>
+      <path d="M3 8v4h3l4 3.5v-11L6 8H3zM12.8 7.6a3.4 3.4 0 0 1 0 4.8M15 5.4a6.5 6.5 0 0 1 0 9.2" />
+    </svg>
+  )
+}
+
 export function VolumeUpIcon() {
   return (
     <svg {...stroked}>
