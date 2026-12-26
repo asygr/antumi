@@ -2040,6 +2040,7 @@ export interface MessageValues {
   "antumiTools.workList": NoValues
   "antumiTools.squadRoster": NoValues
   "antumiTools.squadDispatch": NoValues
+  "antumiTools.squadAddMember": NoValues
   "antumiTools.squadSteer": NoValues
   "antumiTools.squadFinish": NoValues
   "antumiTools.resultCount": { count: number | string }
