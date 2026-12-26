@@ -55,7 +55,8 @@ describe('model provider presets', () => {
     expect(preset.openai).toMatchObject({ chatUrl: 'https://opencode.ai/inference/go/openai/v1', responsesUrl: 'https://opencode.ai/inference/go/openai/v1' })
     expect(preset.agents).toContain('hermes')
     expect(preset.defaultModel).toBe('glm-5.3')
-    expect(preset.smallModel).toBe('deepseek-v4.1-flash')
+    // DeepSeek models are refused until the workspace allows the Global region.
+    expect(preset.smallModel).toBe('glm-5.3-flash')
     expect(preset.keyUrl).toBe('https://opencode.ai/console')
     expect(preset.consoleUrl).toBe('https://opencode.ai/console/go')
     expect(preset.docsUrl).toBe('https://opencode.ai/docs/go/')

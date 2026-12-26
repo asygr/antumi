@@ -100,7 +100,8 @@ const OPENCODE_GO_MODELS: readonly ProviderModel[] = [
 ]
 const OPENCODE_GO_NOTES = [
   { zh: '需先在 OpenCode Console 订阅 Go / Go Plus / Go Teams，并使用个人 API Key（Go / Go Plus 亦支持服务账号 Key，Go Teams 仅支持成员个人 Key）。', en: 'Subscribe to Go, Go Plus or Go Teams in the OpenCode console first, and use a personal API key (Go and Go Plus also take a service-account key; Go Teams takes a member\'s personal key only).' },
-  { zh: '付费模型共享 5 小时、每周与每月额度；免费模型仅限 OpenCode 客户端内使用，其他 Agent 调用会返回 403。可点「从接口获取模型」拉取工作区最新模型列表。', en: 'Paid models share 5-hour, weekly and monthly allowances; free models work only inside the OpenCode client, and other agents are refused with 403. Use "Fetch models from the endpoints" to pull the workspace\'s latest model list.' }
+  { zh: '付费模型共享 5 小时、每周与每月额度；免费模型仅限 OpenCode 客户端内使用，其他 Agent 调用会返回 403。可点「从接口获取模型」拉取工作区最新模型列表。', en: 'Paid models share 5-hour, weekly and monthly allowances; free models work only inside the OpenCode client, and other agents are refused with 403. Use "Fetch models from the endpoints" to pull the workspace\'s latest model list.' },
+  { zh: 'DeepSeek 模型需要先在 OpenCode Console 的「Settings › Privacy › Regions」里允许 Global，否则可能无法调用。', en: 'DeepSeek models need Global allowed under Settings › Privacy › Regions in the OpenCode console, or they may be refused.' }
 ]
 
 export const MODEL_PROVIDER_PRESETS: Record<ModelProviderPresetId, ModelProviderPresetEntry> = {
@@ -256,7 +257,8 @@ export const MODEL_PROVIDER_PRESETS: Record<ModelProviderPresetId, ModelProvider
     openai: { chatUrl: 'https://opencode.ai/inference/go/openai/v1', responsesUrl: 'https://opencode.ai/inference/go/openai/v1' },
     models: OPENCODE_GO_MODELS,
     defaultModel: 'glm-5.3',
-    smallModel: 'deepseek-v4.1-flash',
+    // Not a DeepSeek one: a workspace has to allow the Global region before those answer.
+    smallModel: 'glm-5.3-flash',
     agents: ['claude', 'codex', 'opencode', 'pi', 'hermes', 'zcode'],
     keyUrl: 'https://opencode.ai/console',
     consoleUrl: 'https://opencode.ai/console/go',
