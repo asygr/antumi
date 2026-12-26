@@ -1366,6 +1366,8 @@
   },
   "TeamCalls": {
     "title": "Equipes",
+    "allMembers": "Todos os membros",
+    "backToOrbit": "Voltar à órbita",
     "openTask": "Tarefa de equipe aberta",
     "queued": "Na fila",
     "starting": "Começando",
