@@ -398,7 +398,7 @@
 .account-entry > .account-sign-in-link { justify-content: flex-start; margin-top: 12px; }
 .account-entry > .account-sign-in-link > p { text-align: left; }
 .account-add-browser { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; max-width: 100%; }
-.settings-inline-check { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; color: var(--text-muted); font-size: 13px; white-space: nowrap; }
+.settings-inline-check { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; color: var(--text-muted); font-size: 14px; white-space: nowrap; }
 .workbuddy-plugins .chat-command-actions .input[type="search"] { flex: 1 1 auto; min-width: 0; }
 .workbuddy-plugin-list { max-height: 480px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .workbuddy-plugin-list > li + li { border-top: 1px solid var(--border); }

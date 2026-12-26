@@ -23,7 +23,7 @@
 .profile-editor-sidebar { min-width: 0; overflow-y: auto; padding: 24px 0; }
 .profile-editor-badge { position: relative; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: center; padding-bottom: 16px; }
 .profile-editor-badge .agent-badge-band { height: 72px; text-align: start; }
-.profile-editor-badge .squad-card-description { margin: 10px 16px 0; min-height: 0; text-wrap: balance; font-size: 13px; }
+.profile-editor-badge .squad-card-description { margin: 10px 16px 0; min-height: 0; text-wrap: balance; font-size: 14px; }
 .profile-editor-nav { display: flex; flex-direction: column; gap: 4px; padding-top: 20px; }
 .profile-editor-nav > button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer; }
 .profile-editor-nav > button:hover { background: var(--fill); color: var(--text); }
@@ -34,7 +34,7 @@
 .profile-editor-nav button[data-section=config]:not(:first-child) { position: relative; margin-top: 20px; }
 .profile-editor-nav button[data-section=config]:not(:first-child)::before { content: ''; position: absolute; inset: -12px 0 auto; border-top: 1px solid var(--border); }
 .agents-page-header > .agent-chat-actions { display: flex; align-items: stretch; flex: none; }
-.agents-page-header .agent-chat-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px; border: none; border-radius: var(--radius); color: var(--accent-text); background: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.agents-page-header .agent-chat-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 12px; border: none; border-radius: var(--radius); color: var(--accent-text); background: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
 .agents-page-header .agent-chat-actions button:hover { filter: brightness(.94); }
 .agents-page-header .agent-chat-actions button:first-child:not(:only-child) { border-radius: var(--radius) 0 0 var(--radius); }
 .agents-page-header .agent-chat-actions button[aria-haspopup] { padding-inline: 6px; border-radius: 0 var(--radius) var(--radius) 0; border-left: 1px solid color-mix(in srgb, var(--accent-text) 30%, transparent); }
@@ -45,7 +45,7 @@
 .profile-config-tabs svg { width: 16px; height: 16px; }
 .profile-config-tabs svg + svg { color: var(--warning); width: 14px; height: 14px; }
 .profile-editor:not([data-creating]) .profile-editor-section-heading h3 { font-size: 21px; }
-.profile-editor:not([data-creating]) .profile-editor-section-heading p { font-size: 13px; overflow-wrap: anywhere; }
+.profile-editor:not([data-creating]) .profile-editor-section-heading p { font-size: 14px; overflow-wrap: anywhere; }
 .profile-identity-fields { display: contents; }
 .profile-instructions-size { align-self: flex-end; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .modal.profile-instructions-dialog[open] { display: flex; flex-direction: column; gap: 16px; width: min(800px, 92vw); height: min(720px, 85vh); padding: 20px; }
@@ -139,7 +139,7 @@
 .profile-editor-label { display: inline-flex; align-items: center; gap: 4px; }
 .profile-editor .agent-profile-info, .agent-memories .agent-profile-info { position: relative; }
 .profile-editor h3 .agent-profile-info, .profile-editor h4 .agent-profile-info, .agent-memories h4 .agent-profile-info { margin-left: 6px; vertical-align: -2px; }
-.profile-editor-switch { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+.profile-editor-switch { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
 .profile-editor-switch .switch { margin-left: auto; }
 
 /* The configuration form: labelled fields first, then rows of settings in named groups. */
@@ -165,7 +165,7 @@
 .profile-editor-origin > .button svg { width: 14px; height: 14px; }
 .profile-editor-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 .profile-editor-capabilities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.profile-editor-capability { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; transition: background-color 120ms, border-color 120ms; }
+.profile-editor-capability { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border-2); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color 120ms, border-color 120ms; }
 .profile-editor-capability:hover:not(:disabled) { background: linear-gradient(var(--fill), var(--fill)), var(--surface); }
 .profile-editor-capability > strong { flex: 1; min-width: 0; font-weight: 600; }
 .profile-editor-capability-icon { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: var(--radius-sm); background: var(--fill-2); color: var(--text-muted); }
